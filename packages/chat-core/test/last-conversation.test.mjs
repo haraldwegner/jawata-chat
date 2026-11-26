@@ -371,6 +371,30 @@ test('Disconnect while the reopen is under way ends it: no new conversation is s
   } finally { c.dispose(); }
 });
 
+// A killed process closes its output, which is what fails the request the chat is still waiting for. The in-memory host closes
+// nothing on its own, so this agent's output is passed through a stream the test can end when the chat kills the agent.
+test('Disconnect ends a reopen the agent never answers: what was sent is not left waiting, and nothing else hangs on it', async () => {
+  const a = agent({ gate: new Promise(() => {}) });
+  let processOutput;
+  const dying = (input, output) => {
+    const pipe = new TransformStream({ start: controller => { processOutput = controller; } });
+    void pipe.readable.pipeTo(output).catch(() => {});
+    a.run(input, pipe.writable);
+  };
+  const c = chatWith(dying, new RecordingPort(), { lastConversation: windowMemory({ sessionId: 'old' }) });
+  c.host.agents.onClosed(() => processOutput.terminate());
+  const within = (promise) => Promise.race([promise.then(() => 'ended'), new Promise(r => setTimeout(() => r('still waiting'), 1500))]);
+  try {
+    const connecting = c.chat.flow.connect();
+    for (let i = 0; i < 100 && !a.log.includes('load old'); i++) { await tick(); }
+    const sent = c.chat.sendPrompt('hello');
+    await c.chat.flow.disconnect();
+    assert.deepEqual([await within(connecting), await within(sent)], ['ended', 'ended']);
+    assert.equal(c.chat.flow.underway, undefined);
+    assert.ok(!a.log.includes('prompt'), 'a message went to a conversation that was disconnected');
+  } finally { c.dispose(); }
+});
+
 test('a memory that cannot be read starts a new conversation and the log says so', async () => {
   const a = agent();
   const c = openWindow({ load: () => { throw new Error('storage is broken'); }, save: () => {} }, a);

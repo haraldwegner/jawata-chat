@@ -3,7 +3,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { act, closeDom, viewOn, sessionFile } from './dom.mjs';
+import { act, closeDom, viewOn, sessionFile, sleep } from './dom.mjs';
 
 after(closeDom);
 
@@ -364,5 +364,51 @@ test('28h z64: a hire the engine refused ends as a row that says why it was refu
     assert.equal(row().querySelector('.brain-btn'), null, 'a hire that never ran has no brain to choose');
     assert.equal(row().querySelector('.hire-stop'), null, 'and nothing to stop');
     assert.match(row().querySelector('.hire-state').getAttribute('title'), /refused/i, 'the state word explains itself');
+  } finally { v.dispose(); }
+});
+
+test('z92 a hire another hire issued is a hire and no call of the principal: the principal\'s calls name the hire its own call started', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const card = (planId, seat, state, parentPlanId) => ({ planId, seat, seatCommand: '/' + seat, task: 'task of ' + planId, brain: 'claude', model: 'sonnet', state, elapsedMs: 1000, tokens: 10, ...(parentPlanId ? { parentPlanId } : {}) });
+    await post(v, { sessionUpdate: 'tool_call', toolCallId: 't-A', title: 'Oskar · pm — running', status: 'in_progress', kind: 'execute', _meta: { 'jawata/hire': card('p-A', 'pm', 'running') } });
+    await act(async () => { v.port.post({ type: 'promptStart' }); });
+    await post(v, { sessionUpdate: 'tool_call', toolCallId: 'p-B', title: 'Greta · test-manager — running', status: 'in_progress', kind: 'execute', _meta: { 'jawata/hire': card('p-B', 'test-manager', 'running', 'p-A') } });
+    const latest = v.$('details.principal-calls-latest');
+    assert.equal(latest.querySelector('summary').textContent, '1 tool call');
+    latest.open = true;
+    await v.settle(() => latest.querySelectorAll('.tool-call-inline').length > 0);
+    const titles = () => [...v.$('details.principal-calls-latest').querySelectorAll('.tool-call-inline .tc-title')].map(e => e.textContent);
+    assert.deepEqual(titles(), ['Oskar · pm — running']);
+    assert.doesNotMatch(titles().join(' '), /Greta/);
+    await post(v, { sessionUpdate: 'tool_call_update', toolCallId: 't-A', title: 'Oskar · pm — running', status: 'completed', _meta: { 'jawata/hire': card('p-A', 'pm', 'done') } });
+    assert.deepEqual(titles(), ['Oskar · pm — running'], 'still the call main made, and not the grandchild\'s');
+    assert.ok(v.$('.hire[data-plan-id="p-A"]') && v.$('.hire[data-plan-id="p-B"]'), 'the Hires list holds both');
+  } finally { v.dispose(); }
+});
+
+test('z97 an opened hire that still works is asked again for its calls while its card does not change, and one that has ended is not', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const intents = await intentsOf(v);
+    const hire = (planId, state) => ({ planId, seat: 'developer', task: 'Edit Foo', brain: 'claude', model: '', state, elapsedMs: 1000, tokens: 0 });
+    const asked = (planId) => intents.filter(i => i.type === 'openTranscript' && i.planId === planId).length;
+    const lines = (planId) => v.$$(`.hire[data-plan-id="${planId}"] .hire-turn`).map(e => e.textContent.replace(/\s+/g, ' ').trim());
+    await post(v, { sessionUpdate: 'tool_call', toolCallId: 'h-run', title: 'hire', status: 'in_progress', kind: 'other', _meta: { 'jawata/hire': hire('p-run', 'running') } });
+    await post(v, { sessionUpdate: 'tool_call', toolCallId: 'h-done', title: 'hire', status: 'completed', kind: 'other', _meta: { 'jawata/hire': hire('p-done', 'done') } });
+    await v.click(v.$('.hire[data-plan-id="p-run"] .hire-fold'));
+    await v.click(v.$('.hire[data-plan-id="p-done"] .hire-fold'));
+    await act(async () => { v.port.post({ type: 'hireTranscript', planId: 'p-run', turns: [] }); v.port.post({ type: 'hireTranscript', planId: 'p-done', turns: [] }); });
+    assert.equal(v.$('.hire[data-plan-id="p-run"] .hire-transcript-empty').textContent, 'No calls recorded for this agent.');
+    assert.equal(asked('p-run'), 1);
+    assert.equal(asked('p-done'), 1);
+    await act(async () => { await sleep(3000); });
+    assert.equal(asked('p-run'), 2, 'asked again with no change of the card');
+    assert.equal(asked('p-done'), 1, 'control: an ended hire is not asked again');
+    await act(async () => { v.port.post({ type: 'hireTranscript', planId: 'p-run', turns: [{ role: 'tool', text: 'Read Foo.java' }] }); });
+    assert.deepEqual(lines('p-run'), ['Read Foo.java'], 'its call shows while it is still running');
+    assert.doesNotMatch(v.$('.hire[data-plan-id="p-run"]').textContent, /No calls recorded/);
   } finally { v.dispose(); }
 });

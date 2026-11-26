@@ -113,6 +113,9 @@ function ShellOnJavaList({ use }: { use: ToolUseView }) {
   );
 }
 
+/** How often an opened agent that still works is asked again for its calls: the engine sends its card only when it starts, stalls and ends (28h z97). */
+const TRANSCRIPT_POLL_SECONDS = 2;
+
 function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
   hire: HireView; depth: number; state: ViewState; send: (intent: ViewIntent) => void;
   unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void;
@@ -124,7 +127,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
   const seconds = useRunningSeconds(isWorking(hire));
   // An opened agent that works is asked again whenever its card changes, so the calls it has made so far show (28h D57 (i)); the first ask
   // is the fold's own.
-  const card = `${hire.state}/${hire.elapsedMs}/${hire.tokens}`;
+  const card = `${hire.state}/${hire.elapsedMs}/${hire.tokens}/${isWorking(hire) ? Math.floor(seconds / TRANSCRIPT_POLL_SECONDS) : 'ended'}`;
   const firstCard = useRef(card);
   useEffect(() => {
     if (!unfolded) { firstCard.current = card; return; }

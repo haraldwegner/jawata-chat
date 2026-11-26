@@ -474,7 +474,9 @@ function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'se
         content: update.content ?? [],
         ...(hire ? { planId: hire.planId } : {}),
       };
-      const withTool = withParts(state, parts => appending(parts, { kind: 'tool', tool }));
+      // A card the engine makes for a hire that another hire issued names its parent: it is a hire and no call of the principal, so each call the
+      // principal lists names the hire that call started (28h z92).
+      const withTool = hire?.parentPlanId ? state : withParts(state, parts => appending(parts, { kind: 'tool', tool }));
       return hire ? { ...withTool, hires: withHire(withTool.hires, hire) } : withTool;
     }
     case 'tool_call_update': {

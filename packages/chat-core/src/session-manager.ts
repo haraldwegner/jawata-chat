@@ -46,7 +46,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   /** The side session (CR3): a second session with the active session's agent, opened by the first side question. It is never in the table, so it is never the active session. */
   private side: { agentId: string; sessionId: string } | null = null;
   /** The connects under way, by agent: a second ask for the same agent shares the first. */
-  private readonly connecting = new Map<string, { session: Promise<SessionInfo>; ticket: { n: number } }>();
+  private readonly connecting = new Map<string, { since: number; session: Promise<SessionInfo>; ticket: { n: number } }>();
 
   /**
    * @param supply where the agents come from; built and disposed by the root, not here
@@ -71,16 +71,34 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   /** Connect to the agent and open a session with it; the session that is open already is reused, and so is a connect that is under way. */
   connectToAgent(agentName: string): Promise<SessionInfo> {
     const under = this.connecting.get(agentName);
-    if (under) {
+    // one older than a shared start may be waiting on a program that does not answer: a new one is made
+    if (under && Date.now() - under.since < this.supply.shareStartMs) {
       // asked again: the connect under way is once more what the person asked for last, over anything opened since
       under.ticket.n = ++this.openings;
       this.emit('agent-opening', agentName);
       return under.session;
     }
     const ticket = { n: 0 };
-    const session = this.connectOnce(agentName, ticket).finally(() => { this.connecting.delete(agentName); });
-    this.connecting.set(agentName, { session, ticket });
+    const since = Date.now();
+    const session: Promise<SessionInfo> = this.connectOnce(agentName, ticket).finally(() => {
+      // only its own entry: a newer connect may have taken its place
+      if (this.connecting.get(agentName)?.ticket === ticket) { this.connecting.delete(agentName); }
+    });
+    this.connecting.set(agentName, { since, session, ticket });
     return session;
+  }
+
+  /** The session of a connect that something newer overtook, kept until that newer opening has arrived: if it fails, this one is shown. */
+  private spare: SessionInfo | null = null;
+
+  private takeSpare(): void {
+    const spare = this.spare;
+    this.spare = null;
+    if (!spare || this.table.active || !this.supply.linkOf(spare.agentId)) { return; }
+    this.table.add(spare);
+    this.table.activate(spare.sessionId);
+    this.emit('agent-connected', spare.agentName);
+    this.emit('active-session-changed', spare.sessionId);
   }
 
   /** How long a start of the agent's program under way is shared with the next ask (see {@link AgentSupply}). */
@@ -106,13 +124,19 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
         answer = await this.signedInFor(live, () => live.connection.connection.newSession({ cwd, mcpServers: [] }));
       } catch (e) {
         this.host.log.logError('Failed to create session', e);
-        this.supply.stop(live.agentId);
+        // what the person opened since may be on this agent: only the latest opening ends it
+        if (ticket.n === this.openings) { this.supply.stop(live.agentId); }
         throw e;
       }
       // registered at once, so an update the agent sends while its answer is still being read finds the session
       const session = this.describe(live, answer.sessionId, cwd, answer as SessionAnswer);
-      // the person has opened something else since: that one is shown, and this one is not put over it
-      if (ticket.n !== this.openings) { return session; }
+      // something the person opened since is shown: this one is not put over it. If that failed or has not arrived, this one is shown
+      const shown = this.table.active;
+      if (ticket.n !== this.openings && shown) {
+        this.spare = session;
+        return session;
+      }
+      if (shown) { this.table.drop(shown.sessionId); }
       this.table.add(session);
       this.table.activate(session.sessionId);
 
@@ -156,6 +180,9 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     const session = this.table.ofAgent(agentName);
     if (!session) { return; }
     this.host.log.log(`Disconnecting agent ${agentName}`);
+    // a connect still waiting on this program is not one to join any more
+    this.connecting.delete(agentName);
+    this.spare = null;
     this.table.drop(session.sessionId);
     this.side = null;
     this.supply.stop(session.agentId);
@@ -218,9 +245,16 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       // the person opened something else while the agent was starting: this one would be opened over it
       if (mine !== this.openings) { return 'left' as const; }
       const can = this.supply.capabilitiesOf(agentName);
-      if (can?.load) { await this.loadSession(agentName, sessionId, mine); return mine === this.openings ? 'loaded' as const : 'left' as const; }
-      if (can?.resume) { await this.resumeSession(agentName, sessionId, mine); return mine === this.openings ? 'resumed' as const : 'left' as const; }
-      throw new Error('the agent can neither load nor resume sessions');
+      try {
+        if (!can?.load && !can?.resume) { throw new Error('the agent can neither load nor resume sessions'); }
+        if (can.load) { await this.loadSession(agentName, sessionId, mine); } else { await this.resumeSession(agentName, sessionId, mine); }
+      } catch (e) {
+        this.takeSpare();
+        throw e;
+      }
+      if (mine !== this.openings) { return 'left' as const; }
+      this.spare = null;
+      return can.load ? 'loaded' as const : 'resumed' as const;
     });
   }
 
@@ -239,6 +273,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
     const session = this.describe(live, sessionId, cwd, answer);
     if (mine !== this.openings) { return session; }
+    const shown = this.table.active;
+    if (shown && shown.sessionId !== sessionId) { this.table.drop(shown.sessionId); }
     this.table.add(session);
     this.table.activate(sessionId);
     this.emit('agent-connected', agentName);

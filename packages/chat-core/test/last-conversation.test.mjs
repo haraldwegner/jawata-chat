@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -45,6 +45,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
         async resumeSession({ sessionId }) {
           log.push(`resume ${sessionId}`);
           if (sessionId === hangs) { await new Promise(() => {}); }
+          if (sessionId === held?.id) { await held.gate; }
           return { configOptions: [shown()] };
         },
         async setSessionConfigOption({ value, _meta }) {
@@ -495,6 +496,38 @@ test('a resume that is given up leaves the page showing no session', async () =>
     await c.chat.flow.open('slow');
     await tick();
     assert.equal(c.sessions.getActiveSessionId() ?? null, null);
+    assert.equal(c.chat.snapshot().session ?? null, null, 'the page still shows the session that was ended');
+  } finally { c.dispose(); }
+});
+
+test('a resume given up while a newer one is still opening leaves that one alone', async () => {
+  let release;
+  const held = { id: 'later', gate: new Promise(resolve => { release = resolve; }) };
+  const a = agent({ load: false, resume: true, hangs: 'slow', held });
+  const c = openWindow(windowMemory(), a);
+  c.sessions.openLimitMs = 150;
+  try {
+    await c.chat.flow.connect();
+    const slow = c.chat.flow.open('slow');
+    for (let i = 0; i < 100 && !a.log.includes('resume slow'); i++) { await tick(); }
+    // longer than the first has left, so that it is given up while this one is still opening
+    c.sessions.openLimitMs = 5000;
+    const later = c.chat.flow.open('later');
+    await slow;
+    assert.ok(c.chat.snapshot().loading, 'the page stopped showing that a session is opening');
+    release();
+    await later;
+    assert.equal(c.sessions.getActiveSessionId(), 'later', 'the agent serving the newer opening was ended');
+  } finally { c.dispose(); }
+});
+
+test('a pick given up with no new conversation to fall back on leaves the page showing no session', async () => {
+  const a = agent({ stuckPick: true });
+  const c = openWindow(windowMemory({ sessionId: 'old', agent: 'cursor|grok' }), a);
+  c.sessions.openLimitMs = 100;
+  c.sessions.connectToAgent = async () => { throw new Error('the agent cannot be started'); };
+  try {
+    await c.chat.flow.connect();
     assert.equal(c.chat.snapshot().session ?? null, null, 'the page still shows the session that was ended');
   } finally { c.dispose(); }
 });

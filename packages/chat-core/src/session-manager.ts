@@ -213,12 +213,13 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private async resumeSession(agentName: string, sessionId: string): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'resume');
     const cwd = this.host.settings.workspaceCwd();
+    const mine = this.openings;
     let answer: SessionAnswer;
     try {
       answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
     } catch (e) {
-      // the session shown before was let go of to make room: the page is told, or it goes on showing it
-      if (!this.table.active) { this.emit('active-session-changed', null); }
+      // the session shown before was let go of to make room: the page is told, or it goes on showing it, unless a newer opening is under way
+      if (mine === this.openings && !this.table.active) { this.emit('active-session-changed', null); }
       throw e;
     }
 
@@ -238,12 +239,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private answeredInTime<T>(agentId: string, sessionId: string, asked: Promise<T>): Promise<T> {
     // one step between the agent's answer and the caller, so that what the agent sends after its answer still arrives after it
     const opening = this.table.get(sessionId);
+    const latest = this.openings;
     return new Promise<T>((resolve, reject) => {
       const giveUp = () => {
         this.stillArriving.delete(sessionId);
         reject(new Error(`the agent did not answer: nothing arrived for ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
         const serving = this.table.ofProcess(agentId);
-        if (serving && serving !== opening) { return; }
+        // a newer opening, finished or still under way, is on this agent: neither it nor what it shows is touched
+        if (latest !== this.openings || (serving && serving !== opening)) { return; }
         this.table.drop(sessionId);
         this.supply.stop(agentId);
       };
@@ -343,7 +346,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     if (!link || !session) { return null; }
     const asked = link.setSessionConfigOption({ sessionId, configId, value, ...(restoring ? { _meta: { 'jawata/restore': true } } : {}) });
     // the pick that puts a reopened conversation back on its agent is part of reopening it, and is held to the same limit
-    const answer = restoring ? await this.answeredInTime(session.agentId, sessionId, asked) : await asked;
+    let answer: unknown;
+    try {
+      answer = restoring ? await this.answeredInTime(session.agentId, sessionId, asked) : await asked;
+    } catch (e) {
+      // given up and let go of: the page is told here, because a new conversation to fall back on may not come
+      if (restoring && !this.table.active) { this.emit('active-session-changed', null); }
+      throw e;
+    }
     const options = (answer as { configOptions?: SessionConfigOption[] } | undefined)?.configOptions ?? null;
     this.noteOptions(sessionId, options);
     return options;

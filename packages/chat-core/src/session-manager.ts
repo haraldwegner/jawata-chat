@@ -112,8 +112,12 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     });
   }
 
+  /** How many openings have been started: only the latest one tells the page it ended. */
+  private openings = 0;
+
   /** Run a step that starts the agent and opens a session, telling the page it is under way from the first moment to the last, however it ends. */
   private async whileOpening<T>(agentName: string, job: () => Promise<T>): Promise<T> {
+    const mine = ++this.openings;
     this.emit('agent-opening', agentName);
     let ok = false;
     try {
@@ -121,7 +125,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       ok = true;
       return result;
     } finally {
-      this.emit('agent-opened', agentName, ok);
+      // one the person has moved on from would end the loading, and the running turn, of what they opened since
+      if (mine === this.openings) { this.emit('agent-opened', agentName, ok); }
     }
   }
 
@@ -208,7 +213,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private async resumeSession(agentName: string, sessionId: string): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'resume');
     const cwd = this.host.settings.workspaceCwd();
-    const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
+    let answer: SessionAnswer;
+    try {
+      answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
+    } catch (e) {
+      // the session shown before was let go of to make room: the page is told, or it goes on showing it
+      if (!this.table.active) { this.emit('active-session-changed', null); }
+      throw e;
+    }
 
     const session = this.describe(live, sessionId, cwd, answer);
     this.table.add(session);
@@ -327,8 +339,11 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   /** Change one of the session's options; the agent answers with all of them, which replace ours. */
   async setConfigOption(sessionId: string, configId: string, value: string, restoring?: boolean): Promise<SessionConfigOption[] | null> {
     const link = this.linkOf(sessionId);
-    if (!link) { return null; }
-    const answer = await link.setSessionConfigOption({ sessionId, configId, value, ...(restoring ? { _meta: { 'jawata/restore': true } } : {}) });
+    const session = this.table.get(sessionId);
+    if (!link || !session) { return null; }
+    const asked = link.setSessionConfigOption({ sessionId, configId, value, ...(restoring ? { _meta: { 'jawata/restore': true } } : {}) });
+    // the pick that puts a reopened conversation back on its agent is part of reopening it, and is held to the same limit
+    const answer = restoring ? await this.answeredInTime(session.agentId, sessionId, asked) : await asked;
     const options = (answer as { configOptions?: SessionConfigOption[] } | undefined)?.configOptions ?? null;
     this.noteOptions(sessionId, options);
     return options;

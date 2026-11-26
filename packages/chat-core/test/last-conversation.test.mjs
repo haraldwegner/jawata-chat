@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0 } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -42,10 +42,15 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
           await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: `earlier in ${sessionId}` } } });
           return { configOptions: [shown()] };
         },
-        async resumeSession({ sessionId }) { log.push(`resume ${sessionId}`); return { configOptions: [shown()] }; },
+        async resumeSession({ sessionId }) {
+          log.push(`resume ${sessionId}`);
+          if (sessionId === hangs) { await new Promise(() => {}); }
+          return { configOptions: [shown()] };
+        },
         async setSessionConfigOption({ value, _meta }) {
           // a set the window makes to reopen is marked, so the engine does not store it as the person's default
           log.push(`brain ${value}${_meta?.['jawata/restore'] ? ' (restore)' : ''}`);
+          if (stuckPick) { await new Promise(() => {}); }
           if (!offered.includes(value)) { throw new RequestError(-32602, `A brain the registry offers, not: ${value}`); }
           brain = value;
           return { configOptions: [shown()] };
@@ -447,6 +452,50 @@ test('the time limit of an opening the person has moved on from leaves the conve
     await c.chat.sendPrompt('hello');
     assert.deepEqual(a.log.filter(l => l === 'prompt'), ['prompt'], 'its agent was ended');
     assert.match(userTexts(c), /earlier in other[\s\S]*hello/);
+  } finally { c.dispose(); }
+});
+
+test('a reopen whose agent never answers the pick of its brain is given up too: a new conversation and one line why', async () => {
+  const a = agent({ stuckPick: true });
+  const c = openWindow(windowMemory({ sessionId: 'old', agent: 'cursor|grok' }), a);
+  c.sessions.openLimitMs = 100;
+  try {
+    const finished = await Promise.race([c.chat.flow.connect().then(() => 'done'), new Promise(r => setTimeout(() => r('still waiting'), 2000))]);
+    assert.equal(finished, 'done');
+    assert.deepEqual(a.log, ['load old', 'brain cursor|grok (restore)', 'new']);
+    assert.equal(c.sessions.getActiveSessionId(), 's1');
+    assert.match(errorsIn(c).join(' | '), /could not be reopened: .*did not answer/);
+  } finally { c.dispose(); }
+});
+
+test('an opening given up after the person moved on does not tell the page that a load ended', async () => {
+  const a = agent({ hangs: 'slow' });
+  const c = openWindow(windowMemory(), a);
+  c.sessions.openLimitMs = 100;
+  try {
+    await c.chat.flow.connect();
+    const slow = c.chat.flow.open('slow');
+    for (let i = 0; i < 100 && !a.log.includes('load slow'); i++) { await tick(); }
+    await c.chat.flow.open('other');
+    const before = c.port.toView.length;
+    await slow;
+    await tick();
+    const after = c.port.toView.slice(before).map(m => m.type);
+    // it would end the turn that is running in the conversation shown now
+    assert.ok(!after.includes('loadSessionEnd'), after.join(' | '));
+  } finally { c.dispose(); }
+});
+
+test('a resume that is given up leaves the page showing no session', async () => {
+  const a = agent({ load: false, resume: true, hangs: 'slow' });
+  const c = openWindow(windowMemory(), a);
+  c.sessions.openLimitMs = 100;
+  try {
+    await c.chat.flow.connect();
+    await c.chat.flow.open('slow');
+    await tick();
+    assert.equal(c.sessions.getActiveSessionId() ?? null, null);
+    assert.equal(c.chat.snapshot().session ?? null, null, 'the page still shows the session that was ended');
   } finally { c.dispose(); }
 });
 

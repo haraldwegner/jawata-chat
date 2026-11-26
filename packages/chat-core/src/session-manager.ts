@@ -176,9 +176,12 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       // the answer is the latest snapshot of the session's modes, models and options
       this.table.noteAnswer(sessionId, answer);
     } catch (e) {
-      this.table.drop(sessionId);
-      this.emit('session-load-end', sessionId, agentName, false);
-      this.emit('active-session-changed', null);
+      // an opening the person has moved on from changes nothing of the conversation they are in now
+      if (!this.table.active || this.table.active === session) {
+        this.table.drop(sessionId);
+        this.emit('session-load-end', sessionId, agentName, false);
+        this.emit('active-session-changed', null);
+      }
       throw e;
     }
     this.emit('session-load-end', sessionId, agentName, true);
@@ -214,14 +217,18 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   }
 
   /**
-   * The agent's answer to the opening of a past conversation, if it comes within {@link openLimitMs}. If not, the session is let go of and
-   * the agent ended, so that nothing it sends later can reach this window, and the caller is told why.
+   * The agent's answer to the opening of a past conversation, if it comes within {@link openLimitMs}. If not, the caller is told why, and,
+   * unless the agent is serving another conversation by then, the session is let go of and the agent ended, so that nothing it sends later
+   * can reach this window.
    */
   private answeredInTime<T>(agentId: string, sessionId: string, asked: Promise<T>): Promise<T> {
     // one step between the agent's answer and the caller, so that what the agent sends after its answer still arrives after it
+    const opening = this.table.get(sessionId);
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         reject(new Error(`the agent did not answer within ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
+        const serving = this.table.ofProcess(agentId);
+        if (serving && serving !== opening) { return; }
         this.table.drop(sessionId);
         this.supply.stop(agentId);
       }, this.openLimitMs);

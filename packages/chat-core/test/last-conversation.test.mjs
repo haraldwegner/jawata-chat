@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -33,6 +33,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
         async loadSession({ sessionId }) {
           log.push(`load ${sessionId}`);
           await gate;
+          if (sessionId === hangs) { await new Promise(() => {}); }
           if (gone) { throw new RequestError(-32602, `No recorded session:\n${sessionId}`); }
           await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: `earlier in ${sessionId}` } } });
           return { configOptions: [shown()] };
@@ -412,6 +413,24 @@ test('a reopen the agent never answers is given up after its time limit: a new c
     assert.equal(c.sessions.getActiveSessionId(), 's1', 'a late answer took over the window');
     assert.doesNotMatch(userTexts(c), /earlier in old/, 'the late conversation reached the page');
     assert.match(userTexts(c), /hello/, 'what is typed now reaches the page: nothing is still held back for the old load');
+  } finally { c.dispose(); }
+});
+
+test('the time limit of an opening the person has moved on from leaves the conversation they are in alone', async () => {
+  const a = agent({ hangs: 'slow' });
+  const c = openWindow(windowMemory(), a);
+  c.sessions.openLimitMs = 100;
+  try {
+    await c.chat.flow.connect();
+    const slow = c.chat.flow.open('slow');
+    for (let i = 0; i < 100 && !a.log.includes('load slow'); i++) { await tick(); }
+    await c.chat.flow.open('other');
+    await slow;
+    await new Promise(r => setTimeout(r, 150));
+    assert.equal(c.sessions.getActiveSessionId(), 'other', 'the conversation the person moved to was ended');
+    await c.chat.sendPrompt('hello');
+    assert.deepEqual(a.log.filter(l => l === 'prompt'), ['prompt'], 'its agent was ended');
+    assert.match(userTexts(c), /earlier in other[\s\S]*hello/);
   } finally { c.dispose(); }
 });
 

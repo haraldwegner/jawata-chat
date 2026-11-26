@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart, holdAfter = 1, firstNew, firstStartHangs = false } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart, holdAfter = 1, firstNew, firstStartHangs = false, firstStart } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -31,6 +31,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
         async initialize() {
           if (++started > holdAfter) { await heldStart; }
           if (started === 1 && firstStartHangs) { await new Promise(() => {}); }
+          if (started === 1) { await firstStart; }
           return { protocolVersion: 1, agentCapabilities: { loadSession: load, sessionCapabilities: resume ? { resume: {} } : {} }, agentInfo: { name: 'fake', version: '1' } };
         },
         async newSession() {
@@ -760,6 +761,46 @@ for (const [asked, does, expected] of [
     } finally { c.dispose(); }
   });
 }
+
+test('what was asked before a stuck reopen was let go does not run over what was asked after', async () => {
+  const first = latch();
+  const a = agent({ firstStart: first.until });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  try {
+    c.chat.flow.connect();
+    for (let i = 0; i < 100 && a.starts() < 1; i++) { await tick(); }
+    const earlier = c.chat.flow.open('earlier');
+    c.sessions.startShareMs = 0;
+    c.chat.flow.reopenPatienceMs = 0;
+    await c.chat.flow.connect();
+    first.open();
+    await earlier;
+    await tick();
+    assert.ok(!a.log.includes('load earlier'), a.log.join(' | '));
+    assert.equal(c.sessions.getActiveSessionId(), 'old');
+  } finally { c.dispose(); }
+});
+
+test('a reopen that has fallen back to a new session is given its time again, not dropped for the time it took to fail', async () => {
+  const load = latch();
+  const fresh = latch();
+  const a = agent({ gone: true, gates: { old: load.until }, firstNew: fresh.until });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  c.chat.flow.reopenPatienceMs = 300;
+  try {
+    const connecting = c.chat.flow.connect();
+    for (let i = 0; i < 100 && !a.log.includes('load old'); i++) { await tick(); }
+    await new Promise(r => setTimeout(r, 350));
+    load.open();
+    for (let i = 0; i < 100 && !a.log.includes('new'); i++) { await tick(); }
+    const again = c.chat.flow.connect();
+    await tick();
+    assert.equal(a.log.filter(l => l === 'load old').length, 1, 'the conversation that had just failed was tried again beside its fallback');
+    fresh.open();
+    await Promise.all([connecting, again]);
+    assert.equal(c.sessions.getActiveSessionId(), 's1');
+  } finally { c.dispose(); }
+});
 
 test('a memory that cannot be read starts a new conversation and the log says so', async () => {
   const a = agent();

@@ -52,8 +52,10 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
    * @param supply where the agents come from; built and disposed by the root, not here
    * @param updates what the agents say, heard from the root that owns it, not through the supply's links (ledger 28i-C20-4)
    */
-  /** How long the agent has to answer the opening of a past conversation before it is given up; replaying a long one takes seconds. */
+  /** How long the agent may send nothing while a past conversation is being opened before it is given up: a long replay keeps arriving. */
   openLimitMs = 3 * 60_000;
+  /** The openings of past conversations still waited for, by session: whatever arrives for one starts its limit again. */
+  private readonly stillArriving = new Map<string, () => void>();
 
   constructor(private readonly host: Needs, private readonly supply: AgentSupply, updates: Pick<AgentUpdates, 'onUpdate'>) {
     super();
@@ -217,7 +219,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   }
 
   /**
-   * The agent's answer to the opening of a past conversation, if it comes within {@link openLimitMs}. If not, the caller is told why, and,
+   * The agent's answer to the opening of a past conversation, unless nothing arrives for it for {@link openLimitMs}. Then the caller is told why, and,
    * unless the agent is serving another conversation by then, the session is let go of and the agent ended, so that nothing it sends later
    * can reach this window.
    */
@@ -225,16 +227,23 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     // one step between the agent's answer and the caller, so that what the agent sends after its answer still arrives after it
     const opening = this.table.get(sessionId);
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        reject(new Error(`the agent did not answer within ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
+      const giveUp = () => {
+        this.stillArriving.delete(sessionId);
+        reject(new Error(`the agent did not answer: nothing arrived for ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
         const serving = this.table.ofProcess(agentId);
         if (serving && serving !== opening) { return; }
         this.table.drop(sessionId);
         this.supply.stop(agentId);
-      }, this.openLimitMs);
+      };
+      let timer = setTimeout(giveUp, this.openLimitMs);
+      this.stillArriving.set(sessionId, () => {
+        clearTimeout(timer);
+        timer = setTimeout(giveUp, this.openLimitMs);
+      });
+      const settled = () => { clearTimeout(timer); this.stillArriving.delete(sessionId); };
       asked.then(
-        answer => { clearTimeout(timer); resolve(answer); },
-        e => { clearTimeout(timer); reject(e); },
+        answer => { settled(); resolve(answer); },
+        e => { settled(); reject(e); },
       );
     });
   }
@@ -371,6 +380,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
   private readonly hear = (notification: SessionNotification): void => {
     const id = notification.sessionId;
+    this.stillArriving.get(id)?.();
     const noted = this.table.note(notification);
     switch (noted?.kind) {
       case 'commands': this.emit('available-commands-changed', id, noted.commands); break;

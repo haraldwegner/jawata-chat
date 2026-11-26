@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0 } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -34,6 +34,10 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
           log.push(`load ${sessionId}`);
           await gate;
           if (sessionId === hangs) { await new Promise(() => {}); }
+          for (let i = 0; i < trickle; i++) {
+            await new Promise(r => setTimeout(r, 40));
+            await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `part ${i} ` } } });
+          }
           if (gone) { throw new RequestError(-32602, `No recorded session:\n${sessionId}`); }
           await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: `earlier in ${sessionId}` } } });
           return { configOptions: [shown()] };
@@ -413,6 +417,18 @@ test('a reopen the agent never answers is given up after its time limit: a new c
     assert.equal(c.sessions.getActiveSessionId(), 's1', 'a late answer took over the window');
     assert.doesNotMatch(userTexts(c), /earlier in old/, 'the late conversation reached the page');
     assert.match(userTexts(c), /hello/, 'what is typed now reaches the page: nothing is still held back for the old load');
+  } finally { c.dispose(); }
+});
+
+test('the time limit is on silence: a replay that keeps arriving longer than the limit is not given up', async () => {
+  const a = agent({ trickle: 8 });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  c.sessions.openLimitMs = 200;
+  try {
+    await c.chat.flow.connect();
+    assert.deepEqual(a.log, ['load old'], 'a conversation still arriving was given up');
+    assert.equal(c.sessions.getActiveSessionId(), 'old');
+    assert.equal(errorsIn(c).length, 0, errorsIn(c).join(' | '));
   } finally { c.dispose(); }
 });
 

@@ -46,7 +46,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   /** The side session (CR3): a second session with the active session's agent, opened by the first side question. It is never in the table, so it is never the active session. */
   private side: { agentId: string; sessionId: string } | null = null;
   /** The connects under way, by agent: a second ask for the same agent shares the first. */
-  private readonly connecting = new Map<string, Promise<SessionInfo>>();
+  private readonly connecting = new Map<string, { session: Promise<SessionInfo>; ticket: { n: number } }>();
 
   /**
    * @param supply where the agents come from; built and disposed by the root, not here
@@ -71,13 +71,22 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   /** Connect to the agent and open a session with it; the session that is open already is reused, and so is a connect that is under way. */
   connectToAgent(agentName: string): Promise<SessionInfo> {
     const under = this.connecting.get(agentName);
-    if (under) { return under; }
-    const started = this.connectOnce(agentName).finally(() => { this.connecting.delete(agentName); });
-    this.connecting.set(agentName, started);
-    return started;
+    if (under) {
+      // asked again: the connect under way is once more what the person asked for last, over anything opened since
+      under.ticket.n = ++this.openings;
+      this.emit('agent-opening', agentName);
+      return under.session;
+    }
+    const ticket = { n: 0 };
+    const session = this.connectOnce(agentName, ticket).finally(() => { this.connecting.delete(agentName); });
+    this.connecting.set(agentName, { session, ticket });
+    return session;
   }
 
-  private async connectOnce(agentName: string): Promise<SessionInfo> {
+  /** How long a start of the agent's program under way is shared with the next ask (see {@link AgentSupply}). */
+  set startShareMs(ms: number) { this.supply.shareStartMs = ms; }
+
+  private async connectOnce(agentName: string, ticket: { n: number }): Promise<SessionInfo> {
     const held = this.table.ofAgent(agentName);
     if (held) {
       this.table.activate(held.sessionId);
@@ -102,6 +111,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       }
       // registered at once, so an update the agent sends while its answer is still being read finds the session
       const session = this.describe(live, answer.sessionId, cwd, answer as SessionAnswer);
+      // the person has opened something else since: that one is shown, and this one is not put over it
+      if (ticket.n !== this.openings) { return session; }
       this.table.add(session);
       this.table.activate(session.sessionId);
 
@@ -109,24 +120,25 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       this.emit('active-session-changed', session.sessionId);
       this.host.log.log(`Connected to agent ${agentName}, session ${session.sessionId}`);
       return session;
-    });
+    }, ticket);
   }
 
   /** How many openings have been started: only the latest one tells the page it ended. */
   private openings = 0;
 
   /** Run a step that starts the agent and opens a session, telling the page it is under way from the first moment to the last, however it ends. */
-  private async whileOpening<T>(agentName: string, job: (mine: number) => Promise<T>): Promise<T> {
-    const mine = ++this.openings;
+  private async whileOpening<T>(agentName: string, job: (mine: number) => Promise<T>, ticket = { n: 0 }): Promise<T> {
+    // a connect's ticket is stamped again when it is asked for again, so it is read at the end, not remembered
+    ticket.n = ++this.openings;
     this.emit('agent-opening', agentName);
     let ok = false;
     try {
-      const result = await job(mine);
+      const result = await job(ticket.n);
       ok = true;
       return result;
     } finally {
       // one the person has moved on from would end the loading, and the running turn, of what they opened since
-      if (mine === this.openings) { this.emit('agent-opened', agentName, ok); }
+      if (ticket.n === this.openings) { this.emit('agent-opened', agentName, ok); }
     }
   }
 

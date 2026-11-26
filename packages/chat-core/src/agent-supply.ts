@@ -37,6 +37,11 @@ export class AgentSupply {
 
   private readonly hearing: Disposable[];
 
+  /** The starts under way, by name: whoever asks while one is young waits for it instead of starting a second program. */
+  private readonly starting = new Map<string, { since: number; agent: Promise<LiveAgent> }>();
+  /** How long a start under way is shared; one older than this is taken to hang, and the next ask makes another. */
+  shareStartMs = 30_000;
+
   constructor(private readonly host: Needs, private readonly links: ConnectionManager) {
     this.hearing = [host.agents.onClosed(this.closed), host.agents.onError(this.failed)];
   }
@@ -46,6 +51,18 @@ export class AgentSupply {
     const running = this.running(name);
     if (running) { return running; }
 
+    const under = this.starting.get(name);
+    if (under && Date.now() - under.since < this.shareStartMs) { return under.agent; }
+    const start = { since: Date.now(), agent: this.startAgent(name) };
+    this.starting.set(name, start);
+    try {
+      return await start.agent;
+    } finally {
+      if (this.starting.get(name) === start) { this.starting.delete(name); }
+    }
+  }
+
+  private async startAgent(name: string): Promise<LiveAgent> {
     const config = this.host.settings.agents()[name];
     if (!config) { throw new Error(`Unknown agent: ${name}.`); }
 

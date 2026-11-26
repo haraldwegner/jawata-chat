@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart, holdAfter = 1 } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -28,7 +28,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
       connection = conn;
       return {
         async initialize() {
-          if (++started > 1) { await heldStart; }
+          if (++started > holdAfter) { await heldStart; }
           return { protocolVersion: 1, agentCapabilities: { loadSession: load, sessionCapabilities: resume ? { resume: {} } : {} }, agentInfo: { name: 'fake', version: '1' } };
         },
         async newSession() {
@@ -68,7 +68,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
       };
     }, ndJsonStream(output, input));
   };
-  return { run, log, say: (sessionId, update) => connection.sessionUpdate({ sessionId, update }) };
+  return { run, log, starts: () => started, say: (sessionId, update) => connection.sessionUpdate({ sessionId, update }) };
 }
 
 /** What a host keeps for one window. */
@@ -617,6 +617,58 @@ test('a past session left for a new conversation while the agent was still start
     assert.doesNotMatch(userTexts(c), /earlier in past/);
     assert.deepEqual(errorsIn(c), []);
   } finally { c.dispose(); }
+});
+
+test('a new conversation asked while the first connect is still starting overtakes a past session asked in between', async () => {
+  const start = latch();
+  const a = agent({ heldStart: start.until, holdAfter: 0 });
+  const c = openWindow(windowMemory(), a);
+  try {
+    const connecting = c.chat.flow.connect();
+    await tick();
+    const opening = c.chat.flow.open('past');
+    await tick();
+    const fresh = c.chat.flow.newConversation();
+    await tick();
+    start.open();
+    await Promise.all([connecting, opening, fresh]);
+    await tick();
+    assert.ok(!a.log.includes('load past'), a.log.join(' | '));
+    assert.equal(c.sessions.getActiveSessionId(), 's1');
+    assert.equal(c.chat.snapshot().loading, false);
+    assert.deepEqual(errorsIn(c), []);
+  } finally { c.dispose(); }
+});
+
+test('two openings asked while the agent is starting start one agent program', async () => {
+  const start = latch();
+  const a = agent({ heldStart: start.until, holdAfter: 0 });
+  const c = openWindow(windowMemory(), a);
+  try {
+    const connecting = c.chat.flow.connect();
+    await tick();
+    const opening = c.chat.flow.open('past');
+    await tick();
+    assert.equal(a.starts(), 1, 'a second agent program was started beside the one still starting');
+    start.open();
+    await Promise.all([connecting, opening]);
+    await tick();
+    assert.equal(c.sessions.getActiveSessionId(), 'past');
+  } finally { c.dispose(); }
+});
+
+test('a start that has hung does not hold back the next try', async () => {
+  const start = latch();
+  const a = agent({ heldStart: start.until, holdAfter: 0 });
+  const c = openWindow(windowMemory(), a);
+  c.sessions.startShareMs = 0;
+  try {
+    c.chat.flow.connect();
+    await tick();
+    c.chat.flow.open('past');
+    await tick();
+    assert.equal(a.starts(), 2, 'the next try waited on a start that does not answer');
+  } finally { start.open(); c.dispose(); }
 });
 
 test('a memory that cannot be read starts a new conversation and the log says so', async () => {

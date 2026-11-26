@@ -113,6 +113,19 @@ function ShellOnJavaList({ use }: { use: ToolUseView }) {
   );
 }
 
+/** How many agents still work under this one, at any depth: Stop ends them with it (28h z130). */
+function workingUnder(hires: readonly HireView[], planId: string): number {
+  return hires.filter(h => h.parentPlanId === planId).reduce((n, h) => n + (isWorking(h) ? 1 : 0) + workingUnder(hires, h.planId), 0);
+}
+
+/** What Stop on this agent ends, said before it is pressed. */
+function stopWords(hire: HireView, hires: readonly HireView[]): string {
+  const who = hire.name || 'this agent';
+  const under = workingUnder(hires, hire.planId);
+  return under === 0 ? `Ends ${who}. The other agents go on.`
+    : `Ends ${who} and the ${under} agent${under === 1 ? '' : 's'} working under it. Agents outside it go on.`;
+}
+
 /** How often an opened agent that still works is asked again for its calls: the engine sends its card only when it starts, stalls and ends (28h z97). */
 const TRANSCRIPT_POLL_SECONDS = 2;
 
@@ -153,7 +166,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
           ? <span className="hire-cost" title="What this agent reports it has cost, in US dollars at API prices. On a subscription nothing is charged for it.">{costOf(hire.costUsd)}</span>
           : null}
         {isWorking(hire)
-          ? <button className="hire-stop" title="Ends this agent. The other agents go on." onClick={() => send({ type: 'stopHire', planId: hire.planId })}>Stop</button>
+          ? <button className="hire-stop" title={stopWords(hire, state.hires)} onClick={() => send({ type: 'stopHire', planId: hire.planId })}>Stop</button>
           : null}
       </div>
       {hire.refusal ? (

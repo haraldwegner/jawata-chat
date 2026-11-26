@@ -142,3 +142,16 @@ test('28h z42: a turn whose only hire was refused is no new team: the team that 
     assert.equal(v.$$('.agents-earlier-run').length, 0, 'a refused hire is no earlier run either');
   } finally { v.dispose(); }
 });
+
+test('28h z130: Stop says what it ends before it is pressed, naming the agents working under the one stopped', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('lead', 'chief-engineer', 'running', { name: 'Noor' }));
+    await post(v, card('dev', 'developer', 'running', { parentPlanId: 'lead', name: 'Rafael' }));
+    await post(v, card('gone', 'developer', 'done', { parentPlanId: 'lead', name: 'Ines' }));
+    const stop = id => v.$(`.hire[data-plan-id="${id}"] .hire-stop`)?.getAttribute('title');
+    assert.equal(stop('lead'), 'Ends Noor and the 1 agent working under it. Agents outside it go on.');
+    assert.equal(stop('dev'), 'Ends Rafael. The other agents go on.', 'CONTROL: an agent with nothing under it claims to end more');
+  } finally { v.dispose(); }
+});

@@ -171,6 +171,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   async loadSession(agentName: string, sessionId: string): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'load');
     const session = this.describe(live, sessionId, this.host.settings.workspaceCwd());
+    const mine = this.openings;
     // active before the replay begins: the replayed updates are for the active session, and are not dropped
     this.table.add(session);
     this.table.activate(sessionId);
@@ -184,7 +185,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       this.table.noteAnswer(sessionId, answer);
     } catch (e) {
       // an opening the person has moved on from changes nothing of the conversation they are in now
-      if (!this.table.active || this.table.active === session) {
+      if (mine === this.openings && (!this.table.active || this.table.active === session)) {
         this.table.drop(sessionId);
         this.emit('session-load-end', sessionId, agentName, false);
         this.emit('active-session-changed', null);

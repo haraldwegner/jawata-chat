@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -29,7 +29,11 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
         async initialize() {
           return { protocolVersion: 1, agentCapabilities: { loadSession: load, sessionCapabilities: resume ? { resume: {} } : {} }, agentInfo: { name: 'fake', version: '1' } };
         },
-        async newSession() { log.push('new'); return { sessionId: `${ids}${++count}`, configOptions: [row(brain)] }; },
+        async newSession() {
+          log.push('new');
+          if (heldNew && count >= 1) { await heldNew; }
+          return { sessionId: `${ids}${++count}`, configOptions: [row(brain)] };
+        },
         async loadSession({ sessionId }) {
           log.push(`load ${sessionId}`);
           await gate;
@@ -529,6 +533,32 @@ test('a pick given up with no new conversation to fall back on leaves the page s
   try {
     await c.chat.flow.connect();
     assert.equal(c.chat.snapshot().session ?? null, null, 'the page still shows the session that was ended');
+  } finally { c.dispose(); }
+});
+
+test('a load ended by a new conversation does not tell the page that loading ended while the new one is still opening', async () => {
+  let release;
+  const a = agent({ hangs: 'slow', heldNew: new Promise(resolve => { release = resolve; }) });
+  const c = openWindow(windowMemory(), a);
+  // the stand-in's ended process does not fail the load it never answered: the time limit does
+  c.sessions.openLimitMs = 300;
+  try {
+    await c.chat.flow.connect();
+    const slow = c.chat.flow.open('slow');
+    for (let i = 0; i < 100 && !a.log.includes('load slow'); i++) { await tick(); }
+    const started = c.chat.flow.newConversation();
+    for (let i = 0; i < 100 && a.log.filter(l => l === 'new').length < 2; i++) { await tick(); }
+    await slow;
+    await tick();
+    assert.ok(c.chat.snapshot().loading, 'the page stopped showing that a session is opening');
+    release();
+    await started;
+    assert.equal(c.chat.snapshot().loading, false);
+    assert.equal(c.sessions.getActiveSessionId(), 's2');
+    // what the new conversation says reaches the page: nothing is still held back for the load that was ended
+    await a.say('s2', { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'from the new conversation' } });
+    await tick();
+    assert.match(userTexts(c), /from the new conversation/);
   } finally { c.dispose(); }
 });
 

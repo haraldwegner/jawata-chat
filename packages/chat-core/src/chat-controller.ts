@@ -89,7 +89,8 @@ export class ChatController {
       if (models) { this.post({ type: 'modelsUpdate', models }); }
     });
     // the agent is starting and its session opening: the page shows loading, not "No agent is connected" with a Connect button
-    this.listen('agent-opening', () => this.post({ type: 'loadSessionStart' }));
+    // a newer opening leaves behind what an older load had replayed so far; its own load, if it is one, starts the buffer again
+    this.listen('agent-opening', () => { this.replay = null; this.post({ type: 'loadSessionStart' }); });
     this.listen('agent-opened', (_agentName, ok) => this.post({ type: 'loadSessionEnd', ok }));
     this.listen('session-load-start', () => { this.pending = []; this.dropSide(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
     this.listen('session-load-end', (_sessionId, _agentName, ok) => {

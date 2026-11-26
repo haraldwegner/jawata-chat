@@ -358,6 +358,9 @@ test('28h z64: a hire the engine refused ends as a row that says why it was refu
     card._meta['jawata/hire'].state = 'refused';
     card._meta['jawata/hire'].refusal = 'only the pm that opened a plan can hire the test-manager; ask the pm to run the package';
     await post(v, card);
+    // 28h z42: a hire that never ran is no row of the live tree; it stands under "1 hire never started", which opens to it.
+    await v.click(v.$('details.agents-attempts > summary'));
+    await v.settle(() => v.$('.hire[data-plan-id="p-pm"]'));
     const row = () => v.$('.hire[data-plan-id="p-pm"]');
     assert.equal(row().querySelector('.hire-state').textContent, 'refused');
     assert.match(row().querySelector('.hire-refusal').textContent, /only the pm that opened a plan can hire the test-manager/, 'the person reads why, in the engine\'s words');

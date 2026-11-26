@@ -130,6 +130,7 @@ const RULES: Rule[] = [
   ['.brain-btn', 'font: inherit; font-size: 0.9em; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.brain-btn:hover', 'background: var(--jc-mine);'],
   ['.agents-hires > summary', 'margin: 4px 0 0 16px; cursor: pointer; color: var(--jc-quiet); font-size: 0.92em;'],
+  ['.agents-attempts > summary', 'margin: 4px 0 0 16px; cursor: pointer; color: var(--jc-quiet); font-size: 0.92em;'],
   ['.brain-fixed','font-size: 0.9em; padding: 0 6px; color: var(--jc-quiet);'],
   // Anchored to the left of its row and capped in width and height (D54 (a)): with every model a brain offers as an entry the list is long, and
   // anchored to the right it ran off the left of the narrow panel while the entries below the window could not be reached.

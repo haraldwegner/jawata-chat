@@ -111,3 +111,34 @@ test('28h z36: with exactly ten earlier runs every one is listed and no more... 
     assert.ok(!v.$('.agents-earlier-more'), 'CONTROL: a button was drawn with nothing to show');
   } finally { v.dispose(); }
 });
+
+// 28h z42, his words 2026-11-22: "a rejected hire. They should be tracked as attempted in the stats but go off the live card."
+test('28h z42: a hire the engine refused leaves the live tree and is counted as a hire that never started, which opens to say why', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('qa', 'test-manager', 'refused', { refusal: 'only the pm that opened a plan can hire the test-manager' }));
+    const inTree = () => v.$$('.agents-hires .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id'));
+    assert.deepEqual(inTree(), ['pm'], 'THE CLAIM: the refused hire is still a row of the live tree');
+    assert.equal(v.$('.agents-hires-title').textContent, 'Hires (1)');
+    assert.match(v.$('.agents-title').textContent, /agents? working · 1 never started$/, 'it counts as an attempt and not as a finished agent: ' + v.$('.agents-title').textContent);
+    assert.equal(v.$('details.agents-attempts > summary').textContent, '1 hire never started');
+    assert.equal(v.$('details.agents-attempts').open, false, 'folded until asked for');
+    await v.click(v.$('details.agents-attempts > summary'));
+    await v.settle(() => v.$('details.agents-attempts .hire[data-plan-id]'));
+    assert.match(v.$('details.agents-attempts .hire[data-plan-id="qa"] .hire-refusal').textContent, /only the pm that opened a plan/, 'the person still reads why, in the engine\'s words');
+  } finally { v.dispose(); }
+});
+
+test('28h z42: a turn whose only hire was refused is no new team: the team that ran before it stays the one shown', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', 'done'));
+    await act(async () => { v.port.post({ type: 'promptStart' }); });
+    await post(v, card('qa', 'test-manager', 'refused', { refusal: 'no' }));
+    assert.deepEqual(v.$$('.agents-hires .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['pm'], 'the refused hire took the place of the team that ran');
+    assert.equal(v.$$('.agents-earlier-run').length, 0, 'a refused hire is no earlier run either');
+  } finally { v.dispose(); }
+});

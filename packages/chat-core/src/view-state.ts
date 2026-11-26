@@ -84,6 +84,9 @@ export interface TranscriptTurn {
 /** Whether a hire still works: it is running, compacting, or stalled (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). */
 export const isWorking = (hire: HireView): boolean => hire.state === 'running' || hire.state === 'compacting' || hire.state === 'stalled';
 
+/** Whether the hire ran at all: a hire the engine refused before a brain started is an attempt, not an agent (28h z42). */
+export const everRan = (hire: HireView): boolean => hire.state !== 'refused';
+
 /** What a tool call's `_meta` says about the hire it is, if it is one; undefined when it says nothing usable. */
 function hireIn(meta: unknown): HireView | undefined {
   const h = (meta as { 'jawata/hire'?: Record<string, unknown> } | null | undefined)?.['jawata/hire'];
@@ -171,15 +174,16 @@ export function workingTree(hires: HireView[], team: ReadonlySet<string> = new S
 /**
  * The latest team (Stage 27 (u), his ruling 2026-11-18): the hires the principal made in the latest turn that hired anyone, and every hire
  * under them. They stay shown after they end, so what each did (how it ended, how many files it changed) is visible; an earlier team is
- * counted, not listed. Empty when no turn of the conversation hired anyone.
+ * counted, not listed. Empty when no turn of the conversation hired anyone. A hire that never ran is nobody's team (28h z42).
  */
 export function latestTeam(state: Pick<ViewState, 'entries' | 'hires'>): Set<string> {
   const team = new Set<string>();
+  const neverRan = new Set(state.hires.filter(h => !everRan(h)).map(h => h.planId));
   for (let i = state.entries.length - 1; i >= 0 && team.size === 0; i--) {
     const entry = state.entries[i];
     if (entry.kind !== 'turn') { continue; }
     for (const part of entry.turn.parts) {
-      if (part.kind === 'tool' && part.tool.planId) { team.add(part.tool.planId); }
+      if (part.kind === 'tool' && part.tool.planId && !neverRan.has(part.tool.planId)) { team.add(part.tool.planId); }
     }
   }
   let grown = true;

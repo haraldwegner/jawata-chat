@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isWorking, latestTeam, workingTree } from '@jawata/chat-core/view';
+import { everRan, isWorking, latestTeam, workingTree } from '@jawata/chat-core/view';
 import type { HireView, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
 import { Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
@@ -265,7 +265,7 @@ function earlierRuns(state: ViewState, team: ReadonlySet<string>): EarlierRun[] 
   const runs = groups.map(g => ({ ids: g.ids, asked: g.asked }));
   if (unnamed.length > 0) { runs.unshift({ ids: new Set(unnamed), asked: '' }); }
   return runs.reverse().flatMap(g => {
-    const hires = state.hires.filter(h => g.ids.has(h.planId) && !isWorking(h));
+    const hires = state.hires.filter(h => g.ids.has(h.planId) && !isWorking(h) && everRan(h));
     if (hires.length === 0) { return []; }
     const reported = hires.filter(h => h.costUsd !== undefined);
     return [{
@@ -295,13 +295,17 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<string | null>(null);
   const team = latestTeam(state);
-  const rows = workingTree(state.hires, team);
+  const ran = state.hires.filter(everRan);
+  const neverStarted = state.hires.filter(h => !everRan(h));
+  const rows = workingTree(ran, team);
   const runs = earlierRuns(state, team);
+  const [openAttempts, setOpenAttempts] = useState(false);
   const [openRuns, setOpenRuns] = useState<Record<string, boolean>>({});
   const [allRuns, setAllRuns] = useState(false);
   const hired = state.hires.filter(isWorking).length;
   const working = hired + (state.processing ? 1 : 0);
-  const finished = state.hires.length - hired;
+  const finished = ran.length - hired;
+  const attempts = neverStarted.length === 1 ? '1 hire never started' : `${neverStarted.length} hires never started`;
   const fold = (planId: string) => {
     const opening = !unfolded[planId];
     setUnfolded(u => ({ ...u, [planId]: opening }));
@@ -315,7 +319,7 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   return (
     <div className="agents agents-panel">
       <div className="agents-title" title="The agents of this conversation. The numbers are what the agent last reported.">
-        {working === 1 ? '1 agent working' : `${working} agents working`}{finished > 0 ? ` · ${finished} finished` : ''}
+        {working === 1 ? '1 agent working' : `${working} agents working`}{finished > 0 ? ` · ${finished} finished` : ''}{neverStarted.length > 0 ? ` · ${neverStarted.length} never started` : ''}
       </div>
       {!state.session && !state.processing && rows.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
       {state.session || state.processing ? <PrincipalRow state={state} send={send} menuOpen={menu === 'principal'} onMenu={() => setMenu(m => (m === 'principal' ? null : 'principal'))} /> : null}
@@ -326,6 +330,16 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
             <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send}
               unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
           ))}
+        </details>
+      ) : null}
+      {neverStarted.length > 0 ? (
+        <details className="agents-attempts" open={openAttempts}
+          onToggle={e => setOpenAttempts((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary className="agents-attempts-title" title="Hires of this conversation that the engine refused before any program started, so they did no work and cost nothing. Open to read why each was refused.">{attempts}</summary>
+          {openAttempts ? neverStarted.map(hire => (
+            <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send}
+              unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
+          )) : null}
         </details>
       ) : null}
       {runs.length > 0 ? (

@@ -126,7 +126,10 @@ export class ConversationFlow {
     if (this.reopening) { await this.reopening; }
     if (this.sessions.getActiveSessionId() === sessionId) { return; }
     // no question when another session is shown: sessions are stored, so opening one loses nothing (his words, 2026-11-17)
-    const opened = await this.attempt('open the session', () => this.load(sessionId));
+    let how: 'loaded' | 'resumed' | 'left' | undefined;
+    const opened = await this.attempt('open the session', async () => { how = await this.load(sessionId); });
+    // overtaken by what the person opened since: that one is shown and kept, and nothing is said of this one
+    if (how === 'left') { return; }
     const session = this.sessions.getActiveSession();
     if (opened && session) {
       this.shown = true;
@@ -140,9 +143,10 @@ export class ConversationFlow {
   }
 
   /** Open a session the agent has, behind a progress: the one way a past conversation is opened, from History and at the start. */
-  private async load(sessionId: string): Promise<void> {
+  private async load(sessionId: string): Promise<'loaded' | 'resumed' | 'left'> {
     const how = await this.host.notifier.progress('Opening the session…', () => this.sessions.open(AGENT_KEY, sessionId));
     if (how === 'resumed') { this.host.notifier.info('Resumed the session; its earlier messages are not shown.'); }
+    return how;
   }
 
   /** Reopen the remembered conversation; if that cannot be done, start a new one and say in the chat why. What is remembered stays. */

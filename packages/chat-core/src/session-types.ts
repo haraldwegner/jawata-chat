@@ -105,7 +105,8 @@ export interface SessionLifecycle {
   newConversation(): Promise<SessionInfo | null>;
   disconnectAgent(agentName: string): Promise<void>;
   /** Open a session the agent has: loaded, so its conversation is replayed, where the agent can; resumed, without it, where it can only do that. Refused when it can do neither. */
-  open(agentName: string, sessionId: string): Promise<'loaded' | 'resumed'>;
+  /** 'left': the person had opened something else by the time it was done, so it changed nothing they see. */
+  open(agentName: string, sessionId: string): Promise<'loaded' | 'resumed' | 'left'>;
   getActiveSession(): Readonly<SessionInfo> | undefined;
   getActiveSessionId(): string | null;
   getActiveAgentName(): string | null;

@@ -116,12 +116,12 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private openings = 0;
 
   /** Run a step that starts the agent and opens a session, telling the page it is under way from the first moment to the last, however it ends. */
-  private async whileOpening<T>(agentName: string, job: () => Promise<T>): Promise<T> {
+  private async whileOpening<T>(agentName: string, job: (mine: number) => Promise<T>): Promise<T> {
     const mine = ++this.openings;
     this.emit('agent-opening', agentName);
     let ok = false;
     try {
-      const result = await job();
+      const result = await job(mine);
       ok = true;
       return result;
     } finally {
@@ -168,10 +168,9 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
    * Open a session the agent has by loading it (`session/load`): the agent replays the conversation as
    * updates, which reach the page between a load start and a load end.
    */
-  async loadSession(agentName: string, sessionId: string): Promise<SessionInfo> {
+  async loadSession(agentName: string, sessionId: string, mine = this.openings): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'load');
     const session = this.describe(live, sessionId, this.host.settings.workspaceCwd());
-    const mine = this.openings;
     // active before the replay begins: the replayed updates are for the active session, and are not dropped
     this.table.add(session);
     this.table.activate(sessionId);
@@ -192,7 +191,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       }
       throw e;
     }
-    this.emit('session-load-end', sessionId, agentName, true);
+    // one a newer opening has overtaken ends no loading: the newer one's is still going
+    if (mine === this.openings) { this.emit('session-load-end', sessionId, agentName, true); }
     return session;
   }
 
@@ -200,21 +200,22 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
    * Open a session the agent has, the way the agent can: loaded where it can, resumed where it can only
    * do that. The decision is made here, once, from what the agent said it can do.
    */
-  async open(agentName: string, sessionId: string): Promise<'loaded' | 'resumed'> {
-    return this.whileOpening(agentName, async () => {
+  async open(agentName: string, sessionId: string): Promise<'loaded' | 'resumed' | 'left'> {
+    return this.whileOpening(agentName, async (mine) => {
       await this.supply.obtain(agentName);
+      // the person opened something else while the agent was starting: this one would be opened over it
+      if (mine !== this.openings) { return 'left' as const; }
       const can = this.supply.capabilitiesOf(agentName);
-      if (can?.load) { await this.loadSession(agentName, sessionId); return 'loaded' as const; }
-      if (can?.resume) { await this.resumeSession(agentName, sessionId); return 'resumed' as const; }
+      if (can?.load) { await this.loadSession(agentName, sessionId, mine); return mine === this.openings ? 'loaded' as const : 'left' as const; }
+      if (can?.resume) { await this.resumeSession(agentName, sessionId, mine); return mine === this.openings ? 'resumed' as const : 'left' as const; }
       throw new Error('the agent can neither load nor resume sessions');
     });
   }
 
   /** Open a session the agent has without replaying it (`session/resume`). */
-  private async resumeSession(agentName: string, sessionId: string): Promise<SessionInfo> {
+  private async resumeSession(agentName: string, sessionId: string, mine: number): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'resume');
     const cwd = this.host.settings.workspaceCwd();
-    const mine = this.openings;
     let answer: SessionAnswer;
     try {
       answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
@@ -225,6 +226,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     }
 
     const session = this.describe(live, sessionId, cwd, answer);
+    if (mine !== this.openings) { return session; }
     this.table.add(session);
     this.table.activate(sessionId);
     this.emit('agent-connected', agentName);

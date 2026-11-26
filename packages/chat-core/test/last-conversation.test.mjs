@@ -16,10 +16,11 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
+  let started = 0;
   let connection;
   const shown = () => row(nameOnly ? brain.split('|')[0] : brain);
   const run = (input, output) => {
@@ -27,6 +28,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
       connection = conn;
       return {
         async initialize() {
+          if (++started > 1) { await heldStart; }
           return { protocolVersion: 1, agentCapabilities: { loadSession: load, sessionCapabilities: resume ? { resume: {} } : {} }, agentInfo: { name: 'fake', version: '1' } };
         },
         async newSession() {
@@ -37,6 +39,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
         async loadSession({ sessionId }) {
           log.push(`load ${sessionId}`);
           await gate;
+          await gates[sessionId];
           if (sessionId === hangs) { await new Promise(() => {}); }
           for (let i = 0; i < trickle; i++) {
             await new Promise(r => setTimeout(r, 40));
@@ -559,6 +562,60 @@ test('a load ended by a new conversation does not tell the page that loading end
     await a.say('s2', { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'from the new conversation' } });
     await tick();
     assert.match(userTexts(c), /from the new conversation/);
+  } finally { c.dispose(); }
+});
+
+/** A promise and the call that settles it. */
+function latch() {
+  let open;
+  const until = new Promise(resolve => { open = resolve; });
+  return { until, open };
+}
+
+test('a past session that finishes loading after a second was opened does not end the loading of the second', async () => {
+  const first = latch();
+  const second = latch();
+  const a = agent({ gates: { first: first.until, second: second.until } });
+  const c = openWindow(windowMemory(), a);
+  try {
+    await c.chat.flow.connect();
+    const opening = c.chat.flow.open('first');
+    for (let i = 0; i < 100 && !a.log.includes('load first'); i++) { await tick(); }
+    const next = c.chat.flow.open('second');
+    for (let i = 0; i < 100 && !a.log.includes('load second'); i++) { await tick(); }
+    first.open();
+    await opening;
+    await tick();
+    assert.ok(c.chat.snapshot().loading, 'the page stopped showing that the second is loading');
+    second.open();
+    await next;
+    await tick();
+    assert.equal(c.sessions.getActiveSessionId(), 'second');
+    assert.equal(c.chat.snapshot().loading, false);
+    assert.match(userTexts(c), /earlier in second/);
+    assert.doesNotMatch(userTexts(c), /earlier in first/);
+  } finally { c.dispose(); }
+});
+
+test('a past session left for a new conversation while the agent was still starting is not opened over it', async () => {
+  const start = latch();
+  const a = agent({ heldStart: start.until });
+  const c = openWindow(windowMemory(), a);
+  try {
+    await c.chat.flow.connect();
+    await c.chat.flow.disconnect();
+    const opening = c.chat.flow.open('past');
+    await tick();
+    const fresh = c.chat.flow.newConversation();
+    await tick();
+    start.open();
+    await Promise.all([opening, fresh]);
+    await tick();
+    assert.equal(c.sessions.getActiveSessionId(), 's2', 'the past session took over the new conversation');
+    assert.ok(!a.log.includes('load past'), a.log.join(' | '));
+    assert.equal(c.chat.snapshot().loading, false);
+    assert.doesNotMatch(userTexts(c), /earlier in past/);
+    assert.deepEqual(errorsIn(c), []);
   } finally { c.dispose(); }
 });
 

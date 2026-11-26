@@ -37,6 +37,19 @@ export class ConversationFlow {
   private reopening?: Promise<void>;
   /** The person disconnected while the reopen was under way: nothing is started in its place. */
   private abandoned = false;
+  /** How long a reopen may go without any session before what the person asks next stops waiting for it: its agent's start is taken to hang. */
+  reopenPatienceMs = 35_000;
+  private reopeningSince = 0;
+  /** Counts the reopens, so that one let go of does nothing should it ever answer. */
+  private reopenings = 0;
+
+  /** Let go of a reopen whose agent has not even started in time, so that Connect and New session are not left waiting on it for ever. */
+  private letGoOfAStuckReopen(): void {
+    if (this.reopening && !this.sessions.getActiveSessionId() && Date.now() - this.reopeningSince >= this.reopenPatienceMs) {
+      this.reopenings++;
+      this.reopening = undefined;
+    }
+  }
 
   /**
    * @param hasContent whether the chat holds messages that opening or starting a conversation would replace
@@ -62,6 +75,7 @@ export class ConversationFlow {
       }
       return;
     }
+    this.letGoOfAStuckReopen();
     if (this.reopening) { return this.reopening; }
     const last = this.shown || this.sessions.getActiveSessionId() ? undefined : this.memory.recall();
     if (!last) {
@@ -69,7 +83,9 @@ export class ConversationFlow {
       return;
     }
     this.abandoned = false;
-    this.reopening = this.reopen(last).finally(() => { this.reopening = undefined; });
+    const mine = ++this.reopenings;
+    this.reopeningSince = Date.now();
+    this.reopening = this.reopen(last, mine).finally(() => { if (mine === this.reopenings) { this.reopening = undefined; } });
     return this.reopening;
   }
 
@@ -123,6 +139,7 @@ export class ConversationFlow {
 
   /** Open a session the agent has. The sessions decide how (loaded, so the earlier conversation shows, or resumed, so it does not); the person is told which. */
   async open(sessionId: string, listed?: { client?: string | null; clientName?: string | null }): Promise<void> {
+    this.letGoOfAStuckReopen();
     if (this.reopening) { await this.reopening; }
     if (this.sessions.getActiveSessionId() === sessionId) { return; }
     // no question when another session is shown: sessions are stored, so opening one loses nothing (his words, 2026-11-17)
@@ -150,16 +167,16 @@ export class ConversationFlow {
   }
 
   /** Reopen the remembered conversation; if that cannot be done, start a new one and say in the chat why. What is remembered stays. */
-  private async reopen(last: LastConversation): Promise<void> {
+  private async reopen(last: LastConversation, mine: number): Promise<void> {
     let why: string;
     try {
       await this.load(last.sessionId);
-      if (this.abandoned) { return; }
+      if (this.abandoned || mine !== this.reopenings) { return; }
       if (last.agent) { await this.putOn(last.agent); }
       this.shown = true;
       return;
     } catch (e) {
-      if (this.abandoned) { return; }
+      if (this.abandoned || mine !== this.reopenings) { return; }
       this.host.log.logError('Failed to reopen the last conversation', e);
       why = oneLine((e as Error).message);
     }
@@ -203,6 +220,7 @@ export class ConversationFlow {
 
   /** Ask, if messages would be lost, then end the session and open a new one; true when it was done. */
   private async restartWith(doing: string, what: string, question: string, yes: string): Promise<boolean> {
+    this.letGoOfAStuckReopen();
     if (this.reopening) { await this.reopening; }
     const session = this.sessions.getActiveSession();
     // a new conversation is the person's choice: from here nothing older comes back

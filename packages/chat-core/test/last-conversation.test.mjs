@@ -16,7 +16,7 @@ const row = (value) => ({
  * An agent as the jawata agent behaves: it starts every process on its default brain, loads a session on that brain, and takes a pick of
  * the principal's brain through the session's option. `log` keeps what it was asked.
  */
-function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart, holdAfter = 1, firstNew } = {}) {
+function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = false, gone = false, offered = BRAINS, nameOnly = false, gate, hangs, trickle = 0, stuckPick = false, held, heldNew, gates = {}, heldStart, holdAfter = 1, firstNew, firstStartHangs = false } = {}) {
   const log = [];
   let brain = start;
   let count = 0;
@@ -30,6 +30,7 @@ function agent({ start = 'claude-code|opus', ids = 's', load = true, resume = fa
       return {
         async initialize() {
           if (++started > holdAfter) { await heldStart; }
+          if (started === 1 && firstStartHangs) { await new Promise(() => {}); }
           return { protocolVersion: 1, agentCapabilities: { loadSession: load, sessionCapabilities: resume ? { resume: {} } : {} }, agentInfo: { name: 'fake', version: '1' } };
         },
         async newSession() {
@@ -737,6 +738,28 @@ test('a connect that fails after a past session was opened leaves that session a
     assert.deepEqual(a.log.filter(l => l === 'prompt'), ['prompt'], 'its agent was ended');
   } finally { c.dispose(); }
 });
+
+for (const [asked, does, expected] of [
+  ['Connect', c => c.chat.flow.connect(), 'old'],
+  ['New session', c => c.chat.flow.newConversation(), 's1'],
+]) {
+  test(`${asked} does not wait for ever on a reopen whose agent start hangs`, async () => {
+    const a = agent({ firstStartHangs: true });
+    const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+    c.sessions.startShareMs = 0;
+    c.chat.flow.reopenPatienceMs = 0;
+    try {
+      c.chat.flow.connect();
+      for (let i = 0; i < 100 && a.starts() < 1; i++) { await tick(); }
+      const done = await Promise.race([does(c).then(() => 'done'), new Promise(r => setTimeout(() => r('still waiting'), 2000))]);
+      assert.equal(done, 'done');
+      await tick();
+      assert.equal(c.sessions.getActiveSessionId(), expected);
+      assert.equal(c.chat.snapshot().loading, false);
+      assert.deepEqual(errorsIn(c), []);
+    } finally { c.dispose(); }
+  });
+}
 
 test('a memory that cannot be read starts a new conversation and the log says so', async () => {
   const a = agent();

@@ -52,6 +52,9 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
    * @param supply where the agents come from; built and disposed by the root, not here
    * @param updates what the agents say, heard from the root that owns it, not through the supply's links (ledger 28i-C20-4)
    */
+  /** How long the agent has to answer the opening of a past conversation before it is given up; replaying a long one takes seconds. */
+  openLimitMs = 3 * 60_000;
+
   constructor(private readonly host: Needs, private readonly supply: AgentSupply, updates: Pick<AgentUpdates, 'onUpdate'>) {
     super();
     this.hearing = [
@@ -169,7 +172,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     this.emit('session-load-start', sessionId, agentName);
 
     try {
-      const answer = (await live.connection.connection.loadSession({ sessionId, cwd: session.cwd, mcpServers: [] })) as SessionAnswer;
+      const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.loadSession({ sessionId, cwd: session.cwd, mcpServers: [] }))) as SessionAnswer;
       // the answer is the latest snapshot of the session's modes, models and options
       this.table.noteAnswer(sessionId, answer);
     } catch (e) {
@@ -200,7 +203,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private async resumeSession(agentName: string, sessionId: string): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'resume');
     const cwd = this.host.settings.workspaceCwd();
-    const answer = (await live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] })) as SessionAnswer;
+    const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
 
     const session = this.describe(live, sessionId, cwd, answer);
     this.table.add(session);
@@ -208,6 +211,25 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     this.emit('agent-connected', agentName);
     this.emit('active-session-changed', sessionId);
     return session;
+  }
+
+  /**
+   * The agent's answer to the opening of a past conversation, if it comes within {@link openLimitMs}. If not, the session is let go of and
+   * the agent ended, so that nothing it sends later can reach this window, and the caller is told why.
+   */
+  private answeredInTime<T>(agentId: string, sessionId: string, asked: Promise<T>): Promise<T> {
+    // one step between the agent's answer and the caller, so that what the agent sends after its answer still arrives after it
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`the agent did not answer within ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
+        this.table.drop(sessionId);
+        this.supply.stop(agentId);
+      }, this.openLimitMs);
+      asked.then(
+        answer => { clearTimeout(timer); resolve(answer); },
+        e => { clearTimeout(timer); reject(e); },
+      );
+    });
   }
 
   // --- a conversation ---

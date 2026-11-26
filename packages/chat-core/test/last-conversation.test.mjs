@@ -395,6 +395,26 @@ test('Disconnect ends a reopen the agent never answers: what was sent is not lef
   } finally { c.dispose(); }
 });
 
+test('a reopen the agent never answers is given up after its time limit: a new conversation, one line why, and a late answer changes nothing', async () => {
+  let release;
+  const a = agent({ gate: new Promise(resolve => { release = resolve; }) });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  c.sessions.openLimitMs = 100;
+  try {
+    const finished = await Promise.race([c.chat.flow.connect().then(() => 'done'), new Promise(r => setTimeout(() => r('still waiting'), 2000))]);
+    assert.equal(finished, 'done');
+    assert.deepEqual(a.log, ['load old', 'new']);
+    assert.equal(c.sessions.getActiveSessionId(), 's1');
+    assert.match(errorsIn(c).join(' | '), /could not be reopened: the agent did not answer.* This is a new one\./);
+    release();
+    await tick();
+    await c.chat.sendPrompt('hello');
+    assert.equal(c.sessions.getActiveSessionId(), 's1', 'a late answer took over the window');
+    assert.doesNotMatch(userTexts(c), /earlier in old/, 'the late conversation reached the page');
+    assert.match(userTexts(c), /hello/, 'what is typed now reaches the page: nothing is still held back for the old load');
+  } finally { c.dispose(); }
+});
+
 test('a memory that cannot be read starts a new conversation and the log says so', async () => {
   const a = agent();
   const c = openWindow({ load: () => { throw new Error('storage is broken'); }, save: () => {} }, a);

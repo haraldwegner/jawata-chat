@@ -13,9 +13,11 @@ const shown = (value: unknown): string => (typeof value === 'string' ? value : J
  * (28h z129 (c)). A title such as "Read File" says only which tool ran.
  */
 function targetOf(tool: ToolCallView): string {
-  const input = (tool.input ?? {}) as Record<string, unknown>;
+  const sent = (tool.input ?? {}) as Record<string, unknown>;
+  // Cursor's agent wraps a server tool's input in args beside its toolName; the wrapped input is the one read, as the engine reads it.
+  const input = (typeof sent.toolName === 'string' && sent.args !== null && typeof sent.args === 'object' ? sent.args : sent) as Record<string, unknown>;
   const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : '');
-  const where = text('file_path') || text('filePath') || text('path') || text('glob');
+  const where = text('file_path') || text('filePath') || text('path') || text('glob') || text('include');
   const searched = text('pattern');
   const said = (part: string) => part === '' || (tool.title ?? '').includes(part);
   if (searched && !said(searched)) { return where ? `"${searched}" in ${where}` : `"${searched}"`; }

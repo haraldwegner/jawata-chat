@@ -413,7 +413,7 @@ test('Disconnect ends a reopen the agent never answers: what was sent is not lef
     const sent = c.chat.sendPrompt('hello');
     await c.chat.flow.disconnect();
     assert.deepEqual([await within(connecting), await within(sent)], ['ended', 'ended']);
-    assert.equal(c.chat.flow.underway, undefined);
+    assert.equal(c.chat.flow.waiting, undefined);
     assert.ok(!a.log.includes('prompt'), 'a message went to a conversation that was disconnected');
   } finally { c.dispose(); }
 });

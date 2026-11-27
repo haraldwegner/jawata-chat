@@ -92,3 +92,32 @@ test('R5: with Agent Control open beside the chat, a model chosen in the chat sh
     assert.match(beside.querySelector('.hire.principal .brain-btn').textContent, /^Default \(recommended\)/, 'Agent Control shows the model chosen in the chat');
   } finally { act(() => { mounted?.dispose(); }); beside.parentNode?.removeChild(beside); v.dispose(); }
 });
+
+/** The principal's brain option as the engine sends a long one: every row names its agent, and the option says to group by it (28h z49). */
+function longMenu() {
+  const rows = [{ value: 'claude-code|opus', name: 'claude-code · Opus 5.5', agent: 'claude-code' },
+    { value: 'claude-code|fable', name: 'claude-code · Fable 5.2', agent: 'claude-code' }];
+  for (let at = 0; at < 12; at++) {
+    rows.push({ value: `cursor|model-${at}`, name: `cursor · Model ${at}`, agent: 'cursor' });
+  }
+  return { id: 'principal-brain', name: 'Brain', type: 'select', currentValue: 'claude-code|opus', options: rows, groupBy: 'agent' };
+}
+
+test('28h z49: a long model menu is grouped by agent, with the running agent unfolded and another agent unfolded on a click', async () => {
+  const v = await viewOn('R5', { role: 'chat' });
+  try {
+    await v.connect();
+    await v.settle();
+    const intents = intentsOf(v);
+    await act(async () => { v.port.post({ type: 'configOptionsUpdate', configOptions: [longMenu()] }); });
+    await v.click(v.$('.input-toolbar .principal-brain'));
+    const menu = v.$('.brain-menu');
+    const heads = () => [...menu.querySelectorAll('.brain-group-head')];
+    assert.deepEqual(heads().map(h => h.textContent), ['▾ claude-code (2)', '▸ cursor (12)'], 'one head per agent, the running one unfolded');
+    assert.deepEqual(choiceNames(menu), ['Opus 5.5', 'Fable 5.2'], 'only the unfolded agent shows its models, without repeating the agent');
+    await v.click(heads()[1]);
+    assert.equal(choiceNames(menu).length, 14, 'the second agent unfolds beside the first');
+    await v.click([...menu.querySelectorAll('[role="option"]')].find(o => o.textContent.includes('Model 3')));
+    assert.deepEqual(intents.filter(i => i.type === 'setConfigOption'), [{ type: 'setConfigOption', configId: 'principal-brain', value: 'cursor|model-3' }]);
+  } finally { v.dispose(); }
+});

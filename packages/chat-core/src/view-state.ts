@@ -43,6 +43,8 @@ export interface HireView {
   state: string;
   /** Why the engine refused the hire, in its own words; present only when `state` is `refused`. */
   refusal?: string;
+  /** The latest line a working hire wrote about what it is doing; absent before it wrote one and once it has ended. */
+  step?: string;
   elapsedMs: number;
   tokens: number;
   /** What the agent reported; absent when it reported none (never 0 for a missing figure). */
@@ -103,6 +105,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     state: str(h.state) || 'running', elapsedMs: num(h.elapsedMs), tokens: num(h.tokens),
     ...(typeof h.name === 'string' && h.name !== '' ? { name: h.name } : {}),
     ...(typeof h.refusal === 'string' && h.refusal !== '' ? { refusal: h.refusal } : {}),
+    ...(typeof h.step === 'string' && h.step !== '' ? { step: h.step } : {}),
     ...(typeof h.costUsd === 'number' ? { costUsd: h.costUsd } : {}),
     ...(typeof h.parentPlanId === 'string' ? { parentPlanId: h.parentPlanId } : {}),
     ...(typeof h.brainSessionId === 'string' ? { brainSessionId: h.brainSessionId } : {}),

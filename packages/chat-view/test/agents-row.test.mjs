@@ -232,3 +232,17 @@ test('z97 an opened hire that still works is asked again for its calls while its
     assert.doesNotMatch(v.$('.hire[data-plan-id="p-run"]').textContent, /No calls recorded/);
   } finally { v.dispose(); }
 });
+
+test('28h z85: a working agent\'s row shows the latest line it wrote about what it is doing, and an ended one shows none', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const hire = { planId: 'p-s', seat: 'developer', task: 'Edit Foo', brain: 'claude', model: '', state: 'running', elapsedMs: 10000, tokens: 0, step: 'renaming the field' };
+    await post(v, { sessionUpdate: 'tool_call', toolCallId: 'hs', title: 'hire', status: 'in_progress', kind: 'other', _meta: { 'jawata/hire': hire } });
+    const line = v.$('.hire[data-plan-id="p-s"] .hire-step');
+    assert.equal(line?.textContent, 'Now: renaming the field');
+    assert.match(line.getAttribute('title'), /latest line this agent wrote/);
+    await act(async () => { v.port.post({ type: 'hireChanged', hire: { ...hire, state: 'done', step: undefined } }); });
+    assert.ok(!v.$('.hire[data-plan-id="p-s"] .hire-step'), 'an ended agent still says what it is doing');
+  } finally { v.dispose(); }
+});

@@ -123,6 +123,7 @@ const RULES: Rule[] = [
   ['.hire-brief-label', 'color: var(--jc-quiet);'],
   ['.hire-cmd', 'font-family: var(--jc-mono, monospace); font-size: 0.9em; font-weight: 400; color: var(--jc-quiet);'],
   ['.hire-task', 'margin: 1px 0 0 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
+  ['.hire-step', 'margin: 1px 0 0 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
   ['.principal-calls', 'margin: 2px 0 0 22px; display: flex; flex-direction: column; gap: 2px;'],
   ['.principal-calls-title', 'color: var(--jc-quiet); font-size: 0.92em; cursor: pointer;'],
   ['.hire-transcript-empty', 'color: var(--jc-quiet); font-style: italic;'],

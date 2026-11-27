@@ -185,6 +185,11 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
           <span className="hire-brief-label">Brief:</span> {hire.task.trim().split('\n')[0]}
         </div>
       ) : null}
+      {hire.step && isWorking(hire) ? (
+        <div className="hire-step" title="The latest line this agent wrote about what it is doing. Nothing makes an agent write one, so an agent without it may still be working.">
+          <span className="hire-brief-label">Now:</span> {hire.step}
+        </div>
+      ) : null}
       {unfolded && hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0) ? <ShellOnJavaList use={hire.toolUse} /> : null}
       {unfolded ? (
         <div className="hire-transcript" role="log" aria-label="Calls, read only" title="Read only">

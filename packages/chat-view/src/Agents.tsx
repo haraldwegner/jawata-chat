@@ -155,14 +155,14 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
   return (
     <div className={'hire ' + hire.state} data-plan-id={hire.planId} data-depth={depth} style={{ marginLeft: `${depth * 16}px` }}>
       <div className={'hire-row ' + hire.state}>
-        <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the calls of ${hire.seat}`}
-          title="Show or fold the calls this agent made. You cannot type into it." onClick={onFold}>{unfolded ? '▾' : '▸'}</button>
+        {hire.refusal ? null : <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the calls of ${hire.seat}`}
+          title="Show or fold the calls this agent made. You cannot type into it." onClick={onFold}>{unfolded ? '▾' : '▸'}</button>}
         <span className="hire-seat" title={hire.seatCommand ? `The role this agent plays. Type ${hire.seatCommand} in a message to use the same role yourself.` : 'The role this agent plays'}>
           {hire.name ? <><span className="hire-name" title="The name this agent has in this conversation, so that several of one role can be told apart">{hire.name}</span>{' · '}</> : null}{hire.seat}{hire.seatCommand ? <> <span className="hire-cmd">{`(${hire.seatCommand})`}</span></> : null}
         </span>
         <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
         <span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{hire.state}</span>
-        <span className="hire-time" title="How long this agent has been at it">{elapsed(Math.max(hire.elapsedMs, seconds * 1000))}</span>
+        {hire.refusal ? null : <span className="hire-time" title="How long this agent has been at it">{elapsed(Math.max(hire.elapsedMs, seconds * 1000))}</span>}
         {hire.tokens > 0 ? <span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span> : null}
         {!isWorking(hire) && hire.changedFileCount !== undefined
           ? <span className="hire-files" title="How many files this agent's run changed, counted by what the files held before and after. 0 means it changed nothing, whatever it said.">{hire.changedFileCount === 1 ? '1 file changed' : `${hire.changedFileCount} files changed`}</span>
@@ -186,7 +186,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
         </div>
       ) : null}
       {hire.step && isWorking(hire) ? (
-        <div className="hire-step" title="The latest line this agent wrote about what it is doing. Nothing makes an agent write one, so an agent without it may still be working.">
+        <div className="hire-step" title={`${hire.step}\n\nThe latest line this agent wrote about what it is doing. Nothing makes an agent write one, so an agent without it may still be working.`}>
           <span className="hire-brief-label">Now:</span> {hire.step}
         </div>
       ) : null}

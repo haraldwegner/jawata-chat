@@ -121,3 +121,22 @@ test('28h z49: a long model menu is grouped by agent, with the running agent unf
     assert.deepEqual(intents.filter(i => i.type === 'setConfigOption'), [{ type: 'setConfigOption', configId: 'principal-brain', value: 'cursor|model-3' }]);
   } finally { v.dispose(); }
 });
+
+test('28h z177, z187: after another agent\'s model is chosen the reopened menu unfolds that agent, a head unfolds on Space, and a model says what choosing it does', async () => {
+  const v = await viewOn('R5', { role: 'chat' });
+  try {
+    await v.connect();
+    await v.settle();
+    await act(async () => { v.port.post({ type: 'configOptionsUpdate', configOptions: [longMenu()] }); });
+    await v.click(v.$('.input-toolbar .principal-brain'));
+    const heads = () => [...v.$('.brain-menu').querySelectorAll('.brain-group-head')];
+    await v.click(heads()[1]);
+    await v.click([...v.$('.brain-menu').querySelectorAll('[role="option"]')].find(o => o.textContent.includes('Model 3')));
+    await act(async () => { v.port.post({ type: 'configOptionsUpdate', configOptions: [{ ...longMenu(), currentValue: 'cursor|model-3' }] }); });
+    await v.click(v.$('.input-toolbar .principal-brain'));
+    assert.deepEqual(heads().map(h => h.textContent), ['▸ claude-code (2)', '▾ cursor (12)'], 'the running agent is the unfolded one');
+    await act(async () => { heads()[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: ' ', bubbles: true })); });
+    assert.equal(heads()[0].textContent, '▾ claude-code (2)', 'Space unfolds a head');
+    assert.match(v.$('.brain-menu [role="option"]').getAttribute('title') ?? '', /your next message/);
+  } finally { v.dispose(); }
+});

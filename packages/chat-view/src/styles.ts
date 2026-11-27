@@ -121,6 +121,7 @@ const RULES: Rule[] = [
   ['.hire:first-of-type', 'border-top: 0;'],
   ['.hire-fold', 'font: inherit; font-size: 0.9em; font-weight: 400; padding: 0 2px; cursor: pointer; color: var(--jc-quiet); background: none; border: 0;'],
   ['.hire-brief-label', 'color: var(--jc-quiet);'],
+  ['.hire-refusal', 'margin: 1px 0 0 22px;'],
   ['.hire-cmd', 'font-family: var(--jc-mono, monospace); font-size: 0.9em; font-weight: 400; color: var(--jc-quiet);'],
   ['.hire-task', 'margin: 1px 0 0 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
   ['.hire-step', 'margin: 1px 0 0 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],

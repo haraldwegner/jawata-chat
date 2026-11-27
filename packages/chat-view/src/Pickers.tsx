@@ -45,11 +45,14 @@ export function PrincipalBrainPicker({ brain, open, onToggle, send, className }:
   const [toggled, setToggled] = useState<string[]>([]);
   const unfolded = (agent: string) => toggled.includes(agent) !== (agent === running);
   const fold = (agent: string) => setToggled(now => now.includes(agent) ? now.filter(a => a !== agent) : [...now, agent]);
+  // Each opening starts over: the running agent unfolded, whichever agent was running or unfolded the last time.
+  useEffect(() => setToggled([]), [open, running]);
   const agents = brain.grouped ? [...new Set(brain.choices.map(c => c.agent as string))] : [];
   const row = (c: BrainChoice, shown: string) => (
     <div className="brain-item" role="option" aria-selected={c.value === brain.current} tabIndex={0} key={c.value}
+      title={c.value === brain.current ? `${c.name} is in use.` : `Use ${c.name} from your next message.`}
       onClick={() => choose(c.value)}
-      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); choose(c.value); } }}>
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(c.value); } }}>
       <span className="brain-check">{c.value === brain.current ? '✓' : ''}</span>{shown}
     </div>
   );
@@ -73,7 +76,7 @@ export function PrincipalBrainPicker({ brain, open, onToggle, send, className }:
             return (
               <div className="brain-group" role="group" aria-label={agent} key={agent}>
                 <div className="brain-group-head" role="button" tabIndex={0} aria-expanded={unfolded(agent)} title={`Show or hide the models of ${agent}.`}
-                  onClick={() => fold(agent)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); fold(agent); } }}>
+                  onClick={() => fold(agent)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fold(agent); } }}>
                   {`${unfolded(agent) ? '▾' : '▸'} ${agent} (${own.length})`}
                 </div>
                 {unfolded(agent) ? own.map(c => row(c, c.name.startsWith(agent + ' · ') ? c.name.slice(agent.length + 3) : c.name)) : null}

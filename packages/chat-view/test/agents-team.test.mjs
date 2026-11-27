@@ -131,6 +131,23 @@ test('28h z42: a hire the engine refused leaves the live tree and is counted as 
   } finally { v.dispose(); }
 });
 
+test('28h z186, z178: a hire that never started offers no calls and no run time, and the cut "Now:" line holds its whole text in the mouseover', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const line = 'Reading every view of the studio, one after another, and writing down what each one is for';
+    await post(v, card('pm', 'pm', 'running', { step: line }));
+    await post(v, card('qa', 'test-manager', 'refused', { refusal: 'no' }));
+    await v.click(v.$('details.agents-attempts > summary'));
+    await v.settle(() => v.$('details.agents-attempts .hire[data-plan-id]'));
+    const refused = v.$('details.agents-attempts .hire[data-plan-id="qa"]');
+    assert.ok(!refused.querySelector('button.hire-fold'), 'there are no calls to unfold');
+    assert.ok(!refused.querySelector('.hire-time'), 'it never ran');
+    const running = v.$('.agents-hires .hire[data-plan-id="pm"]');
+    assert.ok(running.querySelector('.hire-step').getAttribute('title').startsWith(line), 'Now:');
+  } finally { v.dispose(); }
+});
+
 test('28h z42: a turn whose only hire was refused is no new team: the team that ran before it stays the one shown', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

@@ -134,7 +134,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       // something the person opened since is shown: this one is not put over it. If that failed or has not arrived, this one is shown
       const shown = this.table.active;
       if (ticket.n !== this.openings && shown) {
-        this.spare = session;
+        // kept only while that newer opening has not arrived yet: after it has, this one is never wanted
+        if (this.arrived < ticket.n) { this.spare = session; }
         return session;
       }
       if (shown) { this.table.drop(shown.sessionId); }
@@ -150,6 +151,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
   /** How many openings have been started: only the latest one tells the page it ended. */
   private openings = 0;
+  /** The number of the newest opening that has arrived. */
+  private arrived = 0;
 
   /** Run a step that starts the agent and opens a session, telling the page it is under way from the first moment to the last, however it ends. */
   private async whileOpening<T>(agentName: string, job: (mine: number) => Promise<T>, ticket = { n: 0 }): Promise<T> {
@@ -160,6 +163,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     try {
       const result = await job(ticket.n);
       ok = true;
+      this.arrived = Math.max(this.arrived, ticket.n);
       return result;
     } finally {
       // one the person has moved on from would end the loading, and the running turn, of what they opened since
@@ -250,7 +254,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
         if (!can?.load && !can?.resume) { throw new Error('the agent can neither load nor resume sessions'); }
         if (can.load) { await this.loadSession(agentName, sessionId, mine); } else { await this.resumeSession(agentName, sessionId, mine); }
       } catch (e) {
-        this.takeSpare();
+        // only the newest opening's failure brings the kept session back: an older one failing leaves it for the newer one still under way
+        if (mine === this.openings) { this.takeSpare(); }
         throw e;
       }
       if (mine !== this.openings) { return 'left' as const; }

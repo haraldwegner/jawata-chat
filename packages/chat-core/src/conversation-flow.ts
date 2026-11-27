@@ -42,12 +42,15 @@ export class ConversationFlow {
   private reopeningSince = 0;
   /** Counts the reopens, so that one let go of does nothing should it ever answer. */
   private reopenings = 0;
+  /** Settles when the reopen under way is let go, so that nothing waits on one that was given up. */
+  private givenUp: Promise<void> = Promise.resolve();
+  private giveUp: () => void = () => {};
 
   /** Wait for the reopen under way, if one is. False when a later request let it go meanwhile: that one is what the person wants now. */
   private async afterTheReopen(): Promise<boolean> {
     this.letGoOfAStuckReopen();
     const waitedOn = this.reopenings;
-    if (this.reopening) { await this.reopening; }
+    await this.waiting;
     return waitedOn === this.reopenings;
   }
 
@@ -56,6 +59,7 @@ export class ConversationFlow {
     if (this.reopening && !this.sessions.getActiveSessionId() && Date.now() - this.reopeningSince >= this.reopenPatienceMs) {
       this.reopenings++;
       this.reopening = undefined;
+      this.giveUp();
     }
   }
 
@@ -93,13 +97,17 @@ export class ConversationFlow {
     this.abandoned = false;
     const mine = ++this.reopenings;
     this.reopeningSince = Date.now();
+    this.givenUp = new Promise(resolve => { this.giveUp = resolve; });
     this.reopening = this.reopen(last, mine).finally(() => { if (mine === this.reopenings) { this.reopening = undefined; } });
     return this.reopening;
   }
 
-  /** The reopen under way, if one is: what acts on the conversation waits for it, so it reaches that conversation on its own agent. */
-  get underway(): Promise<void> | undefined {
-    return this.reopening;
+  /**
+   * The reopen under way, if one is: what acts on the conversation waits for it, so it reaches that conversation on its own agent. It
+   * settles with true when that reopen has ended, and with false when it was given up first.
+   */
+  get waiting(): Promise<boolean> | undefined {
+    return this.reopening && Promise.race([this.reopening.then(() => true), this.givenUp.then(() => false)]);
   }
 
   /** The person typed into the active conversation: it is the one the window comes back to. */
@@ -190,7 +198,8 @@ export class ConversationFlow {
     // a conversation that was loaded but cannot be put on its agent is ended; one that was not loaded left no session
     // the new session has its own start to wait for: the time the reopen took to fail does not count against it
     this.reopeningSince = Date.now();
-    const started = await this.connectWith(() => (this.sessions.getActiveSessionId() ? this.sessions.newConversation() : this.sessions.connectToAgent(AGENT_KEY)));
+    const started = await this.connectWith(() => (this.sessions.getActiveSessionId() ? this.sessions.newConversation() : this.sessions.connectToAgent(AGENT_KEY)),
+      () => mine === this.reopenings);
     if (mine !== this.reopenings) { return; }
     this.page.say(`The last conversation could not be reopened: ${why}.${started ? ' This is a new one.' : ''}`);
   }
@@ -209,21 +218,21 @@ export class ConversationFlow {
     if (options) { this.page.showOptions(options); }
   }
 
-  /** Open a session with the agent, behind a progress; a failure is told to the person. True when it was done. */
-  private async connectWith(open: () => Promise<unknown>): Promise<boolean> {
-    const done = await this.attempt('connect', () => this.host.notifier.progress('Connecting to the agent…', open));
+  /** Open a session with the agent, behind a progress; a failure is told to the person while it is still wanted. True when it was done. */
+  private async connectWith(open: () => Promise<unknown>, wanted?: () => boolean): Promise<boolean> {
+    const done = await this.attempt('connect', () => this.host.notifier.progress('Connecting to the agent…', open), wanted);
     if (done) { this.shown = true; }
     return done;
   }
 
-  /** Run a job; if it throws, log it and tell the person what could not be done. */
-  private async attempt(what: string, job: () => PromiseLike<unknown>): Promise<boolean> {
+  /** Run a job; if it throws, log it and, unless the job was given up meanwhile, tell the person what could not be done. */
+  private async attempt(what: string, job: () => PromiseLike<unknown>, wanted: () => boolean = () => true): Promise<boolean> {
     try {
       await job();
       return true;
     } catch (e) {
       this.host.log.logError(`Failed to ${what}`, e);
-      this.host.notifier.error(`Failed to ${what}: ${(e as Error).message}`);
+      if (wanted()) { this.host.notifier.error(`Failed to ${what}: ${(e as Error).message}`); }
       return false;
     }
   }

@@ -811,3 +811,40 @@ test('a memory that cannot be read starts a new conversation and the log says so
     assert.ok(c.host.logged.some(l => /storage is broken/.test(l)), c.host.logged.join(' | '));
   } finally { c.dispose(); }
 });
+
+test('28h C27-147: a reopen that was given up says nothing when its connect fails later', async () => {
+  let fail;
+  const a = agent({ gone: true, firstNew: new Promise((_, reject) => { fail = reject; }) });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  try {
+    const first = c.chat.flow.connect();
+    for (let i = 0; i < 100 && !a.log.includes('new'); i++) { await tick(); }
+    c.sessions.startShareMs = 0;
+    c.chat.flow.reopenPatienceMs = 0;
+    await c.chat.flow.connect();
+    const shown = c.sessions.getActiveSessionId();
+    fail(new Error('no new session'));
+    await first;
+    await tick();
+    assert.deepEqual(c.host.notifier.told.filter(t => t.startsWith('error')), [], 'the connect that was given up reported its failure');
+    assert.equal(c.sessions.getActiveSessionId(), shown);
+  } finally { c.dispose(); }
+});
+
+test('28h C27-147: a message that waited on a reopen that was given up is not left waiting and not sent elsewhere, and the person is told', async () => {
+  const a = agent({ firstStartHangs: true });
+  const c = openWindow(windowMemory({ sessionId: 'old' }), a);
+  try {
+    c.chat.flow.connect();
+    for (let i = 0; i < 100 && a.starts() < 1; i++) { await tick(); }
+    const sent = c.port.deliver({ type: 'sendPrompt', text: 'meant for the old one' });
+    c.sessions.startShareMs = 0;
+    c.chat.flow.reopenPatienceMs = 0;
+    await c.chat.flow.newConversation();
+    const done = await Promise.race([sent.then(() => 'done'), new Promise(r => setTimeout(() => r('still waiting'), 2000))]);
+    assert.equal(done, 'done');
+    await tick();
+    assert.ok(!a.log.includes('prompt'), a.log.join(' | '));
+    assert.deepEqual(c.host.notifier.told.filter(t => t.startsWith('error')), ['error: Not sent, because the conversation it was typed in did not open: meant for the old one']);
+  } finally { c.dispose(); }
+});

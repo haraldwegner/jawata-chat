@@ -66,7 +66,7 @@ export class ChatController {
   constructor(
     private readonly sessions: ChatSessions,
     private readonly updates: AgentUpdates,
-    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory'>,
+    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier'>,
     readonly flow: ConversationFlow,
   ) {
     this.historyRead = this.readInputHistory();
@@ -205,8 +205,15 @@ export class ChatController {
   /** What the page asked of the core. One entry for every route a prompt or a request can take. */
   async handle(intent: ViewIntent): Promise<void> {
     // sent or chosen while the window's conversation is still being reopened: it comes after the reopen, on that conversation and its agent
-    const reopening = this.flow.underway;
-    if (reopening && ACTS_ON_THE_CONVERSATION.has(intent.type)) { await reopening; }
+    const waiting = ACTS_ON_THE_CONVERSATION.has(intent.type) ? this.flow.waiting : undefined;
+    // that reopen was given up: what was meant for its conversation is not done to another one, and the person is told outside the
+    // conversation, whose messages the next one replaces
+    if (waiting && !await waiting) {
+      const what = intent.type === 'sendPrompt' ? `Not sent, because the conversation it was typed in did not open: ${intent.text}`
+        : 'Not done, because the conversation it was chosen in did not open.';
+      this.host.notifier.error(what);
+      return;
+    }
     switch (intent.type) {
       case 'ready':
         if (intent.contractVersion !== VIEW_CONTRACT_VERSION) {

@@ -172,3 +172,27 @@ test('28h z130: Stop says what it ends before it is pressed, naming the agents w
     assert.equal(stop('dev'), 'Ends Rafael. The other agents go on.', 'CONTROL: an agent with nothing under it claims to end more');
   } finally { v.dispose(); }
 });
+
+// 28h z42, his words 2026-11-22: "As well ones without a name. [...] They should be tracked as attempted in the stats but go off the live card."
+// An engine that names its hires leaves one unnamed only when no plan was opened for it; an older engine names none.
+test('28h z42: a working card the engine never named leaves the live tree once a later hire has a name, and counts as one that never started', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const inTree = () => v.$$('.agents-hires .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id'));
+    await post(v, card('stale', 'pm', 'running'));
+    assert.deepEqual(inTree(), ['stale'], 'CONTROL: with no hire named, the engine may be one that names none');
+    await post(v, card('named', 'pm', 'running', { name: 'Noor' }));
+    assert.deepEqual(inTree(), ['named'], 'THE CLAIM: the card with no name is still a row of the live tree');
+    assert.match(v.$('.agents-title').textContent, /1 never started$/, v.$('.agents-title').textContent);
+    await v.click(v.$('details.agents-attempts > summary'));
+    await v.settle(() => v.$('details.agents-attempts .hire[data-plan-id="stale"]'));
+    const gone = v.$('details.agents-attempts .hire[data-plan-id="stale"]');
+    assert.equal(gone.querySelector('.hire-state').textContent, 'never named');
+    assert.ok(!gone.querySelector('.hire-stop') && !gone.querySelector('.hire-time') && !gone.querySelector('button.hire-fold'), 'it offers no Stop, no clock and no calls');
+    await post(v, card('late', 'developer', 'running'));
+    assert.deepEqual(inTree(), ['named', 'late'], 'CONTROL: a hire that has only just been asked for is shown');
+    await post(v, card('stale', 'pm', 'running', { name: 'Ines' }));
+    assert.ok(inTree().includes('stale'), 'once the engine names it, it is a hire like any other');
+  } finally { v.dispose(); }
+});

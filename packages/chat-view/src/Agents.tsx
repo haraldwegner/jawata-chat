@@ -22,14 +22,17 @@ const STATE_WORDS: Record<string, string> = {
   done: 'The agent has finished.',
   failed: 'The agent ended with a failure.',
   refused: 'The engine refused to start this agent, so it never ran. The reason is shown under it.',
+  unnamed: 'The engine never gave this agent a name, which it does when a hire starts, and a later hire has one. No hire of this card runs.',
 };
+/** The states whose word on the row is not the state's own. */
+const STATE_LABELS: Record<string, string> = { unnamed: 'never named' };
 
 /** The brain and model of one agent as a control. The label is what this run was started with. A pick is stored for the next hire of the seat. */
 function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; state: ViewState; send: (intent: ViewIntent) => void; open: boolean; onToggle: () => void }) {
   const label = brainName(hire.brain, hire.model);
   const stored = state.seatChoices[hire.seat];
-  // 28h z64: a refused hire never ran, so there is no run to describe and its brain is not chosen here.
-  if (hire.state === 'refused') {
+  // 28h z64: a hire that never ran has no run to describe, and its brain is not chosen here.
+  if (!everRan(hire)) {
     return (
       <span className="brain-fixed"
         title={`The program and model the engine was asked for. To change what the next ${hire.seat} runs on, use the Seats page.`}>{label}</span>
@@ -156,14 +159,14 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
   return (
     <div className={'hire ' + hire.state} data-plan-id={hire.planId} data-depth={depth} style={{ marginLeft: `${depth * 16}px` }}>
       <div className={'hire-row ' + hire.state}>
-        {hire.refusal ? null : <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the calls of ${hire.seat}`}
+        {!everRan(hire) ? null : <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the calls of ${hire.seat}`}
           title="Show or fold the calls this agent made. You cannot type into it." onClick={onFold}>{unfolded ? '▾' : '▸'}</button>}
         <span className="hire-seat" title={hire.seatCommand ? `The role this agent plays. Type ${hire.seatCommand} in a message to use the same role yourself.` : 'The role this agent plays'}>
           {hire.name ? <><span className="hire-name" title="The name this agent has in this conversation, so that several of one role can be told apart">{hire.name}</span>{' · '}</> : null}{hire.seat}{hire.seatCommand ? <> <span className="hire-cmd">{`(${hire.seatCommand})`}</span></> : null}
         </span>
         <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
-        <span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{hire.state}</span>
-        {hire.refusal ? null : <span className="hire-time" title="How long this agent has been at it">{elapsed(Math.max(hire.elapsedMs, seconds * 1000))}</span>}
+        <span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{STATE_LABELS[hire.state] ?? hire.state}</span>
+        {!everRan(hire) ? null : <span className="hire-time" title="How long this agent has been at it">{elapsed(Math.max(hire.elapsedMs, seconds * 1000))}</span>}
         {hire.tokens > 0 ? <span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span> : null}
         {!isWorking(hire) && hire.changedFileCount !== undefined
           ? <span className="hire-files" title="How many files this agent's run changed, counted by what the files held before and after. 0 means it changed nothing, whatever it said.">{hire.changedFileCount === 1 ? '1 file changed' : `${hire.changedFileCount} files changed`}</span>
@@ -360,7 +363,7 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       {neverStarted.length > 0 ? (
         <details className="agents-attempts" open={openAttempts}
           onToggle={e => setOpenAttempts((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary className="agents-attempts-title" title="Hires of this conversation that the engine refused before any program started, so they did no work and cost nothing. Open to read why each was refused.">{attempts}</summary>
+          <summary className="agents-attempts-title" title="Hires of this conversation that never started: the engine refused them, or never named them. They did no work. Open to read each.">{attempts}</summary>
           {openAttempts ? neverStarted.map(hire => (
             <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send}
               unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />

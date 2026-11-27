@@ -87,7 +87,7 @@ export interface TranscriptTurn {
 export const isWorking = (hire: HireView): boolean => hire.state === 'running' || hire.state === 'compacting' || hire.state === 'stalled';
 
 /** Whether the hire ran at all: a hire the engine refused before a brain started is an attempt, not an agent (28h z42). */
-export const everRan = (hire: HireView): boolean => hire.state !== 'refused';
+export const everRan = (hire: HireView): boolean => hire.state !== 'refused' && hire.state !== 'unnamed';
 
 /** What a tool call's `_meta` says about the hire it is, if it is one; undefined when it says nothing usable. */
 function hireIn(meta: unknown): HireView | undefined {
@@ -201,7 +201,11 @@ export function latestTeam(state: Pick<ViewState, 'entries' | 'hires'>): Set<str
 
 /** The hires with this one added or replaced by its plan, in the order they first appeared. */
 function withHire(hires: HireView[], hire: HireView): HireView[] {
-  return hires.some(h => h.planId === hire.planId) ? hires.map(h => (h.planId === hire.planId ? hire : h)) : [...hires, hire];
+  const put = hires.some(h => h.planId === hire.planId) ? hires.map(h => (h.planId === hire.planId ? hire : h)) : [...hires, hire];
+  // An engine that names its hires names each when it opens its plan. A working card with no name that was drawn before a named one had
+  // no plan opened for it, so no hire of it runs (28h z42). An engine that names none leaves every card as it sent it.
+  const lastNamed = put.reduce((at, h, i) => (h.name ? i : at), -1);
+  return put.map((h, i) => (i < lastNamed && !h.name && isWorking(h) ? { ...h, state: 'unnamed' } : h));
 }
 
 /** A change the agent proposes and waits to have accepted or rejected: what it is, the diffs, the choices it offered. */

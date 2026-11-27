@@ -130,6 +130,10 @@ test('R12: the brain control stores the next hire and the row keeps what this ru
     });
     await v.settle(() => v.$('.brain-item[aria-selected="true"]')?.textContent === '✓codex · gpt-5');
     assert.equal(v.$('.hire[data-plan-id="p-pm"] .brain-btn').textContent, 'claude · sonnet ▾', 'the row still shows what this run started on');
+    // 28h z187: each model says what choosing it does
+    assert.deepEqual(v.$$('.brain-item').map(e => e.getAttribute('title')),
+      ['The next hire of pm starts on claude · sonnet.', 'The next hire of pm starts on claude · haiku.',
+        'The next hire of pm starts on claude · opus.', 'codex · gpt-5 is what the next hire of pm starts on.']);
     await v.click(v.$$('.brain-item').find(e => e.textContent.includes('codex')));
     assert.deepEqual(intents.filter(i => i.type === 'chooseBrain'), [], 'the stored choice is not asked for again');
     await v.click(v.$('.hire[data-plan-id="p-pm"] .brain-btn'));

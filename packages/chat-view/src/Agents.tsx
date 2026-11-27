@@ -51,6 +51,7 @@ function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; st
             const current = stored !== undefined && b.brain === stored.brain && b.model === stored.model;
             return (
               <div className="brain-item" role="option" aria-selected={current} tabIndex={0} key={`${b.brain}/${b.model}`}
+                title={current ? `${brainName(b.brain, b.model)} is what the next hire of ${hire.seat} starts on.` : `The next hire of ${hire.seat} starts on ${brainName(b.brain, b.model)}.`}
                 onClick={() => { onToggle(); if (!current) { send({ type: 'chooseBrain', planId: hire.planId, brain: b.brain, model: b.model }); } }}
                 onKeyDown={e => { if (e.key === 'Enter') { (e.currentTarget as HTMLElement).click(); } }}>
                 <span className="brain-check">{current ? '✓' : ''}</span>{brainName(b.brain, b.model)}

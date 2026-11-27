@@ -28,16 +28,22 @@ const STATE_WORDS: Record<string, string> = {
 function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; state: ViewState; send: (intent: ViewIntent) => void; open: boolean; onToggle: () => void }) {
   const label = brainName(hire.brain, hire.model);
   const stored = state.seatChoices[hire.seat];
-  if (hire.state === 'done' || hire.state === 'failed' || hire.state === 'refused') {
+  // 28h z64: a refused hire never ran, so there is no run to describe and its brain is not chosen here.
+  if (hire.state === 'refused') {
     return (
       <span className="brain-fixed"
-        title={`The program and model this run used. The run has finished, so this cannot change it. To change what the next ${hire.seat} runs on, use the Seats page.`}>{label}</span>
+        title={`The program and model the engine was asked for. To change what the next ${hire.seat} runs on, use the Seats page.`}>{label}</span>
     );
   }
+  // 28h z14: on an ended run the same menu sets the seat's next hire, and says so, so it does not look as if it changes the finished run.
+  const ended = hire.state === 'done' || hire.state === 'failed';
   return (
     <span className="brain-wrap">
       <button className="brain-btn" aria-haspopup="listbox" aria-expanded={open}
-        title="The program and model this run was started with. Click to choose what the next hire of this seat starts on. This run is not changed." onClick={onToggle}>{label + ' ▾'}</button>
+        title={ended
+          ? `The program and model this run used. The run has finished and is not changed. Click to choose what the next ${hire.seat} starts on.`
+          : 'The program and model this run was started with. Click to choose what the next hire of this seat starts on. This run is not changed.'}
+        onClick={onToggle}>{label + ' ▾'}</button>
       {open ? (
         <div className="brain-menu" role="listbox" aria-label={`Brain for ${hire.seat}`}>
           <div className="brain-menu-note">applies from the next hire of this seat</div>

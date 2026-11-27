@@ -128,6 +128,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
         if (ticket.n === this.openings) { this.supply.stop(live.agentId); }
         throw e;
       }
+      this.stillRunning(live);
       // registered at once, so an update the agent sends while its answer is still being read finds the session
       const session = this.describe(live, answer.sessionId, cwd, answer as SessionAnswer);
       // something the person opened since is shown: this one is not put over it. If that failed or has not arrived, this one is shown
@@ -273,6 +274,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
     const session = this.describe(live, sessionId, cwd, answer);
     if (mine !== this.openings) { return session; }
+    this.stillRunning(live);
     const shown = this.table.active;
     if (shown && shown.sessionId !== sessionId) { this.table.drop(shown.sessionId); }
     this.table.add(session);
@@ -521,13 +523,28 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     } catch (e) {
       if (!needsLogin(e)) { throw e; }
     }
-    try {
-      await logIn(live.connection.connection, { name: live.name, init: live.connection.initResponse }, this.host.chooser, this.host.log);
-    } catch (e) {
-      this.supply.stop(live.agentId);
-      throw e;
-    }
+    await (this.signingIn.get(live.agentId) ?? this.signIn(live));
     return request();
+  }
+
+  /** The sign-ins under way, by program: whoever else is told to sign in meanwhile waits for this one, so the person is asked once. */
+  private readonly signingIn = new Map<string, Promise<void>>();
+
+  /** Sign the person in to this program; one that cannot be signed in to is ended. */
+  private signIn(live: LiveAgent): Promise<void> {
+    const asking = logIn(live.connection.connection, { name: live.name, init: live.connection.initResponse }, this.host.chooser, this.host.log)
+      .catch((e: unknown) => {
+        this.supply.stop(live.agentId);
+        throw e;
+      })
+      .finally(() => { this.signingIn.delete(live.agentId); });
+    this.signingIn.set(live.agentId, asking);
+    return asking;
+  }
+
+  /** An answer can arrive after its program ended: a session with nothing behind it is not shown. */
+  private stillRunning(live: LiveAgent): void {
+    if (!this.supply.linkOf(live.agentId)) { throw new Error('the agent ended'); }
   }
 
   /**

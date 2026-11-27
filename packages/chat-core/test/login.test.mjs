@@ -83,3 +83,72 @@ test('an agent that asks for a sign-in and offers no way to do it is an error th
     await assert.rejects(c.sessions.connectToAgent('agent'), /did not advertise any auth methods/);
   } finally { c.dispose(); }
 });
+
+test('28h C27-145: while a sign-in is being asked for, a later connect waits for it instead of asking a second time', async () => {
+  const agent = agentThatWantsASignIn({ methods: one });
+  const c = chatWith(agent.run);
+  try {
+    let asked = 0;
+    let answer;
+    const decided = new Promise(resolve => { answer = resolve; });
+    c.host.chooser.confirmAuthMethod = async () => { asked++; return decided; };
+    c.sessions.startShareMs = 0;
+    const first = c.sessions.connectToAgent('agent');
+    for (let i = 0; i < 100 && asked < 1; i++) { await new Promise(r => setTimeout(r, 20)); }
+    const second = c.sessions.connectToAgent('agent');
+    await new Promise(r => setTimeout(r, 200));
+    assert.equal(asked, 1, 'the person was asked to sign in a second time while the first question was open');
+    answer(true);
+    await Promise.all([first, second]);
+    assert.equal(c.sessions.getActiveSessionId(), 'signed-in-session');
+    assert.equal(agent.calls.filter(x => x[0] === 'authenticate').length, 1);
+  } finally { c.dispose(); }
+});
+
+test('28h C27-145: a session whose answer arrives after its program ended is not shown', async () => {
+  let release;
+  let asked = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const run = (input, output) => {
+    new AgentSideConnection(() => ({
+      async initialize() { return { protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: 'slow', version: '1' } }; },
+      async newSession() { asked = true; await gate; return { sessionId: 'late' }; },
+      async prompt() { return { stopReason: 'end_turn' }; },
+      async cancel() { /* nothing runs */ },
+    }), ndJsonStream(output, input));
+  };
+  const c = chatWith(run);
+  try {
+    const connecting = c.sessions.connectToAgent('agent');
+    for (let i = 0; i < 100 && !asked; i++) { await new Promise(r => setTimeout(r, 20)); }
+    assert.equal(c.host.agents.alive, 1);
+    assert.ok(c.host.agents.killAgent('fake_1'), 'the stand-in program was not the one expected');
+    release();
+    await assert.rejects(connecting, /the agent ended/);
+    assert.equal(c.sessions.getActiveSessionId(), null);
+  } finally { c.dispose(); }
+});
+
+test('28h C27-145: a past conversation resumed by a program that has since ended is not shown', async () => {
+  let release;
+  let asked = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const run = (input, output) => {
+    new AgentSideConnection(() => ({
+      async initialize() { return { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } }, agentInfo: { name: 'slow', version: '1' } }; },
+      async newSession() { return { sessionId: 'unused' }; },
+      async resumeSession() { asked = true; await gate; return {}; },
+      async prompt() { return { stopReason: 'end_turn' }; },
+      async cancel() { /* nothing runs */ },
+    }), ndJsonStream(output, input));
+  };
+  const c = chatWith(run);
+  try {
+    const opening = c.sessions.open('agent', 'past');
+    for (let i = 0; i < 100 && !asked; i++) { await new Promise(r => setTimeout(r, 20)); }
+    assert.ok(c.host.agents.killAgent('fake_1'), 'the stand-in program was not the one expected');
+    release();
+    await assert.rejects(opening, /the agent ended/);
+    assert.equal(c.sessions.getActiveSessionId(), null);
+  } finally { c.dispose(); }
+});

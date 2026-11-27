@@ -21,17 +21,17 @@ const used = { observed: true, jawata: 9, other: 2, shellOnJava: [
   { command: 'sed -i s/a/b/ B.java' } ] };
 const useOf = (v, id) => v.$(`.hire[data-plan-id="${id}"] .hire-use`)?.textContent;
 
-test('an agent row marks shell commands on a Java file in words, one command or several, counted from the figures the engine sent', async () => {
+test('an agent row marks calls on Java outside jawata in words, one call or several, counted from the figures the engine sent', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
     await post(v, card('dev', 'done', { toolUse: used }));
-    assert.equal(useOf(v, 'dev'), '2 shell commands on a Java file', 'THE CLAIM: a run that worked on Java through the shell was not marked');
+    assert.equal(useOf(v, 'dev'), '2 calls on Java outside jawata', 'THE CLAIM: a run that worked on Java through the shell was not marked');
     assert.doesNotMatch(v.$('.hire[data-plan-id="dev"]').textContent, /\d+ calls? ·/, 'the split sentence is no longer drawn');
     assert.doesNotMatch(v.$('.hire[data-plan-id="dev"]').textContent, / jawata · /);
     assert.doesNotMatch(v.$('.hire[data-plan-id="dev"]').textContent, /shell on Java/, 'the old wording is gone');
     await post(v, card('one', 'done', { toolUse: { observed: true, jawata: 3, other: 0, shellOnJava: [used.shellOnJava[0]], failed: [] } }));
-    assert.equal(useOf(v, 'one'), '1 shell command on a Java file', 'one command is singular');
+    assert.equal(useOf(v, 'one'), '1 call on Java outside jawata', 'one call is singular');
     assert.match(v.$('.hire[data-plan-id="one"] .hire-use').className, /\bshell\b/, 'and still marked');
   } finally { v.dispose(); }
 });
@@ -121,7 +121,7 @@ test('theCardCarriesNoFullCallLogAndNoSplitSentence', async () => {
     assert.equal(v.$$('.hire-task-full').length, 0, 'no full brief');
     assert.match(row, /FIRST LINE of the brief/, 'the brief shows its first line');
     assert.doesNotMatch(row, /second line|third line/, 'and only the first');
-    assert.equal(useOf(v, 'dev'), '2 shell commands on a Java file', 'the one mark');
+    assert.equal(useOf(v, 'dev'), '2 calls on Java outside jawata', 'the one mark');
     assert.equal(v.$$('.hire[data-plan-id="dev"] .hire-use').length, 1, 'one mark and no more');
   } finally { v.dispose(); }
 });

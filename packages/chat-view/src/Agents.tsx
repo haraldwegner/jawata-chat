@@ -67,8 +67,8 @@ function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; st
 const HIRES_DEPTH = 2;
 
 /**
- * What is wrong with one agent's use of jawata, and nothing when nothing is: a shell command on a .java file, a call that failed or was
- * refused, a step whose gate did not pass; a run whose calls nobody could name says so, because that is not a run that used none.
+ * What is wrong with one agent's use of jawata, and nothing when nothing is: a call on a .java file outside jawata, a call that failed or
+ * was refused, a step whose gate did not pass; a run whose calls nobody could name says so, because that is not a run that used none.
  */
 function UseMark({ use }: { use: ToolUseView }) {
   const shell = use.shellOnJava.length;
@@ -76,27 +76,27 @@ function UseMark({ use }: { use: ToolUseView }) {
   const open = use.stepsOpen;
   const parts = [
     ...(use.observed ? [] : ['calls not observed']),
-    ...(shell > 0 ? [shell === 1 ? '1 shell command on a Java file' : `${shell} shell commands on a Java file`] : []),
+    ...(shell > 0 ? [shell === 1 ? '1 call on Java outside jawata' : `${shell} calls on Java outside jawata`] : []),
     ...(failed > 0 ? [failed === 1 ? '1 call failed or refused' : `${failed} calls failed or refused`] : []),
     ...(open > 0 ? [open === 1 ? '1 step with no passed gate' : `${open} steps with no passed gate`] : []),
   ];
   if (parts.length === 0) { return null; }
   return (
     <span className={'hire-use' + (shell > 0 || failed > 0 || open > 0 ? ' shell' : '')}
-      title="What to look at in how this agent worked. A shell call on Java is a shell command on a .java file: the agent worked on Java without the jawata tools. A failed or refused call is a call the engine refused or answered with an error; it does not mean the agent's work failed, which its state and its steps say. A step with no passed gate is a step whose check did not pass. Calls not observed means the agent's program did not name its calls, which does not mean it used no jawata tool. Unfold the agent to see each one.">
+      title="What to look at in how this agent worked. A call on Java outside jawata is a shell command on a .java file, or the agent program's own Read, Grep or Find on Java: the agent worked on Java without the jawata tools. A failed or refused call is a call the engine refused or answered with an error; it does not mean the agent's work failed, which its state and its steps say. A step with no passed gate is a step whose check did not pass. Calls not observed means the agent's program did not name its calls, which does not mean it used no jawata tool. Unfold the agent to see each one.">
       {parts.join(' · ')}
     </span>
   );
 }
 
 /**
- * The exceptions of one run, before everything else the agent said: each shell call on Java with the reason it declared, then each jawata call
- * that failed or was refused with its tool and error code.
+ * The exceptions of one run, before everything else the agent said: each call on Java outside jawata with the reason it declared, then each
+ * jawata call that failed or was refused with its tool and error code.
  */
 function ShellOnJavaList({ use }: { use: ToolUseView }) {
   return (
-    <div className="hire-exceptions" aria-label="Shell calls on Java and failed calls"
-      title="Commands this agent ran in a shell on a .java file instead of using a jawata tool (the reason is what the agent wrote in the command: jawata-fallback or jawata-author), and jawata calls the engine answered with an error or refused.">
+    <div className="hire-exceptions" aria-label="Calls on Java outside jawata and failed calls"
+      title="Shell commands this agent ran on a .java file, and its own reads and searches of Java, instead of using a jawata tool (the reason is what the agent wrote in a command: jawata-fallback or jawata-author), and jawata calls the engine answered with an error or refused.">
       {use.shellOnJava.map((s, i) => (
         <div className="hire-exception" key={'shell-' + i}>
           <code className="hire-exception-command">{s.command}</code>{' '}

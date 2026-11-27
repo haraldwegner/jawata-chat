@@ -107,6 +107,7 @@ const RULES: Rule[] = [
   ['.tc-icon.failed', 'color: var(--jc-bad);'],
   ['.tc-icon.in_progress', 'color: var(--jc-warn);'],
   ['.tc-title', 'min-width: 0; overflow-wrap: anywhere;'],
+  ['.tc-target', 'color: var(--jc-quiet); margin-left: 6px; overflow-wrap: anywhere;'],
 
   // the agent's plan
   ['.plan', 'flex: none; max-height: 30%; overflow-y: auto; margin: var(--jc-gap) var(--jc-pad) 0; padding: 8px 10px; border: 1px solid var(--jc-edge); border-radius: var(--jc-round); background: var(--jc-raised);'],

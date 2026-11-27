@@ -8,6 +8,20 @@ const KIND_ICON: Record<string, string> = { read: '📄', edit: '✎', delete: '
 /** A value as the person reads it: text as it is, anything else as indented JSON. */
 const shown = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2));
 
+/**
+ * What a call looked at, from its input, when its title does not already say it: the file or folder, or the text searched for and where
+ * (28h z129 (c)). A title such as "Read File" says only which tool ran.
+ */
+function targetOf(tool: ToolCallView): string {
+  const input = (tool.input ?? {}) as Record<string, unknown>;
+  const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : '');
+  const where = text('file_path') || text('filePath') || text('path') || text('glob');
+  const searched = text('pattern');
+  const said = (part: string) => part === '' || (tool.title ?? '').includes(part);
+  if (searched && !said(searched)) { return where ? `"${searched}" in ${where}` : `"${searched}"`; }
+  return said(where) ? '' : where;
+}
+
 function ToolBody({ tool }: { tool: ToolCallView }) {
   return (
     <div className="tc-body">
@@ -31,6 +45,7 @@ export function Tool({ tool }: { tool: ToolCallView }) {
         <span className="tc-kind" aria-hidden>{KIND_ICON[tool.kind] ?? KIND_ICON.other}</span>
         <span className={'tc-icon ' + tool.status} title={STATUS_WORDS[tool.status] ?? tool.status}>{STATUS_ICON[tool.status] ?? '…'}</span>
         <span className="tc-title">{tool.title || 'Tool Call'}</span>
+        {targetOf(tool) ? <span className="tc-target">{targetOf(tool)}</span> : null}
       </summary>
       <ToolBody tool={tool} />
     </details>

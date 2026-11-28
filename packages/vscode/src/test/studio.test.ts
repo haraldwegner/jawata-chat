@@ -293,7 +293,8 @@ suite('The chat hands the window\'s folders to the studio', () => {
 	/** A handoff folder, the studio setting that starts the fake studio with `steps`, and what the fake studio recorded. */
 	const world = (steps: object[], folders = ['/home/h/proj'], removeOld = false) => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-handoff-'));
-		cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+		// a fake studio this test started may still be writing its next step into the folder, so the removal waits for it (ENOTEMPTY)
+		cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
 		const setting: StudioSetting = { command: process.execPath, args: [fakeStudio, '--config', JSON.stringify({ dir, steps, removeOld })], handoffDir: dir };
 		const file = path.join(dir, `${handoffId(folders)}.json`);
 		const launches = (): Array<{ argv: string[]; folders: string[]; id: string }> => fs.existsSync(path.join(dir, 'launches.jsonl'))

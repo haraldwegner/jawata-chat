@@ -33,8 +33,10 @@ export interface HireView {
   name?: string;
   /** The command the person types for this seat, for example `/refactor`; empty when the agent sent none. */
   seatCommand: string;
-  /** What the hire was asked to do. */
+  /** What the hire was asked to do: the whole brief its hirer gave. */
   task: string;
+  /** What the hire works on, in the few words of the agent that hired it (28h-bugfixes D4); absent from an older engine's cards. */
+  workingOn?: string;
   /** The hire that hired this one; absent for a root (a pm). */
   parentPlanId?: string;
   brain: string;
@@ -106,6 +108,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.name === 'string' && h.name !== '' ? { name: h.name } : {}),
     ...(typeof h.refusal === 'string' && h.refusal !== '' ? { refusal: h.refusal } : {}),
     ...(typeof h.step === 'string' && h.step !== '' ? { step: h.step } : {}),
+    ...(typeof h.workingOn === 'string' && h.workingOn.trim() !== '' ? { workingOn: h.workingOn.trim() } : {}),
     ...(typeof h.costUsd === 'number' ? { costUsd: h.costUsd } : {}),
     ...(typeof h.parentPlanId === 'string' ? { parentPlanId: h.parentPlanId } : {}),
     ...(typeof h.brainSessionId === 'string' ? { brainSessionId: h.brainSessionId } : {}),

@@ -139,12 +139,78 @@ function stopWords(hire: HireView, hires: readonly HireView[]): string {
 /** How often an opened agent that still works is asked again for its calls: the engine sends its card only when it starts, stalls and ends (28h z97). */
 const TRANSCRIPT_POLL_SECONDS = 2;
 
-function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
+/** One tree level of the panel: the fold column (14px) and the gap after it (4px), as in the agreed mockup (28h-bugfixes D4). */
+const FOLD_COLUMN_PX = 18;
+
+/** How long a second task of an agent is marked as new on its card. */
+const NEW_TASK_MS = 5 * 60_000;
+
+/**
+ * The agents among the hires (28h-bugfixes D4): a hire that continues an agent (the same role and name, which the engine keeps for a continued
+ * session) is that agent's new task, so each agent is shown once, by its latest task, with its earlier tasks newest first. A hire hired under an
+ * earlier task of an agent stands under the agent.
+ */
+function agentsOf(hires: readonly HireView[]): { agents: HireView[]; earlier: Map<string, HireView[]> } {
+  const tasksOf = new Map<string, HireView[]>();
+  for (const h of hires) {
+    const key = h.name ? `${h.seat}\n${h.name}` : `\n${h.planId}`;
+    tasksOf.set(key, [...(tasksOf.get(key) ?? []), h]);
+  }
+  const agentOf = new Map<string, string>();
+  const earlier = new Map<string, HireView[]>();
+  const latest: HireView[] = [];
+  for (const tasks of tasksOf.values()) {
+    const now = tasks[tasks.length - 1];
+    tasks.forEach(t => agentOf.set(t.planId, now.planId));
+    earlier.set(now.planId, tasks.slice(0, -1).reverse());
+    latest.push(now);
+  }
+  const agents = latest.map(h => (h.parentPlanId !== undefined && agentOf.has(h.parentPlanId) && agentOf.get(h.parentPlanId) !== h.parentPlanId
+    ? { ...h, parentPlanId: agentOf.get(h.parentPlanId) } : h));
+  return { agents, earlier };
+}
+
+/** One earlier task of an agent as its fold lists it: what it was, how it ended, how long it took, its cost and the files it changed. */
+function earlierTaskLine(task: HireView): string {
+  return [
+    task.workingOn ?? firstWords(task.task),
+    STATE_LABELS[task.state] ?? task.state,
+    elapsed(task.elapsedMs),
+    ...(task.costUsd !== undefined ? [costOf(task.costUsd)] : []),
+    ...(task.changedFileCount !== undefined ? [task.changedFileCount === 1 ? '1 file changed' : `${task.changedFileCount} files changed`] : []),
+  ].join(' · ');
+}
+
+/** The third line of a card: what the agent works on, or did, in its hirer's words; a card from an engine that sends no task shows its brief's first line. */
+function TaskLine({ hire, workingMs, earlier }: { hire: HireView; workingMs: number; earlier: readonly HireView[] }) {
+  const working = isWorking(hire);
+  if (hire.workingOn) {
+    const fresh = working && earlier.length > 0 && workingMs < NEW_TASK_MS;
+    return (
+      <div className="hire-line hire-task" title={working
+        ? `What this agent is working on, in the words of the agent that hired it. A new task replaces this line.${hire.step ? `\n\nThe latest line it wrote: ${hire.step}` : ''}`
+        : 'The last task this agent had. How it ended is on the line above.'}>
+        <span className="hire-task-words"><span className="hire-brief-label">{working ? 'Working on:' : 'Did:'}</span>{' '}<span className="hire-task-text">{hire.workingOn}</span></span>
+        {fresh ? <span className="hire-new-task" title={`${hire.name || 'This agent'} got this task ${elapsed(workingMs)} ago. The earlier task is in the fold.`}>new task</span> : null}
+      </div>
+    );
+  }
+  return hire.task ? (
+    <div className="hire-line hire-task" title="The first line of what this agent was asked to do">
+      <span className="hire-task-words"><span className="hire-brief-label">Brief:</span>{' '}<span className="hire-task-text">{hire.task.trim().split('\n')[0]}</span></span>
+    </div>
+  ) : null;
+}
+
+/** A separator between the figures of a card's second line. */
+const dot = <span className="hire-dot" aria-hidden="true">{' · '}</span>;
+
+function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [] }: {
   hire: HireView; depth: number; state: ViewState; send: (intent: ViewIntent) => void;
-  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void;
+  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[];
 }) {
   const turns = unfolded ? state.transcripts[hire.planId] : undefined;
-  // The fold shows the agent's calls only: its brief is the Brief line above, and what it said is not drawn.
+  // The fold shows the agent's calls only: what it said is not drawn.
   const calls = (turns ?? []).filter(t => t.role === 'tool');
   // The agent's own figures arrive with its tool calls, so between them the clock runs here.
   const seconds = useRunningSeconds(isWorking(hire));
@@ -156,51 +222,74 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu }: {
     if (!unfolded) { firstCard.current = card; return; }
     if (card !== firstCard.current) { firstCard.current = card; send({ type: 'openTranscript', planId: hire.planId }); }
   }, [unfolded, card, hire.planId, send]);
+  const workingMs = Math.max(hire.elapsedMs, seconds * 1000);
+  const level = Math.max(0, depth - (HIRES_DEPTH - 1));
+  const who = hire.name || hire.seat;
+  const lead = hire.parentPlanId === undefined ? undefined : state.hires.find(h => h.planId === hire.parentPlanId);
+  const leadName = lead ? (lead.name || lead.seat) : 'the principal';
   return (
-    <div className={'hire ' + hire.state} data-plan-id={hire.planId} data-depth={depth} style={{ marginLeft: `${depth * 16}px` }}>
-      <div className={'hire-row ' + hire.state}>
-        {!everRan(hire) ? null : <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the calls of ${hire.seat}`}
-          title="Show or fold the calls this agent made. You cannot type into it." onClick={onFold}>{unfolded ? '▾' : '▸'}</button>}
+    <div className={'hire hire-grid ' + hire.state} data-plan-id={hire.planId} data-depth={depth} style={{ paddingLeft: `${level * FOLD_COLUMN_PX}px` }}>
+      <span className="hire-fold-cell">
+        {!everRan(hire) ? null : <button className="hire-fold" aria-expanded={unfolded} aria-label={`Show or fold the brief, earlier tasks and calls of ${who}`}
+          title="Show the full brief, earlier tasks and calls of this agent. Read only: nothing in it is typed into." onClick={onFold}>{unfolded ? '▾' : '▸'}</button>}
+      </span>
+      <div className={'hire-line hire-head hire-row ' + hire.state} title="Who this agent is: its name in this conversation, its role and the command of that role">
         <span className="hire-seat" title={hire.seatCommand ? `The role this agent plays. Type ${hire.seatCommand} in a message to use the same role yourself.` : 'The role this agent plays'}>
           {hire.name ? <><span className="hire-name" title="The name this agent has in this conversation, so that several of one role can be told apart">{hire.name}</span>{' · '}</> : null}{hire.seat}{hire.seatCommand ? <> <span className="hire-cmd">{`(${hire.seatCommand})`}</span></> : null}
         </span>
-        <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
-        <span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{STATE_LABELS[hire.state] ?? hire.state}</span>
-        {!everRan(hire) ? null : <span className="hire-time" title="How long this agent has been at it">{elapsed(Math.max(hire.elapsedMs, seconds * 1000))}</span>}
-        {hire.tokens > 0 ? <span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span> : null}
-        {!isWorking(hire) && hire.changedFileCount !== undefined
-          ? <span className="hire-files" title="How many files this agent's run changed, counted by what the files held before and after. 0 means it changed nothing, whatever it said.">{hire.changedFileCount === 1 ? '1 file changed' : `${hire.changedFileCount} files changed`}</span>
-          : null}
-        {hire.toolUse ? <UseMark use={hire.toolUse} /> : null}
-        {hire.costUsd !== undefined
-          ? <span className="hire-cost" title="What this agent reports it has cost, in US dollars at API prices. On a subscription nothing is charged for it.">{costOf(hire.costUsd)}</span>
-          : null}
         {isWorking(hire)
           ? <button className="hire-stop" title={stopWords(hire, state.hires)} onClick={() => send({ type: 'stopHire', planId: hire.planId })}>Stop</button>
           : null}
       </div>
+      <div className={'hire-line hire-figures hire-row ' + hire.state} title="The program and model this agent runs on, its state, how long it has worked and what it reports it cost">
+        <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
+        {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{STATE_LABELS[hire.state] ?? hire.state}</span>
+        {!everRan(hire) ? null : <>{dot}<span className="hire-time" title="How long this agent has been at it">{elapsed(workingMs)}</span></>}
+        {hire.tokens > 0 ? <>{dot}<span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span></> : null}
+        {hire.costUsd !== undefined
+          ? <>{dot}<span className="hire-cost" title="What this agent reports it has cost, in US dollars at API prices. On a subscription nothing is charged for it.">{costOf(hire.costUsd)}</span></>
+          : null}
+        {!isWorking(hire) && hire.changedFileCount !== undefined
+          ? <>{dot}<span className="hire-files" title="How many files this agent's run changed, counted by what the files held before and after. 0 means it changed nothing, whatever it said.">{hire.changedFileCount === 1 ? '1 file changed' : `${hire.changedFileCount} files changed`}</span></>
+          : null}
+        {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || !hire.toolUse.observed)
+          ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
+      </div>
+      <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />
       {hire.refusal ? (
         <div className="hire-refusal" title="The engine's own words for why it did not start this agent">
           <span className="hire-brief-label">Refused:</span> {hire.refusal}
         </div>
       ) : null}
-      {hire.task ? (
-        <div className="hire-task" title="The first line of what this agent was asked to do">
-          <span className="hire-brief-label">Brief:</span> {hire.task.trim().split('\n')[0]}
-        </div>
-      ) : null}
-      {hire.step && isWorking(hire) ? (
+      {!hire.workingOn && hire.step && isWorking(hire) ? (
         <div className="hire-step" title={`${hire.step}\n\nThe latest line this agent wrote about what it is doing. Nothing makes an agent write one, so an agent without it may still be working.`}>
           <span className="hire-brief-label">Now:</span> {hire.step}
         </div>
       ) : null}
       {unfolded && hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0) ? <ShellOnJavaList use={hire.toolUse} /> : null}
       {unfolded ? (
-        <div className="hire-transcript" role="log" aria-label="Calls, read only" title="Read only">
-          {turns === undefined ? <div className="hire-transcript-wait">Loading…</div>
-            : turns.length > 0 && turns[0].role === 'missing' ? <div className="hire-transcript-empty hire-transcript-missing" title={turns[0].text}>This agent has no transcript for this hire.</div>
-            : calls.length === 0 ? <div className="hire-transcript-empty" title="This agent has made no calls so far.">No calls recorded for this agent.</div>
-            : calls.map((t, i) => <div className="hire-turn tool" key={i}>{t.text}</div>)}
+        <div className="hire-opened">
+          {hire.task ? (
+            <div className="hire-section" data-section="brief" title={`The whole brief ${leadName} gave ${who} for the task it works on now, or worked on last. Read only.`}>
+              <div className="hire-section-title">{`Brief from ${leadName}`}</div>
+              <div className="hire-brief-text">{hire.task}</div>
+            </div>
+          ) : null}
+          {earlier.length > 0 ? (
+            <div className="hire-section" data-section="earlier" title="The tasks this agent had before, newest first, and how each ended.">
+              <div className="hire-section-title">{`Earlier tasks of ${who}`}</div>
+              {earlier.map(t => <div className="hire-earlier-task" key={t.planId}>{earlierTaskLine(t)}</div>)}
+            </div>
+          ) : null}
+          <div className="hire-section" data-section="calls" title={`The calls ${who} made for this task. Read only: nothing here is typed into.`}>
+            <div className="hire-section-title">{calls.length > 0 ? `Calls (${calls.length})` : 'Calls'}</div>
+            <div className="hire-transcript" role="log" aria-label="Calls, read only" title="Read only">
+              {turns === undefined ? <div className="hire-transcript-wait">Loading…</div>
+                : turns.length > 0 && turns[0].role === 'missing' ? <div className="hire-transcript-empty hire-transcript-missing" title={turns[0].text}>This agent has no transcript for this hire.</div>
+                : calls.length === 0 ? <div className="hire-transcript-empty" title="This agent has made no calls so far.">No calls recorded for this agent.</div>
+                : calls.map((t, i) => <div className="hire-turn tool" key={i}>{t.text}</div>)}
+            </div>
+          </div>
         </div>
       ) : null}
     </div>
@@ -237,14 +326,23 @@ function PrincipalCalls({ state }: { state: ViewState }) {
 function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; send: (intent: ViewIntent) => void; menuOpen: boolean; onMenu: () => void }) {
   const seconds = useRunningSeconds(state.processing);
   const brain = principalBrainOf(state.session);
+  const asked = [...state.entries].reverse().find(e => e.kind === 'user');
   return (
-    <div className="hire principal" data-depth={0} style={{ marginLeft: '0px' }}>
-      <div className={'hire-row' + (state.processing ? ' running' : '')}>
-        <span className="hire-seat" title="jawata itself: it reads your message and hands the work to the other agents.">principal <span className="hire-cmd">/main</span></span>
-        {state.processing ? <span className="hire-state" title={STATE_WORDS.running}>running</span> : <span className="hire-state" title="The principal is waiting for your next message.">waiting for you</span>}
-        {state.processing ? <span className="hire-time" title="How long the principal has been at this message">{elapsed(seconds * 1000)}</span> : null}
-        {brain ? <PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} /> : null}
+    <div className="hire principal hire-grid" data-depth={0} style={{ paddingLeft: '0px' }}>
+      <span className="hire-fold-cell" />
+      <div className={'hire-line hire-head hire-row' + (state.processing ? ' running' : '')} title="jawata itself: it reads your message and hands the work to the other agents.">
+        <span className="hire-seat" title="jawata itself: it reads your message and hands the work to the other agents.">principal <span className="hire-cmd">(/main)</span></span>
       </div>
+      <div className={'hire-line hire-figures hire-row' + (state.processing ? ' running' : '')} title="The program and model the principal runs on, its state and how long it has been at your message">
+        {brain ? <><PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} />{dot}</> : null}
+        {state.processing ? <span className="hire-state" title={STATE_WORDS.running}>running</span> : <span className="hire-state" title="The principal is waiting for your next message.">waiting for you</span>}
+        {state.processing ? <>{dot}<span className="hire-time" title="How long the principal has been at this message">{elapsed(seconds * 1000)}</span></> : null}
+      </div>
+      {state.processing && asked && asked.kind === 'user' ? (
+        <div className="hire-line hire-task" title="Your message the principal is answering now.">
+          <span className="hire-task-words"><span className="hire-brief-label">Working on:</span>{' '}<span className="hire-task-text">{`your message “${firstWords(asked.text)}”`}</span></span>
+        </div>
+      ) : null}
       <PrincipalCalls state={state} />
     </div>
   );
@@ -325,7 +423,9 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const team = latestTeam(state);
   const ran = state.hires.filter(everRan);
   const neverStarted = state.hires.filter(h => !everRan(h));
-  const rows = workingTree(ran, team);
+  // 28h-bugfixes D4: one card per agent; a hire that continues an agent is its new task, and its earlier tasks are in its fold
+  const { agents, earlier } = agentsOf(ran);
+  const rows = workingTree(agents, team);
   const runs = earlierRuns(state, team);
   const [openAttempts, setOpenAttempts] = useState(false);
   const [openRuns, setOpenRuns] = useState<Record<string, boolean>>({});
@@ -353,9 +453,11 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       {state.session || state.processing ? <PrincipalRow state={state} send={send} menuOpen={menu === 'principal'} onMenu={() => setMenu(m => (m === 'principal' ? null : 'principal'))} /> : null}
       {rows.length > 0 ? (
         <details className="agents-hires" open={hired > 0}>
-          <summary className="agents-hires-title" title="The agents the principal hired in its latest team, and the agents they hired. Open while any of them works.">{`Hires (${rows.length})`}</summary>
+          <summary className="agents-hires-title hire-grid" title="The agents the principal hired in its latest team, and the agents they hired. Open while any of them works.">
+            <span className="hire-fold-cell fold-mark" aria-hidden="true" /><span className="hire-line">{`Hires (${rows.length})`}</span>
+          </summary>
           {rows.map(({ hire, depth }) => (
-            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send}
+            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []}
               unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
           ))}
         </details>

@@ -29,7 +29,8 @@ test('R12: the working agents stand as a tree, the pm at the root; the agents of
     assert.ok(seen.some(s => s.title === '3 agents working'));
     assert.equal(seen.at(-1).shape, '2:pm 3:chief-engineer 4:dev', 'at the end only the pm works, and the chief engineer and the dev that ended stay under it, being of the latest team');
     assert.equal(seen.at(-1).title, '2 agents working · 2 finished', 'the pm and the principal');
-    assert.equal(v.$('.hire[data-depth="0"]').style.marginLeft, '0px');
+    // 28h-bugfixes D4: a level is indented inside the card's grid, so the principal stands at the panel's edge
+    assert.equal(v.$('.hire[data-depth="0"]').style.paddingLeft, '0px');
     const all = seen.find(s => s.shape === '2:pm 3:chief-engineer 4:dev');
     assert.ok(all);
   } finally { v.dispose(); }

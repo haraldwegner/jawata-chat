@@ -40,6 +40,8 @@ export interface HireView {
   /** The hire that hired this one; absent for a root (a pm). */
   parentPlanId?: string;
   brain: string;
+  /** The program's name as a person reads it (Claude Code), from the engine's description of the program; absent from an older engine's cards. */
+  brainTitle?: string;
   model: string;
   /** `running`, `compacting`, `stalled`, `done`, `failed`, or `refused` (the engine did not start it). */
   state: string;
@@ -109,6 +111,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.refusal === 'string' && h.refusal !== '' ? { refusal: h.refusal } : {}),
     ...(typeof h.step === 'string' && h.step !== '' ? { step: h.step } : {}),
     ...(typeof h.workingOn === 'string' && h.workingOn.trim() !== '' ? { workingOn: h.workingOn.trim() } : {}),
+    ...(typeof h.brainTitle === 'string' && h.brainTitle !== '' ? { brainTitle: h.brainTitle } : {}),
     ...(typeof h.costUsd === 'number' ? { costUsd: h.costUsd } : {}),
     ...(typeof h.parentPlanId === 'string' ? { parentPlanId: h.parentPlanId } : {}),
     ...(typeof h.brainSessionId === 'string' ? { brainSessionId: h.brainSessionId } : {}),

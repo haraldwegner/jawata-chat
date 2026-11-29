@@ -29,7 +29,8 @@ const STATE_LABELS: Record<string, string> = { unnamed: 'never named' };
 
 /** The brain and model of one agent as a control. The label is what this run was started with. A pick is stored for the next hire of the seat. */
 function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; state: ViewState; send: (intent: ViewIntent) => void; open: boolean; onToggle: () => void }) {
-  const label = brainName(hire.brain, hire.model);
+  // 28h-bugfixes D4: the program by the name a person reads (Claude Code), where the engine sends it; its id otherwise
+  const label = brainName(hire.brainTitle ?? hire.brain, hire.model);
   const stored = state.seatChoices[hire.seat];
   // 28h z64: a hire that never ran has no run to describe, and its brain is not chosen here.
   if (!everRan(hire)) {

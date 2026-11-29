@@ -32,6 +32,10 @@ export interface HireMeta {
   seatCommand: string;
   /** What the hire was asked to do, in words. */
   task: string;
+  /** 28h-bugfixes D4: what the hire works on, in the few words of the agent that hired it; absent from an older engine's cards and for a hire nobody named a task for. */
+  workingOn?: string;
+  /** 28h-bugfixes D4: the program's name as a person reads it (Claude Code), from the engine's description of the program; absent for a program the engine does not describe. */
+  brainTitle?: string;
   /** 28h z64: why the engine refused this hire, in its own words; present only in the state `refused`, a hire that never ran. */
   refusal?: string;
   /** The hire that hired this one; absent for a root (a PM, one per sprint). The panel is a tree built from it (S23). */
@@ -69,9 +73,11 @@ const HIRE_FIELDS: Record<keyof HireMeta, 'string' | 'number'> = {
   planId: 'string', seat: 'string', name: 'string', brain: 'string', model: 'string', state: 'string',
   elapsedMs: 'number', tokens: 'number', costUsd: 'number', seatCommand: 'string', task: 'string', parentPlanId: 'string', brainSessionId: 'string',
   level: 'number', toolSteps: 'number', contextTokens: 'number', verdict: 'string', enginePlan: 'string', refusal: 'string',
+  workingOn: 'string', brainTitle: 'string',
 };
 /** The fields a hire may leave out. */
-const OPTIONAL_HIRE_FIELDS: readonly string[] = ['name', 'brainSessionId', 'parentPlanId', 'costUsd', 'level', 'toolSteps', 'contextTokens', 'verdict', 'enginePlan', 'refusal'];
+const OPTIONAL_HIRE_FIELDS: readonly string[] = ['name', 'brainSessionId', 'parentPlanId', 'costUsd', 'level', 'toolSteps', 'contextTokens', 'verdict', 'enginePlan', 'refusal',
+  'workingOn', 'brainTitle'];
 
 /** E4's reply: the stop was taken. */
 export interface HireStopReply { ok: boolean }

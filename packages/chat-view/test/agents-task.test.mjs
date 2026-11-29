@@ -10,7 +10,7 @@ after(closeDom);
 /** A card as the engine sends it in `_meta["jawata/hire"]` on a tool call of the chat's own agent. */
 const card = (hire, sessionUpdate = 'tool_call') => ({
   sessionUpdate, toolCallId: `call-${hire.planId}`, status: hire.state === 'running' ? 'pending' : 'completed', title: 'mcp__jawata__hire', rawInput: {},
-  _meta: { 'jawata/hire': { brain: 'claude-code', model: 'Sonnet 5.5', elapsedMs: 60_000, tokens: 0, seatCommand: `/${hire.seat}`, ...hire } },
+  _meta: { 'jawata/hire': { brain: 'claude-code', brainTitle: 'Claude Code', model: 'Sonnet 5.5', elapsedMs: 60_000, tokens: 0, seatCommand: `/${hire.seat}`, ...hire } },
 });
 
 const PM = { planId: 'p-pm', seat: 'pm', name: 'Ines', state: 'running', task: 'Run Phase 1 of 28h-bugfixes.', workingOn: 'splitting Phase 1 into pieces by file', costUsd: 1.4 };
@@ -40,7 +40,7 @@ test('D4: every agent shows three lines: name and command with Stop; program, mo
     assert.equal(lines.length, 3, `three lines: ${lines.map(text).join(' | ')}`);
     assert.match(text(lines[0]), /^Ines · pm \(\/pm\)/);
     assert.ok(lines[0].querySelector('.hire-stop'), 'Stop is on the first line');
-    assert.match(text(lines[1]), /claude-code · Sonnet 5\.5/);
+    assert.match(text(lines[1]), /^Claude Code · Sonnet 5\.5/, 'the program by the name a person reads, as in the mockup');
     assert.match(text(lines[1]), /running/);
     assert.match(text(lines[1]), /\$1\.40/);
     assert.equal(text(lines[2]), 'Working on: splitting Phase 1 into pieces by file');

@@ -139,3 +139,13 @@ test('a session handed out is a snapshot: writing into it at any depth changes n
   } finally { c.dispose(); }
 });
 
+test('28h-bugfixes 1a M6: an agent the engine says it cannot load, and one that loads again, are announced with which and why', async () => {
+  const c = await sessionsAlone();
+  try {
+    const heard = [];
+    c.sessions.on('load-error', (id, agent, why) => heard.push([id, agent, why]));
+    c.updates.publish(update(c.id, { sessionUpdate: 'jawata_load_error', agent: 'developer', why: 'Joe · developer: Authentication required' }));
+    c.updates.publish(update(c.id, { sessionUpdate: 'jawata_load_error', agent: 'developer', why: '' }));
+    assert.deepEqual(heard, [[c.id, 'developer', 'Joe · developer: Authentication required'], [c.id, 'developer', '']]);
+  } finally { c.sessions.dispose(); c.updates.dispose(); }
+});

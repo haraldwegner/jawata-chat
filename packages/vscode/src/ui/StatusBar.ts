@@ -3,15 +3,27 @@ import type { SessionManager } from '@jawata/chat-core';
 
 const CHANGES = ['agent-connected', 'agent-disconnected', 'active-session-changed', 'agent-closed'] as const;
 
+/** The longest the item's text gets; the whole reason is in the mouseover. */
+const LONGEST = 120;
+
 /**
  * The words of the status bar item and of its mouseover. The item carries no icon of its own: a built-in icon is a generic robot, which says
  * nothing about jawata, and an icon of ours needs its own icon font. Only the failed state keeps the built-in error mark, because it is a warning.
+ * A failure says which agent could not be loaded and why: the newest on the item, all of them in the mouseover.
  *
  * @public the editor test (src/test/status-bar.test.ts) calls it to check the words; the production check of unused exports does not read tests
  */
-export function statusLine(failed: boolean, agentName: string | undefined): { text: string; tooltip: string } {
+export function statusLine(failed: boolean, agentName: string | undefined, why: string[] = []): { text: string; tooltip: string } {
   if (failed) {
-    return { text: '$(error) jawata chat: error', tooltip: 'The agent reported an error; the log has it. Click to connect again.' };
+    const latest = why.at(-1);
+    if (latest === undefined) {
+      return { text: '$(error) jawata chat: error', tooltip: 'The agent reported an error; the log has it. Click to connect again.' };
+    }
+    const line = `$(error) jawata chat: ${latest.replace(/\s+/g, ' ')}`;
+    return {
+      text: line.length > LONGEST ? `${line.slice(0, LONGEST - 1)}…` : line,
+      tooltip: `${why.join('\n\n')}\n\nThe log has more. Click to connect again.`,
+    };
   }
   if (agentName) {
     return { text: `jawata chat: ${agentName}`, tooltip: `Connected to ${agentName}` };
@@ -19,26 +31,44 @@ export function statusLine(failed: boolean, agentName: string | undefined): { te
   return { text: 'jawata chat: not connected', tooltip: 'Click to connect to the agent set in jawataChat.agent' };
 }
 
-/** One item in the status bar: who the chat is connected to, or that it is not, or that the agent failed. */
-export class StatusBar implements vscode.Disposable {
-  private readonly item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-  private failed = false;
+/** The part of a status bar item this writes; a test passes its own to read the words back. */
+type Item = Pick<vscode.StatusBarItem, 'text' | 'tooltip' | 'command' | 'backgroundColor' | 'show' | 'dispose'>;
 
-  constructor(private readonly sessions: SessionManager) {
+/** One item in the status bar: who the chat is connected to, or that it is not, or which agent could not be loaded and why. */
+export class StatusBar implements vscode.Disposable {
+  /** The agent process that failed to run, until an agent connects. */
+  private processFailure: string | undefined;
+  /** What the engine could not load, by session and agent, until it loads again or the engine is gone. The newest is last. */
+  private readonly notLoaded = new Map<string, string>();
+
+  constructor(private readonly sessions: SessionManager, private readonly item: Item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100)) {
     this.item.command = 'jawataChat.connectAgent';
     for (const event of CHANGES) {
-      sessions.on(event, () => this.show(false));
+      sessions.on(event, () => {
+        if (event === 'agent-connected') { this.processFailure = undefined; }
+        if (event !== 'active-session-changed') { this.notLoaded.clear(); }
+        this.show();
+      });
     }
-    sessions.on('agent-error', () => this.show(true));
-    this.show(false);
+    sessions.on('agent-error', (_agentId, error) => {
+      this.processFailure = `the agent: ${error.message}`;
+      this.show();
+    });
+    sessions.on('load-error', (sessionId, agent, why) => {
+      const key = `${sessionId}/${agent}`;
+      this.notLoaded.delete(key);
+      if (why) { this.notLoaded.set(key, agent === 'main' ? `main: ${why}` : why); }
+      this.show();
+    });
+    this.show();
   }
 
-  private show(failed: boolean): void {
-    this.failed = failed;
-    const line = statusLine(this.failed, this.sessions.getActiveSession()?.agentDisplayName);
+  private show(): void {
+    const why = [...(this.processFailure ? [this.processFailure] : []), ...this.notLoaded.values()];
+    const line = statusLine(why.length > 0, this.sessions.getActiveSession()?.agentDisplayName, why);
     this.item.text = line.text;
     this.item.tooltip = line.tooltip;
-    this.item.backgroundColor = this.failed ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
+    this.item.backgroundColor = why.length > 0 ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
     this.item.show();
   }
 

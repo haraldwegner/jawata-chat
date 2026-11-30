@@ -47,6 +47,8 @@ export type SessionEvents = {
   'agent-connected': [agentName: string];
   'agent-disconnected': [agentName: string];
   'agent-error': [agentId: string, error: Error];
+  /** An agent of the session could not be loaded, and why; an empty why says it loads again. */
+  'load-error': [sessionId: string, agent: string, why: string];
   'agent-closed': [agentId: string, code: number | null];
   'active-session-changed': [sessionId: string | null];
   'clear-chat': [];

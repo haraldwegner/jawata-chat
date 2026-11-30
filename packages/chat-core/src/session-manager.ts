@@ -471,6 +471,11 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
   private readonly hear = (notification: SessionNotification): void => {
     const id = notification.sessionId;
+    const said = notification.update as { sessionUpdate?: string; agent?: unknown; why?: unknown };
+    if (said.sessionUpdate === 'jawata_load_error' && typeof said.agent === 'string' && typeof said.why === 'string') {
+      this.emit('load-error', id, said.agent, said.why);
+      return;
+    }
     this.stillArriving.get(id)?.();
     const noted = this.table.note(notification);
     switch (noted?.kind) {

@@ -111,6 +111,9 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewViewProvider('jawata-consult-view', new ChatWebviewProvider(context.extensionUri, host => {
+      chat.attachPanel(new WebviewViewPort(host));
+    }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     new StatusBar(sessionManager),
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),

@@ -83,6 +83,7 @@ export function chatCommands(parts: Parts): Record<string, Command> {
 
     /** The side discussion's own close (D53 (b)): its conversation ends and its panel goes; the rest of the side bar stays as it was. */
     closeSide: () => chat.handle({ type: 'closeSide' }),
+    closeConsult: () => chat.handle({ type: 'closeSide', thread: 'consult' }),
 
     configureAgent: () => vscode.commands.executeCommand('workbench.action.openSettings', 'jawataChat.agent'),
 

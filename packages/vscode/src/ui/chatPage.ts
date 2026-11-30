@@ -12,7 +12,7 @@ export interface PageHost {
 }
 
 /** The page: an empty root and the one script of the built view, allowed to run by a nonce and nothing else. */
-export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, role: 'chat' | 'agents' | 'side' = 'chat'): string {
+export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, role: 'chat' | 'agents' | 'side' | 'consult' = 'chat'): string {
   const nonce = randomBytes(16).toString('base64url');
   const script = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview.js'));
   // a picture the person pasted is shown as a data URL, and nothing else is loaded as an image (28h D57 (b))

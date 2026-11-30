@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SessionRegistry } from '../dist/session-registry.js';
 import { chatOn } from './play.mjs';
+import { AgentSideConnection, ndJsonStream } from '@agentclientprotocol/sdk';
+import { chatWith } from '../dist/test-support.js';
 
 const update = (sessionId, body) => ({ sessionId, update: body });
 
@@ -139,13 +141,26 @@ test('a session handed out is a snapshot: writing into it at any depth changes n
   } finally { c.dispose(); }
 });
 
-test('28h-bugfixes 1a M6: an agent the engine says it cannot load, and one that loads again, are announced with which and why', async () => {
-  const c = await sessionsAlone();
+test('28h-bugfixes 1a M6: an agent the engine says it cannot load, and one that loads again, arrive over the wire with which and why', async () => {
+  const told = (agent, why) => ({ sessionUpdate: 'session_info_update', _meta: { 'jawata/loadError': { agent, why } } });
+  const c = chatWith((input, output) => {
+    const conn = new AgentSideConnection(() => ({
+      async initialize() { return { protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: 'one', version: '1' } }; },
+      async newSession() { return { sessionId: 's1' }; },
+      async prompt({ sessionId }) {
+        await conn.sessionUpdate({ sessionId, update: told('developer', 'Joe · developer: Authentication required') });
+        await conn.sessionUpdate({ sessionId, update: told('developer', '') });
+        return { stopReason: 'end_turn' };
+      },
+      async cancel() { /* not used */ },
+    }), ndJsonStream(output, input));
+  });
   try {
+    await c.sessions.connectToAgent('agent');
     const heard = [];
     c.sessions.on('load-error', (id, agent, why) => heard.push([id, agent, why]));
-    c.updates.publish(update(c.id, { sessionUpdate: 'jawata_load_error', agent: 'developer', why: 'Joe · developer: Authentication required' }));
-    c.updates.publish(update(c.id, { sessionUpdate: 'jawata_load_error', agent: 'developer', why: '' }));
-    assert.deepEqual(heard, [[c.id, 'developer', 'Joe · developer: Authentication required'], [c.id, 'developer', '']]);
-  } finally { c.sessions.dispose(); c.updates.dispose(); }
+    await c.chat.sendPrompt('go');
+    await new Promise(r => setTimeout(r, 100));
+    assert.deepEqual(heard, [['s1', 'developer', 'Joe · developer: Authentication required'], ['s1', 'developer', '']]);
+  } finally { c.dispose(); }
 });

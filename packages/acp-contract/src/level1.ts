@@ -187,7 +187,7 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
     if (typeof msg.method === 'string' && msg.method.startsWith('_jawata/')) {
       if (msg.method === BRAIN_LIST_METHOD) {
         if (dir === 'send') { asked.set(msg.id, msg.method); }
-      } else if (!(HIRE_METHODS as readonly string[]).includes(msg.method)) {
+      } else if (!(HIRE_METHODS as readonly string[]).includes(msg.method) && msg.method !== '_jawata/consult/brief') {
         out.push(`${at}: method ${msg.method} is not a jawata extension method`);
       } else if (dir === 'send') {
         if (typeof msg.params?.planId !== 'string') { out.push(`${at}: ${msg.method} needs a planId`); }

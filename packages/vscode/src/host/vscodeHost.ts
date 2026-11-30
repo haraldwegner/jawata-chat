@@ -31,11 +31,12 @@ export function createVscodeHost(extensionVersion: string, inputHistory?: InputH
   };
   const actions: HostActions = {
     configureAgent: async () => { await vscode.commands.executeCommand('jawataChat.configureAgent'); },
-    showSide: () => {
-      void vscode.commands.executeCommand('setContext', 'jawataChat.btwOpen', true)
-        .then(() => vscode.commands.executeCommand('jawata-btw-view.focus'));
+    showSide: thread => {
+      const [open, view] = thread ? ['jawataChat.consultOpen', 'jawata-consult-view'] : ['jawataChat.btwOpen', 'jawata-btw-view'];
+      void vscode.commands.executeCommand('setContext', open, true)
+        .then(() => vscode.commands.executeCommand(`${view}.focus`));
     },
-    hideSide: () => { void vscode.commands.executeCommand('setContext', 'jawataChat.btwOpen', false); },
+    hideSide: thread => { void vscode.commands.executeCommand('setContext', thread ? 'jawataChat.consultOpen' : 'jawataChat.btwOpen', false); },
     chooseFiles: async () => {
       const chosen = await vscode.window.showOpenDialog({ canSelectMany: true, openLabel: 'Attach', title: 'Attach to the next message' });
       return Promise.all((chosen ?? []).map(chosenFile));

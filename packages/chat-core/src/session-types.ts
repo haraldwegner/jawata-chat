@@ -84,11 +84,13 @@ export interface ChatSessions {
   /** The sessions the agent lists (`session/list`), a page at a time. */
   listSessions(agentName: string, page?: { cwd?: string; cursor?: string }): Promise<{ sessions: { sessionId: string; title?: string | null; updatedAt?: string | null; _meta?: { [key: string]: unknown } | null }[]; nextCursor?: string }>;
   /** Ask a side question: a prompt of a second session with the active session's agent, opened by the first one (CR3). */
-  askSide(text: string): Promise<PromptResponse>;
+  askSide(text: string, thread?: 'consult'): Promise<PromptResponse>;
+  /** Have the active session's agent write the consultant's prompt for a topic. */
+  consultBrief(topic: string): Promise<string>;
   /** The side session's id; null when none is open. What it says is not the active session's. */
-  getSideSessionId(): string | null;
+  getSideSessionId(thread?: 'consult'): string | null;
   /** Forget the side session; the next side question opens a new one. */
-  closeSide(): void;
+  closeSide(thread?: 'consult'): void;
   /** The brains and models the agent offers (`_jawata/brains`). */
   listBrains(sessionId: string): Promise<{ brain: string; model: string }[]>;
   /** Replace one hire's brain and model (`_jawata/hire/brain`); the answer is the hire as the agent now describes it. */

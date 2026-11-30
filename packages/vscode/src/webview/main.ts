@@ -16,7 +16,8 @@ const reset = document.createElement('style');
 reset.textContent = 'html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }';
 document.head.appendChild(reset);
 
-const role = document.body.dataset.role === 'agents' || document.body.dataset.role === 'side' ? document.body.dataset.role : 'chat';
+const named = document.body.dataset.role;
+const role = named === 'agents' || named === 'side' || named === 'consult' ? named : 'chat';
 
 mountChatView(root, {
   onMessage(handler) {

@@ -42,6 +42,8 @@ export class ChatController {
   private readonly turnListeners = new Set<(inProgress: boolean) => void>();
   /** What the page shows, folded as the core posts: a page that comes later is given it. */
   private view: ViewState = initialViewState();
+  /** The consultant's words while it writes the summary that goes back; null at any other time. */
+  private summary: string | null = null;
   /** Prompts typed during a turn, with the paths of their files, in the order they were typed; the page is shown them as `queued`. */
   private pending: { text: string; paths: string[] }[] = [];
   /** While a session is loaded, the updates of its replay wait here and are folded in one pass when the load ends. */
@@ -75,7 +77,7 @@ export class ChatController {
     this.asking = this.updates.onPermissionRequest(request => this.askPermission(request));
 
     this.listen('active-session-changed', (sessionId) => {
-      if (sessionId !== this.pendingIn) { this.pending = []; this.pendingIn = sessionId; this.withdrawProposals(); this.dropSide(); }
+      if (sessionId !== this.pendingIn) { this.pending = []; this.pendingIn = sessionId; this.withdrawProposals(); this.dropSides(); }
       this.sendCurrentState();
     });
     this.listen('clear-chat', () => this.clearChat());
@@ -92,7 +94,7 @@ export class ChatController {
     // a newer opening leaves behind what an older load had replayed so far; its own load, if it is one, starts the buffer again
     this.listen('agent-opening', () => { this.replay = null; this.post({ type: 'loadSessionStart' }); });
     this.listen('agent-opened', (_agentName, ok) => this.post({ type: 'loadSessionEnd', ok }));
-    this.listen('session-load-start', () => { this.pending = []; this.dropSide(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
+    this.listen('session-load-start', () => { this.pending = []; this.dropSides(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
     this.listen('session-load-end', (_sessionId, _agentName, ok) => {
       this.endReplay();
       this.post({ type: 'loadSessionEnd', ok });
@@ -310,15 +312,20 @@ export class ChatController {
         await this.openTranscript(intent.planId);
         break;
       case 'askSide':
-        return this.askSide(intent.text);
+        return intent.thread ? this.askConsult(intent.text) : this.askSide(intent.text);
       case 'closeSide':
-        this.dropSide();
-        this.host.actions.hideSide();
+        this.dropSide(intent.thread);
+        this.host.actions.hideSide(intent.thread);
         return;
       case 'openSide':
-        this.host.actions.showSide();
-        if (intent.text?.trim()) { return this.askSide(intent.text); }
-        return;
+        this.host.actions.showSide(intent.thread);
+        if (!intent.text?.trim()) { return; }
+        if (!intent.thread) { return this.askSide(intent.text); }
+        // a topic typed after /consult is a new consult
+        this.dropSide('consult');
+        return this.askConsult(intent.text);
+      case 'sendBack':
+        return this.sendBack();
       case 'chooseFiles': {
         const chosen = await this.host.actions.chooseFiles();
         for (const file of chosen) { this.hold(file.path, file.image); }
@@ -472,6 +479,7 @@ export class ChatController {
     // What the agent says about a session (commands, options, title) is written down by the sessions
     // themselves; this only passes the update on, and only for the one session the page shows.
     if (update.sessionId === this.sessions.getSideSessionId()) { this.post({ type: 'sideUpdate', update: update.update }); return; }
+    if (update.sessionId === this.sessions.getSideSessionId('consult')) { this.hearConsultant(update.update); return; }
     if (update.sessionId !== this.sessions.getActiveSessionId()) { return; }
     const message: ViewMessage = { type: 'sessionUpdate', update: update.update, sessionId: update.sessionId };
     if (this.replay) { this.replay.push(message); } else { this.post(message); }
@@ -537,10 +545,15 @@ export class ChatController {
     }
   }
 
-  /** Forget the side session, and tell the page when it shows a side thread, so the page never keeps a thread the core has let go of. */
-  private dropSide(): void {
-    this.sessions.closeSide();
-    if (this.view.side !== null) { this.post({ type: 'sideClosed' }); }
+  private dropSides(): void {
+    this.dropSide();
+    this.dropSide('consult');
+  }
+
+  /** Forget a side session, and tell the page when it shows its thread, so the page never keeps a thread the core has let go of. */
+  private dropSide(thread?: 'consult'): void {
+    this.sessions.closeSide(thread);
+    if ((thread ? this.view.consult : this.view.side) !== null) { this.post({ type: 'sideClosed', ...(thread ? { thread } : {}) }); }
   }
 
   /** The pictures of these attachments, which are let go of here because the prompt carries them from now on. */
@@ -551,6 +564,63 @@ export class ChatController {
       if (image) { taken.push(image); this.images.delete(path); }
     }
     return taken;
+  }
+
+  /** What the consult's session says: who answers, and its words, which are also kept while a summary for the conversation is written. */
+  private hearConsultant(update: SessionNotification['update']): void {
+    const said = update as { sessionUpdate?: string; content?: { type?: string; text?: string }; _meta?: { 'jawata/consultAgent'?: { brain?: unknown; model?: unknown } } };
+    const who = said._meta?.['jawata/consultAgent'];
+    if (who) {
+      this.post({ type: 'consultAgent', brain: String(who.brain ?? ''), model: String(who.model ?? '') });
+      return;
+    }
+    if (this.summary !== null && said.sessionUpdate === 'agent_message_chunk' && said.content?.type === 'text') { this.summary += said.content.text ?? ''; }
+    this.post({ type: 'sideUpdate', thread: 'consult', update });
+  }
+
+  /**
+   * A consult (28h-bugfixes 1a M7): the first message has the conversation's agent write the consultant's prompt, which the consultant is
+   * then sent; a later one goes to the consultant as it is. Nothing of it enters the conversation.
+   */
+  private async askConsult(text: string): Promise<void> {
+    const body = text.trim();
+    if (!body || this.view.consult?.processing) { return; }
+    const first = !this.sessions.getSideSessionId('consult');
+    this.post({ type: 'sideAsked', thread: 'consult', text: first ? `/consult ${body}` : body });
+    try {
+      let asked = body;
+      if (first) {
+        asked = await this.sessions.consultBrief(body);
+        // closed while the prompt was being written: nothing is opened for it
+        if (!this.view.consult) { return; }
+        this.post({ type: 'sideAsked', thread: 'consult', text: `The prompt written for the consultant:\n${asked}` });
+      }
+      const answer = await this.sessions.askSide(asked, 'consult');
+      this.post({ type: 'sideEnd', thread: 'consult', stopReason: answer.stopReason });
+    } catch (e) {
+      this.host.log.logError('Consult failed', e);
+      this.post({ type: 'sideError', thread: 'consult', message: (e as Error).message || 'The consult failed' });
+    }
+  }
+
+  /** The consultant sums up its findings and the discussion, and that summary is sent to the conversation, once. */
+  private async sendBack(): Promise<void> {
+    if (!this.sessions.getSideSessionId('consult') || this.view.consult?.processing) { return; }
+    this.post({ type: 'sideAsked', thread: 'consult', text: 'Send back: a summary for the conversation' });
+    this.summary = '';
+    let summary = '';
+    try {
+      const answer = await this.sessions.askSide('Summarize for main: your findings, and what our discussion settled and left open. Answer with the summary alone.', 'consult');
+      this.post({ type: 'sideEnd', thread: 'consult', stopReason: answer.stopReason });
+      summary = answer.stopReason === 'end_turn' ? (this.summary ?? '').trim() : '';
+      if (!summary) { this.post({ type: 'sideError', thread: 'consult', message: 'No summary was written, so nothing was sent back.' }); }
+    } catch (e) {
+      this.host.log.logError('Send back failed', e);
+      this.post({ type: 'sideError', thread: 'consult', message: `Nothing was sent back: ${(e as Error).message}` });
+    } finally {
+      this.summary = null;
+    }
+    if (summary) { await this.sendOrQueue(`The consultant's findings and what we discussed, sent back from the consult panel:\n\n${summary}`, []); }
   }
 
   /** A side question goes to the side session and is answered in the side thread; the main thread, its turn and its queue are not touched. */

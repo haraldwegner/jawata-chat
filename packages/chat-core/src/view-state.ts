@@ -273,6 +273,11 @@ interface SideView {
   processing: boolean;
 }
 
+/** The consult: a side thread of the consultant's own, with the agent that answers it, as the engine says it; empty until it does. */
+interface ConsultView extends SideView {
+  agent: string;
+}
+
 export interface ViewState {
   contractVersion: number;
   /** Set when a message spoke another version of the contract than this one: nothing else is folded, and the view says so. */
@@ -311,13 +316,15 @@ export interface ViewState {
   inputHistory: string[];
   /** The side thread, if one is open; null when none is. It belongs to the conversation: a cleared, loaded or other conversation has none. */
   side: SideView | null;
+  /** The consult, if one is open (28h-bugfixes 1a M7); it belongs to the conversation as btw does. */
+  consult: ConsultView | null;
 }
 
 /** What the agents added to the state, as it is when there is no conversation. */
 const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
 
 export function initialViewState(): ViewState {
-  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, brains: null, seatChoices: {}, choiceNote: '' };
+  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '' };
 }
 
 /**
@@ -523,11 +530,18 @@ function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'se
  * The state with `change` applied to the side thread's entries by the conversation's own rules (an answer's parts, a tool call, an
  * ended turn), and its running flag set when given. The side thread keeps no plan or hires: what the change puts there is dropped.
  */
-function withSide(state: ViewState, change: (inner: ViewState) => ViewState, processing?: boolean): ViewState {
+function withSide(state: ViewState, thread: 'consult' | undefined, change: (inner: ViewState) => ViewState, processing?: boolean): ViewState {
+  if (thread === 'consult') {
+    const consult = state.consult ?? { entries: [], processing: false, agent: '' };
+    const inner = change({ ...state, entries: consult.entries });
+    return { ...state, consult: { ...consult, entries: inner.entries, processing: processing ?? consult.processing } };
+  }
   const side = state.side ?? { entries: [], processing: false };
   const inner = change({ ...state, entries: side.entries });
   return { ...state, side: { entries: inner.entries, processing: processing ?? side.processing } };
 }
+
+const threadOf = (state: ViewState, thread: 'consult' | undefined): SideView | null => thread === 'consult' ? state.consult : state.side;
 
 /** The first prompt in the queue is the one that was just sent, if it says what was sent. */
 function withoutQueuedHead(queued: PromptView[], sent: PromptView): PromptView[] {
@@ -588,11 +602,11 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
     case 'sessionInfoUpdate':
       return withSession(state, s => ({ ...s, title: message.title }));
     case 'loadSessionStart':
-      return { ...state, entries: [], plan: null, loading: true, processing: false, queued: [], side: null, ...noAgents() };
+      return { ...state, entries: [], plan: null, loading: true, processing: false, queued: [], side: null, consult: null, ...noAgents() };
     case 'loadSessionEnd':
       return { ...withTurnEnded(state), loading: false };
     case 'clearChat':
-      return { ...state, entries: [], plan: null, processing: false, attachments: [], queued: [], side: null, ...noAgents(), draft: '', draftResets: state.draftResets + 1 };
+      return { ...state, entries: [], plan: null, processing: false, attachments: [], queued: [], side: null, consult: null, ...noAgents(), draft: '', draftResets: state.draftResets + 1 };
     case 'draft':
       return { ...state, draft: message.text };
     case 'inputHistory':
@@ -618,21 +632,23 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
     case 'hireTranscript':
       return { ...state, transcripts: { ...state.transcripts, [message.planId]: message.turns } };
     case 'sideAsked':
-      return withSide(state, inner => {
+      return withSide(state, message.thread, inner => {
         const ended = withTurnEnded(inner);
         return { ...ended, entries: appending(ended.entries, { kind: 'user', text: message.text, files: [] }) };
       }, true);
     case 'sideUpdate':
-      return state.side ? withSide(state, inner => reduceUpdate(inner, message.update)) : state;
+      return threadOf(state, message.thread) ? withSide(state, message.thread, inner => reduceUpdate(inner, message.update)) : state;
     case 'sideEnd':
-      return state.side ? withSide(state, withTurnEnded, false) : state;
+      return threadOf(state, message.thread) ? withSide(state, message.thread, withTurnEnded, false) : state;
     case 'sideError':
-      return state.side ? withSide(state, inner => {
+      return threadOf(state, message.thread) ? withSide(state, message.thread, inner => {
         const ended = withTurnEnded(inner);
         return { ...ended, entries: appending(ended.entries, { kind: 'error', message: message.message }) };
       }, false) : state;
     case 'sideClosed':
-      return { ...state, side: null };
+      return message.thread === 'consult' ? { ...state, consult: null } : { ...state, side: null };
+    case 'consultAgent':
+      return state.consult ? { ...state, consult: { ...state.consult, agent: [message.brain, message.model].filter(Boolean).join(' · ') } } : state;
     case 'file-attached':
       return { ...state, attachments: [...state.attachments, { path: message.path, name: message.name, ...(message.image ? { image: message.image } : {}) }] };
     case 'file-detached':

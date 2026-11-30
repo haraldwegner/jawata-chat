@@ -27,6 +27,8 @@ export interface Disposable {
  * 4: the session list can ask the page to show it (`show`), for a command that opens the sessions without the button.
  * 5: the page says its number when it says ready, and the core serves only a page of its own number (ledger 28i-C13-8).
  * 6: the page tells the core when it has stopped drawing the chat (`pageFailed`), so the host's log has it (ledger 28i-C13-10).
+ * 15: the consult (28h-bugfixes 1a M7): a second side thread for the consultant, named by `thread`; main writes its prompt and its
+ *    summary can be sent back (`consultAgent`; `sendBack`; the state's `consult`).
  * 7: the side thread (CR3): a side question goes out as a prompt of a second session and its answer is shown apart from the main thread
  *    (`askSide`, `closeSide`; `sideAsked`, `sideUpdate`, `sideEnd`, `sideError`, `sideClosed`; the state's `side`).
  * 8: the Agent Control panel (CR2): the hires are a tree and carry a seat command, a task and an optional cost; the person can ask for the
@@ -38,7 +40,7 @@ export interface Disposable {
  *    already running is not changed.
  * 14: the principal row stops every agent of the conversation and what they started (28h-bugfixes 1a M4): `stopAll`.
  */
-export const VIEW_CONTRACT_VERSION = 14;
+export const VIEW_CONTRACT_VERSION = 15;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -106,15 +108,17 @@ export type ViewMessage =
   /** The proposal has been answered, or is withdrawn (the turn was cancelled, the chat cleared). */
   | { type: 'permissionResolved'; requestId: string }
   /** The person asked a side question: the side thread shows it and waits for the answer. */
-  | { type: 'sideAsked'; text: string }
+  | { type: 'sideAsked'; text: string; thread?: 'consult' }
   /** What the agent says in the side session; the main thread is not told it. */
-  | { type: 'sideUpdate'; update: SessionNotification['update'] }
+  | { type: 'sideUpdate'; update: SessionNotification['update']; thread?: 'consult' }
   /** The side session's answer is over. */
-  | { type: 'sideEnd'; stopReason: string }
+  | { type: 'sideEnd'; stopReason: string; thread?: 'consult' }
   /** The side question could not be answered. */
-  | { type: 'sideError'; message: string }
+  | { type: 'sideError'; message: string; thread?: 'consult' }
   /** The side thread is closed: it is forgotten, and the next side question begins a new one. */
-  | { type: 'sideClosed' }
+  | { type: 'sideClosed'; thread?: 'consult' }
+  /** The agent that answers the consult, as the engine says it: its program and model. */
+  | { type: 'consultAgent'; brain: string; model: string }
   /** The whole view state, sent after `state` to a page that says `ready`: a page that comes late, reloads or is relayed is caught up from it, not from a replay of the deltas. */
   | { type: 'snapshot'; state: ViewState };
 
@@ -151,11 +155,13 @@ export type ViewIntent =
   /** Answer a proposal with one of the choices the agent offered. */
   | { type: 'answerPermission'; requestId: string; optionId: string }
   /** Ask a short side question without disturbing the running step; it goes out as a prompt of its own and is answered in the side thread. */
-  | { type: 'askSide'; text: string }
+  | { type: 'askSide'; text: string; thread?: 'consult' }
   /** Close the side thread. */
-  | { type: 'closeSide' }
+  | { type: 'closeSide'; thread?: 'consult' }
   /** Open the side discussion's panel; `text`, when there is any, is its first question. */
-  | { type: 'openSide'; text?: string }
+  | { type: 'openSide'; text?: string; thread?: 'consult' }
+  /** Ask the consultant for a summary of its findings and of the discussion, and send that to the conversation. */
+  | { type: 'sendBack' }
   /** Let the person pick files to attach to the next prompt. */
   | { type: 'chooseFiles' }
   /** A picture pasted into the message field; `data` is its bytes in base64. */
@@ -207,11 +213,12 @@ export const VIEW_MESSAGE_FIELDS = {
   sessionList: ['sessions', 'nextCursor', 'append', 'show'],
   permissionRequest: ['requestId', 'title', 'diffs', 'options'],
   permissionResolved: ['requestId'],
-  sideAsked: ['text'],
-  sideUpdate: ['update'],
-  sideEnd: ['stopReason'],
-  sideError: ['message'],
-  sideClosed: [],
+  sideAsked: ['text', 'thread'],
+  sideUpdate: ['update', 'thread'],
+  sideEnd: ['stopReason', 'thread'],
+  sideError: ['message', 'thread'],
+  sideClosed: ['thread'],
+  consultAgent: ['brain', 'model'],
   snapshot: ['state'],
 } as const satisfies { readonly [T in ViewMessage['type']]: readonly FieldsOf<Extract<ViewMessage, { type: T }>>[] };
 
@@ -238,9 +245,10 @@ export const VIEW_INTENT_FIELDS = {
   listSessions: ['cursor'],
   openSession: ['sessionId'],
   newConversation: [],
-  askSide: ['text'],
-  closeSide: [],
-  openSide: ['text'],
+  askSide: ['text', 'thread'],
+  closeSide: ['thread'],
+  openSide: ['text', 'thread'],
+  sendBack: [],
   chooseFiles: [],
   attachPasted: ['name', 'mimeType', 'data'],
   listBrains: [],
@@ -265,6 +273,8 @@ export const VIEW_INTENT_TYPES = Object.keys(VIEW_INTENT_FIELDS) as ViewIntent['
 export const READY_INTENT: ViewIntent = { type: 'ready', contractVersion: VIEW_CONTRACT_VERSION };
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+/** A side intent is for btw, which names no thread, or for the consult. */
+const isThread = (v: unknown): boolean => v === undefined || v === 'consult';
 
 /** Whether a value that arrived from a page is an intent: one of ours, with the payload its type needs. */
 export function isViewIntent(value: unknown): value is ViewIntent {
@@ -272,10 +282,11 @@ export function isViewIntent(value: unknown): value is ViewIntent {
   const v = value as Record<string, unknown>;
   switch (v.type) {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
-    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'closeSide': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
+    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
-    case 'askSide': return isString(v.text);
-    case 'openSide': return v.text === undefined || isString(v.text);
+    case 'askSide': return isString(v.text) && isThread(v.thread);
+    case 'closeSide': return isThread(v.thread);
+    case 'openSide': return (v.text === undefined || isString(v.text)) && isThread(v.thread);
     case 'attachPasted': return isString(v.name) && isString(v.mimeType) && isString(v.data);
     case 'detachFile': return isString(v.path);
     case 'stopHire': case 'openTranscript': return isString(v.planId);

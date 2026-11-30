@@ -90,6 +90,12 @@
           "name": "btw",
           "type": "webview",
           "when": "jawataChat.btwOpen"
+        },
+        {
+          "id": "jawata-consult-view",
+          "name": "Consult",
+          "type": "webview",
+          "when": "jawataChat.consultOpen"
         }
       ]
     },
@@ -161,6 +167,11 @@
         "icon": "$(close)"
       },
       {
+        "command": "jawataChat.closeConsult",
+        "title": "Close this consult and forget it. The main chat is not touched.",
+        "icon": "$(close)"
+      },
+      {
         "command": "jawataChat.attachFile",
         "title": "jawata chat: Attach File to Prompt",
         "icon": "$(attach)"
@@ -180,6 +191,11 @@
         {
           "command": "jawataChat.closeSide",
           "when": "view == jawata-btw-view",
+          "group": "navigation"
+        },
+        {
+          "command": "jawataChat.closeConsult",
+          "when": "view == jawata-consult-view",
           "group": "navigation"
         },
         {

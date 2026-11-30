@@ -348,6 +348,15 @@ test('newConversation: the session is ended, the chat is cleared and the agent i
   } finally { c.dispose(); }
 });
 
+test('sendBack: with no consult open, nothing is asked of the agent and nothing is sent to the conversation', async () => {
+  const c = await connected('R1');
+  try {
+    await c.port.deliver({ type: 'sendBack' });
+    assert.deepEqual(c.sent('session/new'), [c.sent('session/new')[0]], 'no consult session was opened');
+    assert.deepEqual(c.sent('session/prompt'), []);
+  } finally { c.dispose(); }
+});
+
 test('every intent of the union was delivered by a test above', () => {
   const missing = VIEW_INTENT_TYPES.filter(t => !delivered.has(t));
   assert.deepEqual(missing, [], `no test delivers: ${missing.join(', ')}`);

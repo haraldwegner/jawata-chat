@@ -9,7 +9,7 @@ import { Working } from './Working.js';
 import { Messages, PlanBar } from './Messages.js';
 
 /** The chat: a fold of the messages the core tells it, and the intents it sends back. It keeps no other state of the conversation. */
-export type PageRole = 'chat' | 'agents' | 'side';
+export type PageRole = 'chat' | 'agents' | 'side' | 'consult';
 
 export function ChatView({ transport, role = 'chat' }: { transport: PageTransport; role?: PageRole }) {
   const [state, dispatch] = useReducer(reduce, undefined, initialViewState);
@@ -31,6 +31,7 @@ export function ChatView({ transport, role = 'chat' }: { transport: PageTranspor
   };
   if (role === 'agents') { return <AgentsPanel state={state} send={send} />; }
   if (role === 'side') { return <SidePanel state={state} send={send} />; }
+  if (role === 'consult') { return <SidePanel state={state} send={send} thread="consult" />; }
   return (
     <>
       <div className={'session-banner' + (session ? ' visible' : '')}>

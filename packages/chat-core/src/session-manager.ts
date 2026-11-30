@@ -45,6 +45,8 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   private readonly hearing: Disposable[];
   /** The side session (CR3): a second session with the active session's agent, opened by the first side question. It is never in the table, so it is never the active session. */
   private side: { agentId: string; sessionId: string } | null = null;
+  /** The consult's session (28h-bugfixes 1a M7): a side session of the consultant's own, beside btw's. */
+  private consult: { agentId: string; sessionId: string } | null = null;
   /** The connects under way, by agent: a second ask for the same agent shares the first. */
   private readonly connecting = new Map<string, { since: number; session: Promise<SessionInfo>; ticket: { n: number } }>();
 
@@ -190,6 +192,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     this.spare = null;
     this.table.drop(session.sessionId);
     this.side = null;
+    this.consult = null;
     this.supply.stop(session.agentId);
     this.emit('agent-disconnected', agentName);
     this.emit('active-session-changed', null);
@@ -336,27 +339,40 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return answer;
   }
 
-  async askSide(text: string): Promise<PromptResponse> {
+  async askSide(text: string, thread?: 'consult'): Promise<PromptResponse> {
     const main = this.table.active;
     if (!main) { throw new Error('The chat is not connected yet. Connect it in the jawata chat view, then ask again: a side question goes to the same agent.'); }
     const link = this.supply.linkOf(main.agentId);
     if (!link) { throw new Error(`No connection for agent: ${main.agentId}`); }
-    if (this.side && this.side.agentId !== main.agentId) { this.side = null; }
-    if (!this.side) {
-      // the one key that tells the agent this is a side thread and not a second chat window (agreed with 28h, 2026-10-30)
-      const answer = await link.newSession({ cwd: main.cwd, mcpServers: [], _meta: { 'jawata/side': true } });
-      this.side = { agentId: main.agentId, sessionId: answer.sessionId };
-      this.host.log.log(`Side session ${answer.sessionId} opened beside ${main.sessionId}`);
+    let open = thread ? this.consult : this.side;
+    if (!open || open.agentId !== main.agentId) {
+      // the keys that tell the agent this is a side thread and not a second chat window (agreed with 28h, 2026-10-30), and a consult
+      const answer = await link.newSession({ cwd: main.cwd, mcpServers: [], _meta: { 'jawata/side': true, ...(thread ? { 'jawata/consult': true } : {}) } });
+      open = { agentId: main.agentId, sessionId: answer.sessionId };
+      if (thread) { this.consult = open; } else { this.side = open; }
+      this.host.log.log(`${thread ?? 'Side'} session ${answer.sessionId} opened beside ${main.sessionId}`);
     }
-    return link.prompt({ sessionId: this.side.sessionId, prompt: [{ type: 'text', text }] });
+    return link.prompt({ sessionId: open.sessionId, prompt: [{ type: 'text', text }] });
   }
 
-  getSideSessionId(): string | null {
-    return this.side?.sessionId ?? null;
+  /** Have the conversation's own agent write the consultant's prompt for a topic (`_jawata/consult/brief`). */
+  async consultBrief(topic: string): Promise<string> {
+    const main = this.table.active;
+    const link = main ? this.supply.linkOf(main.agentId) : undefined;
+    if (!main || !link) { throw new Error('The chat is not connected yet. Connect it in the jawata chat view, then ask again.'); }
+    this.host.log.log('Asking for the consultant\'s prompt');
+    const answer = await link.request<{ prompt?: unknown }>('_jawata/consult/brief', { sessionId: main.sessionId, topic });
+    const prompt = String(answer?.prompt ?? '').trim();
+    if (!prompt) { throw new Error('No prompt was written for the consultant.'); }
+    return prompt;
   }
 
-  closeSide(): void {
-    this.side = null;
+  getSideSessionId(thread?: 'consult'): string | null {
+    return (thread ? this.consult : this.side)?.sessionId ?? null;
+  }
+
+  closeSide(thread?: 'consult'): void {
+    if (thread) { this.consult = null; } else { this.side = null; }
   }
 
   async cancelTurn(sessionId: string): Promise<void> {
@@ -471,9 +487,10 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
   private readonly hear = (notification: SessionNotification): void => {
     const id = notification.sessionId;
-    const said = notification.update as { sessionUpdate?: string; agent?: unknown; why?: unknown };
-    if (said.sessionUpdate === 'jawata_load_error' && typeof said.agent === 'string' && typeof said.why === 'string') {
-      this.emit('load-error', id, said.agent, said.why);
+    // jawata's own news travels in `_meta` of an update the protocol knows: a kind of its own is refused by the protocol library
+    const failed = (notification.update as { _meta?: { 'jawata/loadError'?: { agent?: unknown; why?: unknown } } })._meta?.['jawata/loadError'];
+    if (failed && typeof failed.agent === 'string' && typeof failed.why === 'string') {
+      this.emit('load-error', id, failed.agent, failed.why);
       return;
     }
     this.stillArriving.get(id)?.();

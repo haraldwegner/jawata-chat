@@ -259,6 +259,7 @@ const RULES: Rule[] = [
   ['.side-thread', 'display: flex; flex-direction: column; gap: 4px; margin: 4px 8px; padding: 6px 8px; border: 1px solid var(--jc-edge); border-radius: 6px; background: var(--jc-raised); max-height: 40%;'],
   ['.side-thread.side-panel', 'flex: 1; min-height: 0; max-height: none; height: 100%; margin: 0; border: 0; border-radius: 0;'],
   ['.side-panel .side-entries', 'flex: 1;'],
+  ['.consult-agent', 'font-size: 11px; color: var(--jc-muted);'],
   ['.tool-btn', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.tool-btn:hover', 'background: var(--jc-mine);'],
   ['.tool-btn:disabled', 'opacity: 0.5; cursor: default;'],

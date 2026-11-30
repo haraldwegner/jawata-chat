@@ -9,7 +9,7 @@ export class ChatWebviewProvider implements vscode.WebviewViewProvider {
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly mount: (host: PageHost) => void,
-    private readonly role: 'chat' | 'agents' | 'side' = 'chat',
+    private readonly role: 'chat' | 'agents' | 'side' | 'consult' = 'chat',
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {

@@ -145,6 +145,17 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       setHint(null);
       return;
     }
+    // `/consult` opens the consultant in a side panel of its own (28h-bugfixes 1a M7): the topic is not sent to this conversation
+    const consult = /^\/consult(?:\s+([\s\S]*))?$/.exec(body);
+    if (consult) {
+      const topic = consult[1]?.trim();
+      send({ type: 'openSide', thread: 'consult', ...(topic ? { text: topic } : {}) });
+      touched.current = true;
+      send({ type: 'keepDraft', text: '' });
+      setText('');
+      setHint(null);
+      return;
+    }
     const files = state.attachments.map(a => a.path);
     send({ type: 'sendPrompt', text: body, ...(files.length > 0 ? { files } : {}) });
     setRecalled(-1);

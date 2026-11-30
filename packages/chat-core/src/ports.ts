@@ -107,10 +107,10 @@ export interface TerminalPort {
 export interface HostActions {
   /** Open the place where the agent is configured. */
   configureAgent(): Promise<void>;
-  /** Show the side discussion's panel. */
-  showSide(): void;
-  /** Close the side discussion's panel. */
-  hideSide(): void;
+  /** Show a side panel: btw's, or the consult's. */
+  showSide(thread?: 'consult'): void;
+  /** Close a side panel. */
+  hideSide(thread?: 'consult'): void;
   /** Let the person pick files to attach. A picture comes with its bytes, so the agent receives the picture and not a path; none when they cancelled. */
   chooseFiles(): Promise<ChosenFile[]>;
 }

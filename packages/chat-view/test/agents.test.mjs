@@ -168,3 +168,17 @@ test('z92 a hire another hire issued is a hire and no call of the principal: the
     assert.ok(v.$('.hire[data-plan-id="p-A"]') && v.$('.hire[data-plan-id="p-B"]'), 'the Hires list holds both');
   } finally { v.dispose(); }
 });
+
+test('28h-bugfixes 1a M4: the principal row has Stop all, which asks to stop every agent', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const intents = await intentsOf(v);
+    for (const update of hireUpdates.slice(0, hireUpdates.findIndex(u => u.sessionUpdate === 'tool_call' && u._meta['jawata/hire'].planId === 'p-dev') + 1)) { await post(v, update); }
+    const button = v.$('.principal .hire-stop-all');
+    assert.ok(button, 'no Stop all on the principal row');
+    assert.match(button.getAttribute('title'), /every agent/);
+    await v.click(button);
+    assert.deepEqual(intents.filter(i => i.type === 'stopAll'), [{ type: 'stopAll' }]);
+  } finally { v.dispose(); }
+});

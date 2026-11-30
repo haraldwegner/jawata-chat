@@ -300,6 +300,12 @@ export class ChatController {
       case 'stopHire':
         await this.changeActive('stop the hire', id => this.sessions.stopHire(id, intent.planId));
         break;
+      case 'stopAll':
+        await this.changeActive('stop every agent', async id => {
+          const stopped = await this.sessions.stopAll(id);
+          this.host.notifier.info(stopped.length > 0 ? `Stopped ${stopped.join(', ')}.` : 'No agent was running; programs they had left running were ended.');
+        });
+        break;
       case 'openTranscript':
         await this.openTranscript(intent.planId);
         break;

@@ -205,3 +205,12 @@ test('a hire the engine calls stalled still works: it counts as working and keep
   assert.equal(stalled?.state, 'stalled');
   assert.equal(isWorking(stalled), true, 'the engine stops it at the second ceiling; until then it is a working hire');
 });
+
+test('28h-bugfixes 1a M4: stop all sends _jawata/hire/stopAll for the active session', async () => {
+  const c = await played();
+  try {
+    const sessionId = c.sessions.getActiveSessionId();
+    await c.port.deliver({ type: 'stopAll' });
+    assert.deepEqual(c.sent('_jawata/hire/stopAll'), [{ sessionId }]);
+  } finally { c.dispose(); }
+});

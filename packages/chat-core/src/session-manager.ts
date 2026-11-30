@@ -425,6 +425,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     await link.request('_jawata/hire/stop', { planId });
   }
 
+  async stopAll(sessionId: string): Promise<string[]> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    this.host.log.log('Stopping every agent');
+    const answer = await link.request<{ stoppedNames?: unknown[] }>('_jawata/hire/stopAll', { sessionId });
+    return (answer?.stoppedNames ?? []).map(String);
+  }
+
   async listBrains(sessionId: string): Promise<{ brain: string; model: string }[]> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }

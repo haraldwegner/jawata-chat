@@ -333,6 +333,10 @@ function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; sen
       <span className="hire-fold-cell" />
       <div className={'hire-line hire-head hire-row' + (state.processing ? ' running' : '')} title="jawata itself: it reads your message and hands the work to the other agents.">
         <span className="hire-seat" title="jawata itself: it reads your message and hands the work to the other agents.">principal <span className="hire-cmd">(/main)</span></span>
+        {state.hires.length > 0
+          ? <button className="hire-stop-all" title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too."
+              onClick={() => send({ type: 'stopAll' })}>Stop all</button>
+          : null}
       </div>
       <div className={'hire-line hire-figures hire-row' + (state.processing ? ' running' : '')} title="The program and model the principal runs on, its state and how long it has been at your message">
         {brain ? <><PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} />{dot}</> : null}

@@ -175,6 +175,15 @@ test('stopHire and openTranscript: the agent is asked by the contract\'s extensi
   } finally { c.dispose(); }
 });
 
+test('stopAll: the agent is asked to stop every agent of the active session, and the person is told who was stopped', async () => {
+  const c = await connected('R4');
+  try {
+    const sessionId = c.sessions.getActiveSessionId();
+    await c.port.deliver({ type: 'stopAll' });
+    assert.deepEqual(c.sent('_jawata/hire/stopAll'), [{ sessionId }]);
+  } finally { c.dispose(); }
+});
+
 test('answerPermission: an answer that names no proposal changes nothing and is logged (proposals.test.mjs has the ones that do)', async () => {
   const c = opened('R1');
   try {

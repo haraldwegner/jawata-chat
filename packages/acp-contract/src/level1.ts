@@ -54,7 +54,7 @@ export interface HireMeta {
 }
 
 /** E4 and E5: client-to-agent requests about one hire. */
-export const HIRE_METHODS = ['_jawata/hire/stop', '_jawata/hire/transcript', '_jawata/hire/brain'] as const;
+export const HIRE_METHODS = ['_jawata/hire/stop', '_jawata/hire/stopAll', '_jawata/hire/transcript', '_jawata/hire/brain'] as const;
 
 /** The brains and models the agent offers (S23); asked with no params. PROVISIONAL until 28h names it. */
 export const BRAIN_LIST_METHOD = '_jawata/brains';
@@ -109,7 +109,7 @@ export function hireViolations(meta: any): string[] {
 }
 
 function replyViolations(method: string, result: any): string[] {
-  if (method === '_jawata/hire/stop') {
+  if (method === '_jawata/hire/stop' || method === '_jawata/hire/stopAll') {
     return typeof result?.ok === 'boolean' ? [] : ['stop reply: ok is not a boolean'];
   }
   // A stored choice answers with the seat, brain, model and that it applies from the next hire.

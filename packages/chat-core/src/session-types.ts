@@ -93,6 +93,8 @@ export interface ChatSessions {
   chooseBrain(sessionId: string, planId: string, brain: string, model: string): Promise<Record<string, unknown>>;
   /** End one hired agent (`_jawata/hire/stop`). */
   stopHire(sessionId: string, planId: string): Promise<void>;
+  /** Stop every agent of the session and what they started (`_jawata/hire/stopAll`); answers who was stopped. */
+  stopAll(sessionId: string): Promise<string[]>;
   /** A hired agent's transcript (`_jawata/hire/transcript`). */
   hireTranscript(sessionId: string, planId: string): Promise<TranscriptTurn[]>;
 }

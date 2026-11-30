@@ -36,8 +36,9 @@ export interface Disposable {
  * 12: a new conversation is asked for from the page (`newConversation`), by a button beside the input.
  * 13: a brain picked for a seat is stored for the next hire (`seatChoice`; the state's `seatChoices` and `choiceNote`). The card of a hire that is
  *    already running is not changed.
+ * 14: the principal row stops every agent of the conversation and what they started (28h-bugfixes 1a M4): `stopAll`.
  */
-export const VIEW_CONTRACT_VERSION = 13;
+export const VIEW_CONTRACT_VERSION = 14;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -135,6 +136,8 @@ export type ViewIntent =
   | { type: 'detachFile'; path: string }
   /** End one hired agent; the others go on. */
   | { type: 'stopHire'; planId: string }
+  /** 28h-bugfixes 1a M4: stop every agent of the conversation, and every program they started. */
+  | { type: 'stopAll' }
   /** Ask for a hired agent's transcript, which the page then shows read-only. */
   | { type: 'openTranscript'; planId: string }
   /** Keep what the person has typed and not sent, so a reloaded page has it back; empty when it was sent. */
@@ -229,6 +232,7 @@ export const VIEW_INTENT_FIELDS = {
   configureAgent: [],
   detachFile: ['path'],
   stopHire: ['planId'],
+  stopAll: [],
   openTranscript: ['planId'],
   keepDraft: ['text'],
   listSessions: ['cursor'],
@@ -268,7 +272,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
   const v = value as Record<string, unknown>;
   switch (v.type) {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
-    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'closeSide': case 'chooseFiles': case 'listBrains': case 'newConversation': return true;
+    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'closeSide': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text);
     case 'openSide': return v.text === undefined || isString(v.text);

@@ -20,7 +20,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 13,
+      "contractVersion": 14,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",
@@ -40,7 +40,7 @@
     {
       "type": "snapshot",
       "state": {
-        "contractVersion": 13,
+        "contractVersion": 14,
         "session": {
           "sessionId": "sessionId#1",
           "agentName": "Claude Agent",
@@ -93,7 +93,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 13,
+      "contractVersion": 14,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",

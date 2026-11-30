@@ -38,6 +38,8 @@ type Item = Pick<vscode.StatusBarItem, 'text' | 'tooltip' | 'command' | 'backgro
 export class StatusBar implements vscode.Disposable {
   /** The agent process that failed to run, until an agent connects. */
   private processFailure: string | undefined;
+  /** An open the agent did not answer in time, until the person writes again: the replacement session must not take it away. */
+  private openFailure: string | undefined;
   /** What the engine could not load, by session and agent, until it loads again or the engine is gone. The newest is last. */
   private readonly notLoaded = new Map<string, string>();
 
@@ -54,6 +56,16 @@ export class StatusBar implements vscode.Disposable {
       this.processFailure = `the agent: ${error.message}`;
       this.show();
     });
+    sessions.on('open-timeout', why => {
+      this.openFailure = `the agent: ${why}`;
+      this.show();
+    });
+    sessions.on('prompted', () => {
+      if (this.openFailure) {
+        this.openFailure = undefined;
+        this.show();
+      }
+    });
     sessions.on('load-error', (sessionId, agent, why) => {
       const key = `${sessionId}/${agent}`;
       this.notLoaded.delete(key);
@@ -64,7 +76,7 @@ export class StatusBar implements vscode.Disposable {
   }
 
   private show(): void {
-    const why = [...(this.processFailure ? [this.processFailure] : []), ...this.notLoaded.values()];
+    const why = [...(this.processFailure ? [this.processFailure] : []), ...(this.openFailure ? [this.openFailure] : []), ...this.notLoaded.values()];
     const line = statusLine(why.length > 0, this.sessions.getActiveSession()?.agentDisplayName, why);
     this.item.text = line.text;
     this.item.tooltip = line.tooltip;

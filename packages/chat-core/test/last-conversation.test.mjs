@@ -423,9 +423,13 @@ test('a reopen the agent never answers is given up after its time limit: a new c
   const a = agent({ gate: new Promise(resolve => { release = resolve; }) });
   const c = openWindow(windowMemory({ sessionId: 'old' }), a);
   c.sessions.openLimitMs = 100;
+  const timedOut = [];
+  c.sessions.on('open-timeout', why => timedOut.push(why));
   try {
     const finished = await Promise.race([c.chat.flow.connect().then(() => 'done'), new Promise(r => setTimeout(() => r('still waiting'), 2000))]);
     assert.equal(finished, 'done');
+    // 28h-bugfixes 1a M8: the status line is told too, not only the chat
+    assert.equal(timedOut.length, 1, timedOut.join(' | '));
     assert.deepEqual(a.log, ['load old', 'new']);
     assert.equal(c.sessions.getActiveSessionId(), 's1');
     assert.match(errorsIn(c).join(' | '), /could not be reopened: the agent did not answer.* This is a new one\./);
@@ -554,6 +558,8 @@ test('a load ended by a new conversation does not tell the page that loading end
     await c.chat.flow.connect();
     const slow = c.chat.flow.open('slow');
     for (let i = 0; i < 100 && !a.log.includes('load slow'); i++) { await tick(); }
+    // only the load is to run out here: the new session, held below, has a limit of its own since 28h-bugfixes 1a M8
+    c.sessions.openLimitMs = 5_000;
     const started = c.chat.flow.newConversation();
     for (let i = 0; i < 100 && a.log.filter(l => l === 'new').length < 2; i++) { await tick(); }
     await slow;

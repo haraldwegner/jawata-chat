@@ -7,6 +7,7 @@ import type {
   SessionNotification,
 } from '@agentclientprotocol/sdk';
 
+import { NoAnswer, OPEN_LIMIT_MS, withinLimit } from './open-limit.js';
 import { AgentSupply, type LiveAgent } from './agent-supply.js';
 import type { AgentUpdates } from './agent-updates.js';
 import { Emitter } from './emitter.js';
@@ -55,11 +56,12 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
    * @param updates what the agents say, heard from the root that owns it, not through the supply's links (ledger 28i-C20-4)
    */
   /** How long the agent may send nothing while a past conversation is being opened before it is given up: a long replay keeps arriving. */
-  openLimitMs = 3 * 60_000;
+  openLimitMs = OPEN_LIMIT_MS;
   /** The openings of past conversations still waited for, by session: whatever arrives for one starts its limit again. */
   private readonly stillArriving = new Map<string, () => void>();
 
   constructor(private readonly host: Needs, private readonly supply: AgentSupply, updates: Pick<AgentUpdates, 'onUpdate'>) {
+    supply.limitMs = () => this.openLimitMs;
     super();
     this.hearing = [
       updates.onUpdate(this.hear),
@@ -123,7 +125,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
       let answer: NewSessionResponse;
       try {
-        answer = await this.signedInFor(live, () => live.connection.connection.newSession({ cwd, mcpServers: [] }));
+        answer = await this.signedInFor(live, () => withinLimit(live.connection.connection.newSession({ cwd, mcpServers: [] }), this.openLimitMs));
       } catch (e) {
         this.host.log.logError('Failed to create session', e);
         // what the person opened since may be on this agent: only the latest opening ends it
@@ -167,6 +169,10 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       ok = true;
       this.arrived = Math.max(this.arrived, ticket.n);
       return result;
+    } catch (e) {
+      // the status line says so (M6's line)
+      if (e instanceof NoAnswer) { this.emit('open-timeout', e.message); }
+      throw e;
     } finally {
       // one the person has moved on from would end the loading, and the running turn, of what they opened since
       if (ticket.n === this.openings) { this.emit('agent-opened', agentName, ok); }
@@ -304,7 +310,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return new Promise<T>((resolve, reject) => {
       const giveUp = () => {
         this.stillArriving.delete(sessionId);
-        reject(new Error(`the agent did not answer: nothing arrived for ${Math.ceil(this.openLimitMs / 60_000)} minutes`));
+        reject(new NoAnswer(this.openLimitMs, 'for'));
         const serving = this.table.ofProcess(agentId);
         // a newer opening, finished or still under way, is on this agent: neither it nor what it shows is touched
         if (latest !== this.openings || (serving && serving !== opening)) { return; }
@@ -334,6 +340,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
     this.host.log.log(`sendPrompt: session=${sessionId}, ${text.length} characters, ${files.length} file(s)`);
     const prompt: ContentBlock[] = [{ type: 'text', text }, ...files.map(fileLink), ...images.map(image => ({ type: 'image' as const, ...image }))];
+    this.emit('prompted');
     const answer = await link.prompt({ sessionId, prompt });
     this.host.log.log(`Prompt response: stopReason=${answer.stopReason}`);
     return answer;

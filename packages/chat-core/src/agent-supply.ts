@@ -1,4 +1,5 @@
 import type { AgentCapabilities } from '@agentclientprotocol/sdk';
+import { OPEN_LIMIT_MS, withinLimit } from './open-limit.js';
 import type { AgentLink } from './agent-link.js';
 import type { ConnectionInfo, ConnectionManager } from './connection-manager.js';
 import type { AgentClosed, AgentFailed, HostPorts } from './ports.js';
@@ -46,6 +47,9 @@ export class AgentSupply {
     this.hearing = [host.agents.onClosed(this.closed), host.agents.onError(this.failed)];
   }
 
+  /** How long an agent has to answer its start (28h-bugfixes 1a M8); the sessions set it to their own limit. */
+  limitMs: () => number = () => OPEN_LIMIT_MS;
+
   /** The agent by this name, running; started when it was not. */
   async obtain(name: string): Promise<LiveAgent> {
     const running = this.running(name);
@@ -70,7 +74,7 @@ export class AgentSupply {
     const handle = this.host.agents.spawnAgent(name, config, this.host.settings.workspaceCwd());
     let connection: ConnectionInfo;
     try {
-      connection = await this.links.connect(handle.id, handle.stream);
+      connection = await withinLimit(this.links.connect(handle.id, handle.stream), this.limitMs());
     } catch (e) {
       this.host.agents.killAgent(handle.id);
       throw e;

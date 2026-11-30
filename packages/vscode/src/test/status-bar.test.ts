@@ -50,4 +50,22 @@ suite('the status bar item (D54 (j))', () => {
     assert.strictEqual(item.text, 'jawata chat: jawata');
     bar.dispose();
   });
+
+  test('28h-bugfixes 1a M8: an agent that did not answer an open stays said until the person writes again', () => {
+    const heard = new Map<string, ((...args: unknown[]) => void)[]>();
+    const sessions = {
+      on: (event: string, listener: (...args: unknown[]) => void) => { heard.set(event, [...(heard.get(event) ?? []), listener]); },
+      getActiveSession: () => ({ agentDisplayName: 'jawata' }),
+    };
+    const say = (event: string, ...args: unknown[]) => { for (const listener of heard.get(event) ?? []) { listener(...args); } };
+    const item = { text: '', tooltip: '' as string | undefined, command: undefined as string | undefined, backgroundColor: undefined as unknown, show: () => { }, dispose: () => { } };
+    const bar = new StatusBar(sessions as unknown as SessionManager, item as never);
+    say('open-timeout', 'the agent did not answer within 10 seconds');
+    say('agent-closed', 'a1', 0);
+    say('agent-connected', 'jawata');
+    assert.ok(item.text.includes('did not answer'), `the replacement session took the line away: ${item.text}`);
+    say('prompted');
+    assert.strictEqual(item.text, 'jawata chat: jawata');
+    bar.dispose();
+  });
 });

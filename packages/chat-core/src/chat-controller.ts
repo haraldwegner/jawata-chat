@@ -391,6 +391,8 @@ export class ChatController {
   private lastTeam = '';
   /** The sessions whose engine has no team request: asked once, not again. */
   private readonly teamUnasked = new Set<string>();
+  /** The sessions whose engine failed to answer once for another reason, which is logged once. */
+  private readonly teamFailedOnce = new Set<string>();
 
   /** Asks the engine at once and then every few seconds which hires run under the active chat, and tells the page when that changed. */
   private watchTeam(): void {
@@ -416,6 +418,10 @@ export class ChatController {
       if (failed.code === -32601 || /method not found/i.test(String(failed.message ?? ''))) {
         this.teamUnasked.add(sessionId);
         this.host.log.log(`The engine has no request for the running hires (${String(failed.message)}); the panel shows the hires its events draw`);
+      } else if (!this.teamFailedOnce.has(sessionId)) {
+        // the first other failure of a chat is logged once; the asking goes on
+        this.teamFailedOnce.add(sessionId);
+        this.host.log.log(`The engine did not answer which hires run (${String(failed.message)}); asked again every ${ChatController.TEAM_POLL_MS / 1000} s`);
       }
     }
   }

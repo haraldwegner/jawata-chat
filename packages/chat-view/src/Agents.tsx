@@ -270,12 +270,14 @@ function readableAnswer(a: JawataAnswer): string {
   return a.answer.startsWith('failed:') ? a.answer : a.answer.length > 80 ? `${a.answer.slice(0, 80)}…` : a.answer;
 }
 
-/** The calls of a running agent as the engine keeps them, each jawata call with its input and answer paired from the latest backwards. */
+/**
+ * The calls of a running agent as the engine keeps them, each jawata call with its input and answer where the engine tied an answer to it
+ * (C1b round 2): by the call's position, so a call still running shows no answer, never an earlier call's.
+ */
 function EngineCalls({ calls, answers }: { calls: readonly string[]; answers: readonly JawataAnswer[] }) {
   const paired: (JawataAnswer | undefined)[] = calls.map(() => undefined);
-  let next = answers.length - 1;
-  for (let i = calls.length - 1; i >= 0 && next >= 0; i--) {
-    if (calls[i].split(/\s+/)[0].endsWith(answers[next].tool)) { paired[i] = answers[next]; next--; }
+  for (const a of answers) {
+    if (a.callIndex !== undefined && a.callIndex >= 0 && a.callIndex < calls.length) { paired[a.callIndex] = a; }
   }
   return (
     <>

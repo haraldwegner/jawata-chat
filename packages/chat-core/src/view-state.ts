@@ -73,6 +73,8 @@ export interface JawataAnswer {
   tool: string;
   input?: string;
   answer: string;
+  /** The position, in the calls shown, of the call this answers, as the engine tied them (C1b round 2); absent when it could tie none. */
+  callIndex?: number;
 }
 
 /**

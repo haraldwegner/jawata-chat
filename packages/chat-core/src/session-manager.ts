@@ -658,7 +658,10 @@ function teamRowOf(x: unknown): TeamRow[] {
     calls: Array.isArray(r.calls) ? r.calls.map(String) : [],
     answers: (Array.isArray(r.answers) ? r.answers : []).map(a => {
       const kept = (a ?? {}) as Record<string, unknown>;
-      return { tool: str(kept.tool), ...(typeof kept.input === 'string' && kept.input !== '' ? { input: kept.input } : {}), answer: str(kept.answer) };
+      return {
+        tool: str(kept.tool), ...(typeof kept.input === 'string' && kept.input !== '' ? { input: kept.input } : {}), answer: str(kept.answer),
+        ...(typeof kept.callIndex === 'number' ? { callIndex: kept.callIndex } : {}),
+      };
     }),
   }];
 }

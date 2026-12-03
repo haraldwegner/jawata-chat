@@ -43,12 +43,14 @@ test('unfolded, a running agent lists the calls the engine keeps, each jawata ca
     await ready(v);
     await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
     await team(v, [row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 5 },
-      { parentPlanId: 'plan-pm', answers: [{ tool: 'run_tests', input: '{"scope":"LeadLoopTest"}', answer: '{"summary":{"total":13,"failed":1}}' }] })]);
+      { parentPlanId: 'plan-pm', calls: ['run_tests FirstTest', 'search_symbols HireRegistry', 'run_tests LeadLoopTest'],
+        answers: [{ tool: 'run_tests', input: '{"scope":"LeadLoopTest"}', answer: '{"summary":{"total":13,"failed":1}}', callIndex: 0 }] })]);
     await v.click(v.$('.hire[data-plan-id="plan-dev"] .hire-fold'));
     await v.settle(() => v.$('.hire[data-plan-id="plan-dev"] .hire-call-answered'));
     const dev = v.$('.hire[data-plan-id="plan-dev"]');
     assert.deepEqual([...dev.querySelectorAll('.hire-turn.tool')].map(e => e.querySelector('summary')?.textContent ?? e.textContent),
-      ['search_symbols HireRegistry', 'run_tests LeadLoopTest → 13 tests, 1 failed'], 'THE CLAIM: the jawata call shows its answer readably, beside the call');
+      ['run_tests FirstTest → 13 tests, 1 failed', 'search_symbols HireRegistry', 'run_tests LeadLoopTest'],
+      'THE CLAIM: the answer stands under the call the engine tied it to, and the run_tests call still running shows none');
     assert.equal(dev.querySelector('.hire-call-answered .hire-answer-input').textContent, 'Input: {"scope":"LeadLoopTest"}');
     assert.equal(dev.querySelector('.hire-call-answered .hire-answer').textContent, 'Answer: {"summary":{"total":13,"failed":1}}');
     assert.equal(dev.querySelector('[data-section="answers"]'), null, 'C1b U2: the answers are no separate list');

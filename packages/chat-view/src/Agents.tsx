@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
-import type { HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
+import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
 import { Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
@@ -228,7 +228,7 @@ const WHERE_TO_ASK = 'To ask what it is doing, press Ask the team on the princip
  * marked as its words.
  */
 function FactsLines({ hire }: { hire: HireView }) {
-  const f = hire.facts;
+  const f: HireFacts | undefined = hire.facts;
   const working = !!f && isWorking(hire);
   const later = useSecondsSince(f, working);
   if (!f || !working) { return null; }
@@ -417,7 +417,7 @@ function PrincipalCalls({ state }: { state: ViewState }) {
 }
 
 /** What the Ask the team button sends the principal: the ask the hire tool answers (28h-bugfixes 1b H4). */
-export const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (hire with action ask), then give me one summary with the engine\'s counts.';
+const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (hire with action ask), then give me one summary with the engine\'s counts.';
 
 /** The principal, from the moment a message is sent: its brain is a control, and a change holds from the next message. */
 function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; send: (intent: ViewIntent) => void; menuOpen: boolean; onMenu: () => void }) {

@@ -315,7 +315,7 @@ function withHire(hires: HireView[], hire: HireView): HireView[] {
  * running hire gets its card, drawn from the registry when the panel has none, and the engine's facts, calls and answers; a card the panel has
  * for a hire the engine runs no more keeps its card, whose end comes by the hire's own event, and drops the live facts.
  */
-export function withTeam(hires: HireView[], running: readonly TeamRow[], ended: readonly EndedRow[] = []): HireView[] {
+function withTeam(hires: HireView[], running: readonly TeamRow[], ended: readonly EndedRow[] = []): HireView[] {
   const cardOf = (enginePlan: string): HireView | undefined => hires.find(h => h.planId === enginePlan || h.enginePlan === enginePlan);
   let shown = hires;
   for (const row of running) {

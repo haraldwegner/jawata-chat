@@ -14,7 +14,7 @@ import { Emitter } from './emitter.js';
 import { logIn, needsLogin } from './login.js';
 import type { HostPorts } from './ports.js';
 import type { Disposable } from './view.js';
-import type { TranscriptTurn } from './view-state.js';
+import type { TeamRow, TranscriptTurn } from './view-state.js';
 import { SessionRegistry } from './session-registry.js';
 import type { ChatSessions, SessionEvents, SessionInfo, SessionLifecycle } from './session-types.js';
 
@@ -470,6 +470,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (await link.request<Record<string, unknown>>('_jawata/hire/brain', { planId, brain, model })) ?? {};
   }
 
+  /** The hires the engine holds as running under the session (Phase 1b H5): the rows of its registry, for the panel to draw a card for each. */
+  async hireTeam(sessionId: string): Promise<TeamRow[]> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    const answer = await link.request<{ running?: unknown[] }>('_jawata/hire/team', { sessionId });
+    return (answer?.running ?? []).flatMap(row => teamRowOf(row));
+  }
+
   /** A hired agent's transcript, from the agent (E5): turns of a role and words. */
   async hireTranscript(sessionId: string, planId: string): Promise<TranscriptTurn[]> {
     const link = this.linkOf(sessionId);
@@ -622,3 +630,24 @@ function fileLink(path: string): ContentBlock {
   return { type: 'resource_link', uri, name: slashed.split('/').pop() || path };
 }
 
+/** One row of the engine's team answer as the panel takes it; none when it names no plan. */
+function teamRowOf(x: unknown): TeamRow[] {
+  const r = (x ?? {}) as Record<string, unknown>;
+  if (typeof r.planId !== 'string' || r.planId === '') { return []; }
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const f = (r.facts ?? {}) as Record<string, unknown>;
+  const facts = {
+    state: str(f.state), sinceSeconds: typeof f.sinceSeconds === 'number' ? f.sinceSeconds : 0,
+    ...(Array.isArray(f.waitingFor) ? { waitingFor: f.waitingFor.map(String) } : {}),
+    ...(typeof f.currentCall === 'string' ? { currentCall: f.currentCall } : {}),
+    ...(typeof f.currentCallSeconds === 'number' ? { currentCallSeconds: f.currentCallSeconds } : {}),
+    ...(typeof f.lastTests === 'string' ? { lastTests: f.lastTests } : {}),
+    ...(typeof f.lastSaid === 'string' ? { lastSaid: f.lastSaid } : {}),
+  };
+  return [{
+    planId: r.planId, name: str(r.name), seat: str(r.seat), task: str(r.task), brain: str(r.brain), model: str(r.model),
+    parentPlanId: str(r.parentPlanId), elapsedMs: typeof r.elapsedMs === 'number' ? r.elapsedMs : 0, facts,
+    calls: Array.isArray(r.calls) ? r.calls.map(String) : [],
+    answers: (Array.isArray(r.answers) ? r.answers : []).map(a => ({ tool: str((a as Record<string, unknown>).tool), answer: str((a as Record<string, unknown>).answer) })),
+  }];
+}

@@ -1,4 +1,4 @@
-import type { BrainChoice, HireView, PastSession, ProposalView, TranscriptTurn, ViewState } from './view-state.js';
+import type { BrainChoice, HireView, PastSession, ProposalView, TeamRow, TranscriptTurn, ViewState } from './view-state.js';
 import type { AvailableCommand, SessionConfigOption, SessionModeState, SessionNotification } from '@agentclientprotocol/sdk';
 
 /**
@@ -39,8 +39,9 @@ export interface Disposable {
  * 13: a brain picked for a seat is stored for the next hire (`seatChoice`; the state's `seatChoices` and `choiceNote`). The card of a hire that is
  *    already running is not changed.
  * 14: the principal row stops every agent of the conversation and what they started (28h-bugfixes 1a M4): `stopAll`.
+ * 16: the panel's cards are laid over the engine's own list of running hires, with what the engine saw each do (28h-bugfixes 1b H5): `teamTruth`.
  */
-export const VIEW_CONTRACT_VERSION = 15;
+export const VIEW_CONTRACT_VERSION = 16;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -95,6 +96,8 @@ export type ViewMessage =
   | { type: 'brainList'; brains: BrainChoice[] }
   /** One hire as the agent now describes it (the answer to a brain change). */
   | { type: 'hireChanged'; hire: HireView }
+  /** The hires the engine holds as running under the chat (Phase 1b H5): the panel draws a card for each and shows what the engine saw them do. */
+  | { type: 'teamTruth'; running: TeamRow[] }
   /** The brain and model stored for the next hire of a seat. The hire on a card is not this. */
   | { type: 'seatChoice'; seat: string; brain: string; model: string; applies: string }
   /** What the person has typed and not sent, as the core keeps it for them. */
@@ -207,6 +210,7 @@ export const VIEW_MESSAGE_FIELDS = {
   hireTranscript: ['planId', 'turns'],
   brainList: ['brains'],
   hireChanged: ['hire'],
+  teamTruth: ['running'],
   seatChoice: ['seat', 'brain', 'model', 'applies'],
   draft: ['text'],
   inputHistory: ['entries'],

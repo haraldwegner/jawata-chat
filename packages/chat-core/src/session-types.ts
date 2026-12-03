@@ -6,7 +6,7 @@ import type {
   SessionModeState,
 } from '@agentclientprotocol/sdk';
 import type { SessionModelState } from './view.js';
-import type { TranscriptTurn } from './view-state.js';
+import type { TeamRow, TranscriptTurn } from './view-state.js';
 
 /** What an agent can do with sessions, read from its `initialize` answer. */
 export interface AgentCapabilitySummary {
@@ -103,6 +103,8 @@ export interface ChatSessions {
   stopHire(sessionId: string, planId: string): Promise<void>;
   /** Stop every agent of the session and what they started (`_jawata/hire/stopAll`); answers who was stopped. */
   stopAll(sessionId: string): Promise<string[]>;
+  /** The hires the engine holds as running under the session (`_jawata/hire/team`, Phase 1b H5); an engine that has no such request answers none. */
+  hireTeam(sessionId: string): Promise<TeamRow[]>;
   /** A hired agent's transcript (`_jawata/hire/transcript`). */
   hireTranscript(sessionId: string, planId: string): Promise<TranscriptTurn[]>;
 }

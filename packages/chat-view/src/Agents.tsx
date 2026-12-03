@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { everRan, isWorking, latestTeam, workingTree } from '@jawata/chat-core/view';
+import { everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
 import type { HireView, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
 import { Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
@@ -206,6 +206,38 @@ function TaskLine({ hire, workingMs, earlier }: { hire: HireView; workingMs: num
 /** A separator between the figures of a card's second line. */
 const dot = <span className="hire-dot" aria-hidden="true">{' · '}</span>;
 
+/**
+ * What the engine itself saw a working agent do (Phase 1b H5), from what ran and not from what the agent wrote: working in a turn or waiting
+ * for its own hires and for how long, the call it is on, its last test run; then its own last sentence, marked as its words.
+ */
+function FactsLines({ hire }: { hire: HireView }) {
+  const f = hire.facts;
+  if (!f || !isWorking(hire)) { return null; }
+  const waiting = f.state === 'waiting';
+  return (
+    <>
+      <div className="hire-line hire-facts" title="What the engine itself saw this agent do, from what ran. Nothing on this line is written by the agent.">
+        <span className="hire-fact-state" title={waiting
+          ? 'Its turn has ended and it waits for the reports of the agents it hired. Asking the team gets its answer in its own words now.'
+          : 'It is inside a turn: its program is thinking or running a call. Asking the team answers for it from this line and hands it the question when the turn ends.'}>
+          {`${waiting ? 'Waiting' : 'Working'} ${elapsed(f.sinceSeconds * 1000)}`}
+        </span>
+        {waiting && f.waitingFor && f.waitingFor.length > 0
+          ? <>{dot}<span className="hire-fact-waits" title="The agents it hired that have not reported yet">{`on ${f.waitingFor.join(', ')}`}</span></> : null}
+        {!waiting && f.currentCall
+          ? <>{dot}<span className="hire-fact-call" title="The last call its program began, and how long ago. A long time is a call still running, or a turn that is thinking after it.">
+            {`now: ${f.currentCall} (${elapsed((f.currentCallSeconds ?? 0) * 1000)})`}</span></> : null}
+        {f.lastTests ? <>{dot}<span className="hire-fact-tests" title="Its last test run through jawata, as the engine counted it">{`last tests: ${f.lastTests}`}</span></> : null}
+      </div>
+      {f.lastSaid ? (
+        <div className="hire-line hire-said" title={`${f.lastSaid}\n\nThe last sentence this agent wrote, in its own words. It is the agent's claim; the line above is what the engine saw.`}>
+          <span className="hire-brief-label">Said:</span> {f.lastSaid}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [] }: {
   hire: HireView; depth: number; state: ViewState; send: (intent: ViewIntent) => void;
   unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[];
@@ -213,6 +245,8 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
   const turns = unfolded ? state.transcripts[hire.planId] : undefined;
   // The fold shows the agent's calls only: what it said is not drawn.
   const calls = (turns ?? []).filter(t => t.role === 'tool');
+  // Phase 1b H5: the latest calls the engine keeps for a running hire, for an agent the transcript does not list (one hired by a hire)
+  const engineCalls = hire.calls ?? [];
   // The agent's own figures arrive with its tool calls, so between them the clock runs here.
   const seconds = useRunningSeconds(isWorking(hire));
   // An opened agent that works is asked again whenever its card changes, so the calls it has made so far show (28h D57 (i)); the first ask
@@ -257,6 +291,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
           ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
       </div>
       <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />
+      <FactsLines hire={hire} />
       {hire.refusal ? (
         <div className="hire-refusal" title="The engine's own words for why it did not start this agent">
           <span className="hire-brief-label">Refused:</span> {hire.refusal}
@@ -283,14 +318,23 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
             </div>
           ) : null}
           <div className="hire-section" data-section="calls" title={`The calls ${who} made for this task. Read only: nothing here is typed into.`}>
-            <div className="hire-section-title">{calls.length > 0 ? `Calls (${calls.length})` : 'Calls'}</div>
+            <div className="hire-section-title">{calls.length > 0 ? `Calls (${calls.length})` : engineCalls.length > 0 ? `Calls (latest ${engineCalls.length})` : 'Calls'}</div>
             <div className="hire-transcript" role="log" aria-label="Calls, read only" title="Read only">
-              {turns === undefined ? <div className="hire-transcript-wait">Loading…</div>
+              {engineCalls.length > 0 && calls.length === 0 ? engineCalls.map((c, i) => <div className="hire-turn tool" key={i}>{c}</div>)
+                : turns === undefined ? <div className="hire-transcript-wait">Loading…</div>
                 : turns.length > 0 && turns[0].role === 'missing' ? <div className="hire-transcript-empty hire-transcript-missing" title={turns[0].text}>This agent has no transcript for this hire.</div>
                 : calls.length === 0 ? <div className="hire-transcript-empty" title="This agent has made no calls so far.">No calls recorded for this agent.</div>
                 : calls.map((t, i) => <div className="hire-turn tool" key={i}>{t.text}</div>)}
             </div>
           </div>
+          {hire.answers && hire.answers.length > 0 ? (
+            <div className="hire-section" data-section="answers" title={`What jawata answered ${who}'s latest jawata calls, short: the engine answers every jawata call, so this is what the agent was told. Read only.`}>
+              <div className="hire-section-title">{`jawata answers (${hire.answers.length})`}</div>
+              {hire.answers.map((a, i) => (
+                <div className="hire-answer" key={i}><code className="hire-answer-tool">{a.tool}</code> <span className="hire-answer-text">{a.answer}</span></div>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -427,7 +471,10 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const [menu, setMenu] = useState<string | null>(null);
   const team = latestTeam(state);
   const ran = state.hires.filter(everRan);
-  const neverStarted = state.hires.filter(h => !everRan(h));
+  // Phase 1b H6: only the refusals of this run are counted; an older one is said once, apart (his words 2026-12-03: "7 releases and 10 restarts")
+  const thisRun = latestAttempts(state);
+  const neverStarted = state.hires.filter(h => !everRan(h) && thisRun.has(h.planId));
+  const earlierNeverStarted = state.hires.filter(h => !everRan(h) && !thisRun.has(h.planId)).length;
   // 28h-bugfixes D4: one card per agent; a hire that continues an agent is its new task, and its earlier tasks are in its fold
   const { agents, earlier } = agentsOf(ran);
   const rows = workingTree(agents, team);
@@ -476,6 +523,11 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
               unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
           )) : null}
         </details>
+      ) : null}
+      {earlierNeverStarted > 0 ? (
+        <div className="agents-earlier-attempts" title="Hires of earlier turns of this conversation that the engine refused or never named. They are not counted above.">
+          {earlierNeverStarted === 1 ? '1 earlier hire never started' : `${earlierNeverStarted} earlier hires never started`}
+        </div>
       ) : null}
       {runs.length > 0 ? (
         <div className="agents-earlier">

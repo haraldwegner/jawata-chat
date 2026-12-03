@@ -58,6 +58,44 @@ export interface HireView {
   changedFileCount?: number;
   /** How the run used jawata, as the engine counted it when the hire ended; absent when the agent sent none. */
   toolUse?: ToolUseView;
+  /** The engine's own plan id for this hire, which its registry knows it by; absent until the agent has said it. */
+  enginePlan?: string;
+  /** What the engine itself saw this hire do while it runs (Phase 1b H3, H5); absent once it has ended or from an older engine. */
+  facts?: HireFacts;
+  /** The latest calls the hire's brain made, as the engine keeps them while it runs (Phase 1b H5); absent once it has ended. */
+  calls?: string[];
+  /** The latest jawata calls of the hire with what the engine answered, short (Phase 1b H5); absent once it has ended. */
+  answers?: { tool: string; answer: string }[];
+}
+
+/**
+ * What the engine itself saw a running hire do, from what ran and not from what any agent wrote (Phase 1b H3): working in a turn or waiting
+ * for its own hires and since when, whom it waits for, its current call and for how long, its last test run, and its own last sentence.
+ */
+export interface HireFacts {
+  state: string;
+  sinceSeconds: number;
+  waitingFor?: string[];
+  currentCall?: string;
+  currentCallSeconds?: number;
+  lastTests?: string;
+  lastSaid?: string;
+}
+
+/** One hire the engine holds as running under the chat (`_jawata/hire/team`, Phase 1b H5): the panel's cards are built from this list. */
+export interface TeamRow {
+  planId: string;
+  name: string;
+  seat: string;
+  task: string;
+  brain: string;
+  model: string;
+  /** The engine plan of the hire above this one when that is a hire too; empty for a hire of the principal. */
+  parentPlanId: string;
+  elapsedMs: number;
+  facts: HireFacts;
+  calls: string[];
+  answers: { tool: string; answer: string }[];
 }
 
 /**
@@ -116,6 +154,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.parentPlanId === 'string' ? { parentPlanId: h.parentPlanId } : {}),
     ...(typeof h.brainSessionId === 'string' ? { brainSessionId: h.brainSessionId } : {}),
     ...(typeof h.changedFileCount === 'number' ? { changedFileCount: h.changedFileCount } : {}),
+    ...(typeof h.enginePlan === 'string' && h.enginePlan !== '' ? { enginePlan: h.enginePlan } : {}),
     ...toolUseOf(h.toolUse),
   };
 }
@@ -205,13 +244,66 @@ export function latestTeam(state: Pick<ViewState, 'entries' | 'hires'>): Set<str
   return team;
 }
 
+/**
+ * The hires that never started which belong to this run (Phase 1b H6, his words 2026-12-03: refusals of 4.6.17 and 4.6.18 were still counted after
+ * about seven releases and ten restarts): those the latest turn that made any hire call drew a card for. An older refusal is no part of this
+ * run's count; it is said once, apart, as an earlier one.
+ */
+export function latestAttempts(state: Pick<ViewState, 'entries' | 'hires'>): Set<string> {
+  const neverRan = new Set(state.hires.filter(h => !everRan(h)).map(h => h.planId));
+  const here = new Set<string>();
+  for (let i = state.entries.length - 1; i >= 0 && here.size === 0; i--) {
+    const entry = state.entries[i];
+    if (entry.kind !== 'turn') { continue; }
+    const hireCalls = entry.turn.parts.filter(part => part.kind === 'tool' && part.tool.planId);
+    for (const part of hireCalls) {
+      if (part.kind === 'tool' && part.tool.planId && neverRan.has(part.tool.planId)) { here.add(part.tool.planId); }
+    }
+    if (hireCalls.length > 0) { break; }
+  }
+  return here;
+}
+
 /** The hires with this one added or replaced by its plan, in the order they first appeared. */
 function withHire(hires: HireView[], hire: HireView): HireView[] {
-  const put = hires.some(h => h.planId === hire.planId) ? hires.map(h => (h.planId === hire.planId ? hire : h)) : [...hires, hire];
+  // A card the agent sends again keeps what the engine last said of the running hire (Phase 1b H5) until the next ask replaces it, and loses it once
+  // the hire has ended; the engine's plan id, once known, is kept.
+  const kept = (old: HireView): HireView => ({
+    ...(old.enginePlan && !hire.enginePlan ? { enginePlan: old.enginePlan } : {}),
+    ...hire,
+    ...(isWorking(hire) && !hire.facts && old.facts ? { facts: old.facts, calls: old.calls, answers: old.answers } : {}),
+  });
+  const put = hires.some(h => h.planId === hire.planId) ? hires.map(h => (h.planId === hire.planId ? kept(h) : h)) : [...hires, hire];
   // An engine that names its hires names each when it opens its plan. A working card with no name that was drawn before a named one had
   // no plan opened for it, so no hire of it runs (28h z42). An engine that names none leaves every card as it sent it.
   const lastNamed = put.reduce((at, h, i) => (h.name ? i : at), -1);
   return put.map((h, i) => (i < lastNamed && !h.name && isWorking(h) ? { ...h, state: 'unnamed' } : h));
+}
+
+/**
+ * The cards with the engine's list of running hires laid over them (Phase 1b H5, his words: "Greta, running at the stop, was on no card"): each
+ * running hire gets its card, drawn from the registry when the panel has none, and the engine's facts, calls and answers; a card the panel has
+ * for a hire the engine runs no more keeps its card, whose end comes by the hire's own event, and drops the live facts.
+ */
+export function withTeam(hires: HireView[], running: readonly TeamRow[]): HireView[] {
+  const cardOf = (enginePlan: string): HireView | undefined => hires.find(h => h.planId === enginePlan || h.enginePlan === enginePlan);
+  let shown = hires;
+  for (const row of running) {
+    const live = { facts: row.facts, calls: row.calls, answers: row.answers };
+    const card = cardOf(row.planId);
+    if (card) {
+      shown = shown.map(h => (h.planId === card.planId ? { ...h, ...live, enginePlan: row.planId, ...(h.name ? {} : { name: row.name }) } : h));
+    } else {
+      const parent = row.parentPlanId ? cardOf(row.parentPlanId)?.planId ?? row.parentPlanId : undefined;
+      shown = withHire(shown, {
+        planId: row.planId, enginePlan: row.planId, seat: row.seat, seatCommand: '', task: '', name: row.name, brain: row.brain, model: row.model,
+        state: 'running', elapsedMs: row.elapsedMs, tokens: 0, ...(row.task ? { workingOn: row.task } : {}), ...(parent ? { parentPlanId: parent } : {}),
+        ...live,
+      });
+    }
+  }
+  const runs = new Set(running.map(r => r.planId));
+  return shown.map(h => (h.facts && !runs.has(h.enginePlan ?? h.planId) ? { ...h, facts: undefined, calls: undefined, answers: undefined } : h));
 }
 
 /** A change the agent proposes and waits to have accepted or rejected: what it is, the diffs, the choices it offered. */
@@ -629,6 +721,8 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       };
     case 'hireChanged':
       return { ...state, hires: withHire(state.hires, message.hire) };
+    case 'teamTruth':
+      return { ...state, hires: withTeam(state.hires, message.running) };
     case 'hireTranscript':
       return { ...state, transcripts: { ...state.transcripts, [message.planId]: message.turns } };
     case 'sideAsked':

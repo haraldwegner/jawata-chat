@@ -131,6 +131,24 @@ test('28h z42: a hire the engine refused leaves the live tree and is counted as 
   } finally { v.dispose(); }
 });
 
+// 28h-bugfixes 1b H6, his words 2026-12-03: *"These are in for about 7 releases and 10 restarts."* A refusal of an earlier turn is no part of this run's count.
+test('28h-bugfixes 1b H6: a hire refused in an earlier turn is not counted in this run\'s never started; it is said once, apart, as an earlier one', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('old-refused', 'test-manager', 'refused', { refusal: 'main does not hire test-manager; its hirer is pm' }));
+    await act(async () => { v.port.post({ type: 'promptStart' }); }); // a later turn
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('now-refused', 'test-manager', 'refused', { refusal: "seat 'test-manager' has no brain stored" }));
+    assert.match(v.$('.agents-title').textContent, /agents? working · 1 never started$/, 'THE CLAIM: the earlier turn\'s refusal is counted too: ' + v.$('.agents-title').textContent);
+    assert.equal(v.$('details.agents-attempts > summary').textContent, '1 hire never started');
+    await v.click(v.$('details.agents-attempts > summary'));
+    await v.settle(() => v.$('details.agents-attempts .hire[data-plan-id]'));
+    assert.deepEqual(v.$$('details.agents-attempts .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['now-refused'], 'only this run\'s refusal is listed');
+    assert.equal(v.$('.agents-earlier-attempts')?.textContent, '1 earlier hire never started', 'the earlier refusal is neither counted nor lost');
+  } finally { v.dispose(); }
+});
+
 test('28h z186, z178: a hire that never started offers no calls and no run time, and the cut "Now:" line holds its whole text in the mouseover', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

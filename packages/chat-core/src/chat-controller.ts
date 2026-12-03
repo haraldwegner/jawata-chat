@@ -232,6 +232,9 @@ export class ChatController {
         this.sendCurrentState();
         this.port?.post({ type: 'snapshot', state: this.snapshot() });
         this.portReady = true;
+        // Phase 1b H5: a page that (re)connects is drawn the engine's running hires at once, and again while it stays
+        this.lastTeam = '';
+        this.watchTeam();
         if (this.historyWanted) { this.historyWanted = false; await this.listSessions(undefined, true); }
         break;
       case 'sendPrompt':
@@ -381,7 +384,40 @@ export class ChatController {
     this.port.reveal?.();
   }
 
+  /** How often the panel asks the engine which hires run under the chat (Phase 1b H5). */
+  static readonly TEAM_POLL_MS = 3_000;
+  private teamTimer?: unknown;
+  /** What the engine last said, so the page is told only a change. */
+  private lastTeam = '';
+  /** The sessions whose engine has no team request: asked once, not again. */
+  private readonly teamUnasked = new Set<string>();
+
+  /** Asks the engine at once and then every few seconds which hires run under the active chat, and tells the page when that changed. */
+  private watchTeam(): void {
+    void this.askTeam();
+    if (this.teamTimer) { return; }
+    this.teamTimer = setInterval(() => { void this.askTeam(); }, ChatController.TEAM_POLL_MS);
+    (this.teamTimer as { unref?: () => void }).unref?.();
+  }
+
+  private async askTeam(): Promise<void> {
+    const sessionId = this.sessions.getActiveSessionId();
+    if (!sessionId || !this.portReady || this.teamUnasked.has(sessionId)) { return; }
+    try {
+      const running = await this.sessions.hireTeam(sessionId);
+      const said = JSON.stringify(running);
+      if (said === this.lastTeam || sessionId !== this.sessions.getActiveSessionId()) { return; }
+      this.lastTeam = said;
+      this.post({ type: 'teamTruth', running });
+    } catch (e) {
+      // an engine without the request (older than 1b) keeps the cards its events draw; it is not asked again for this chat
+      this.teamUnasked.add(sessionId);
+      this.host.log.log(`The engine did not answer which hires run (${(e as Error).message}); the panel shows the hires its events draw`);
+    }
+  }
+
   dispose(): void {
+    if (this.teamTimer) { clearInterval(this.teamTimer); this.teamTimer = undefined; }
     this.turnListeners.clear();
     this.hearing.dispose();
     this.asking.dispose();

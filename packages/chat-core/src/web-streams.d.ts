@@ -18,6 +18,8 @@ interface Transformer<I = any, O = any> {
 // Timers are the same kind of standard: every host has them.
 declare function setTimeout(callback: () => void, ms: number): unknown;
 declare function clearTimeout(handle: unknown): void;
+declare function setInterval(callback: () => void, ms: number): unknown;
+declare function clearInterval(handle: unknown): void;
 declare class TransformStream<I = any, O = any> {
   constructor(transformer?: Transformer<I, O>);
   readonly readable: ReadableStream<O>;

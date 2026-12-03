@@ -56,6 +56,9 @@ export interface HireMeta {
 /** E4 and E5: client-to-agent requests about one hire. */
 export const HIRE_METHODS = ['_jawata/hire/stop', '_jawata/hire/stopAll', '_jawata/hire/transcript', '_jawata/hire/brain'] as const;
 
+/** The hires the engine holds as running under the chat (28h-bugfixes 1b H5): asked with the `sessionId`, answered with `running`, a list of rows. */
+export const HIRE_TEAM_METHOD = '_jawata/hire/team';
+
 /** The brains and models the agent offers (S23); asked with no params. PROVISIONAL until 28h names it. */
 export const BRAIN_LIST_METHOD = '_jawata/brains';
 
@@ -109,6 +112,9 @@ export function hireViolations(meta: any): string[] {
 }
 
 function replyViolations(method: string, result: any): string[] {
+  if (method === HIRE_TEAM_METHOD) {
+    return Array.isArray(result?.running) ? [] : ['team reply: running is not an array'];
+  }
   if (method === '_jawata/hire/stop' || method === '_jawata/hire/stopAll') {
     return typeof result?.ok === 'boolean' ? [] : ['stop reply: ok is not a boolean'];
   }
@@ -187,6 +193,11 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
     if (typeof msg.method === 'string' && msg.method.startsWith('_jawata/')) {
       if (msg.method === BRAIN_LIST_METHOD) {
         if (dir === 'send') { asked.set(msg.id, msg.method); }
+      } else if (msg.method === HIRE_TEAM_METHOD) {
+        if (dir === 'send') {
+          if (typeof msg.params?.sessionId !== 'string') { out.push(`${at}: ${msg.method} needs a sessionId`); }
+          asked.set(msg.id, msg.method);
+        }
       } else if (!(HIRE_METHODS as readonly string[]).includes(msg.method) && msg.method !== '_jawata/consult/brief') {
         out.push(`${at}: method ${msg.method} is not a jawata extension method`);
       } else if (dir === 'send') {

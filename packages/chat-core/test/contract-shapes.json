@@ -3035,6 +3035,7 @@
         "session"
       ],
       "teamTruth": [
+        "ended",
         "running"
       ],
       "userPrompt": [

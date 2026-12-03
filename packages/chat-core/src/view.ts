@@ -1,4 +1,4 @@
-import type { BrainChoice, HireView, PastSession, ProposalView, TeamRow, TranscriptTurn, ViewState } from './view-state.js';
+import type { BrainChoice, EndedRow, HireView, PastSession, ProposalView, TeamRow, TranscriptTurn, ViewState } from './view-state.js';
 import type { AvailableCommand, SessionConfigOption, SessionModeState, SessionNotification } from '@agentclientprotocol/sdk';
 
 /**
@@ -97,7 +97,7 @@ export type ViewMessage =
   /** One hire as the agent now describes it (the answer to a brain change). */
   | { type: 'hireChanged'; hire: HireView }
   /** The hires the engine holds as running under the chat (Phase 1b H5): the panel draws a card for each and shows what the engine saw them do. */
-  | { type: 'teamTruth'; running: TeamRow[] }
+  | { type: 'teamTruth'; running: TeamRow[]; ended?: EndedRow[] }
   /** The brain and model stored for the next hire of a seat. The hire on a card is not this. */
   | { type: 'seatChoice'; seat: string; brain: string; model: string; applies: string }
   /** What the person has typed and not sent, as the core keeps it for them. */
@@ -210,7 +210,7 @@ export const VIEW_MESSAGE_FIELDS = {
   hireTranscript: ['planId', 'turns'],
   brainList: ['brains'],
   hireChanged: ['hire'],
-  teamTruth: ['running'],
+  teamTruth: ['running', 'ended'],
   seatChoice: ['seat', 'brain', 'model', 'applies'],
   draft: ['text'],
   inputHistory: ['entries'],

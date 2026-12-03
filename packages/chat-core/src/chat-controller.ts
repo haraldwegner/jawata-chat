@@ -404,15 +404,19 @@ export class ChatController {
     const sessionId = this.sessions.getActiveSessionId();
     if (!sessionId || !this.portReady || this.teamUnasked.has(sessionId)) { return; }
     try {
-      const running = await this.sessions.hireTeam(sessionId);
-      const said = JSON.stringify(running);
+      const { running, ended } = await this.sessions.hireTeam(sessionId);
+      // C1b R4: the seconds change on every ask, so a change is judged without them; the page counts on from the last figures it was told
+      const said = JSON.stringify({ running, ended }, (key, value) => (key === 'sinceSeconds' || key === 'currentCallSeconds' || key === 'elapsedMs' ? undefined : value));
       if (said === this.lastTeam || sessionId !== this.sessions.getActiveSessionId()) { return; }
       this.lastTeam = said;
-      this.post({ type: 'teamTruth', running });
+      this.post({ type: 'teamTruth', running, ended });
     } catch (e) {
-      // an engine without the request (older than 1b) keeps the cards its events draw; it is not asked again for this chat
-      this.teamUnasked.add(sessionId);
-      this.host.log.log(`The engine did not answer which hires run (${(e as Error).message}); the panel shows the hires its events draw`);
+      // C1b A10: only an engine without the request (older than 1b) is not asked again; any other failure is asked again at the next tick
+      const failed = e as { code?: unknown; message?: unknown };
+      if (failed.code === -32601 || /method not found/i.test(String(failed.message ?? ''))) {
+        this.teamUnasked.add(sessionId);
+        this.host.log.log(`The engine has no request for the running hires (${String(failed.message)}); the panel shows the hires its events draw`);
+      }
     }
   }
 

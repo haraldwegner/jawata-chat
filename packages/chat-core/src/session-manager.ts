@@ -14,7 +14,7 @@ import { Emitter } from './emitter.js';
 import { logIn, needsLogin } from './login.js';
 import type { HostPorts } from './ports.js';
 import type { Disposable } from './view.js';
-import type { TeamRow, TranscriptTurn } from './view-state.js';
+import type { EndedRow, TeamRow, TranscriptTurn } from './view-state.js';
 import { SessionRegistry } from './session-registry.js';
 import type { ChatSessions, SessionEvents, SessionInfo, SessionLifecycle } from './session-types.js';
 
@@ -471,11 +471,17 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   }
 
   /** The hires the engine holds as running under the session (Phase 1b H5): the rows of its registry, for the panel to draw a card for each. */
-  async hireTeam(sessionId: string): Promise<TeamRow[]> {
+  async hireTeam(sessionId: string): Promise<{ running: TeamRow[]; ended: EndedRow[] }> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
-    const answer = await link.request<{ running?: unknown[] }>('_jawata/hire/team', { sessionId });
-    return (answer?.running ?? []).flatMap(row => teamRowOf(row));
+    const answer = await link.request<{ running?: unknown[]; ended?: unknown[] }>('_jawata/hire/team', { sessionId });
+    return {
+      running: (answer?.running ?? []).flatMap(row => teamRowOf(row)),
+      ended: (answer?.ended ?? []).flatMap(row => {
+        const e = (row ?? {}) as Record<string, unknown>;
+        return typeof e.planId === 'string' && typeof e.state === 'string' ? [{ planId: e.planId, state: e.state }] : [];
+      }),
+    };
   }
 
   /** A hired agent's transcript, from the agent (E5): turns of a role and words. */
@@ -643,11 +649,16 @@ function teamRowOf(x: unknown): TeamRow[] {
     ...(typeof f.currentCallSeconds === 'number' ? { currentCallSeconds: f.currentCallSeconds } : {}),
     ...(typeof f.lastTests === 'string' ? { lastTests: f.lastTests } : {}),
     ...(typeof f.lastSaid === 'string' ? { lastSaid: f.lastSaid } : {}),
+    ...(typeof f.kickOff === 'string' ? { kickOff: f.kickOff } : {}),
+    ...(typeof f.steps === 'string' ? { steps: f.steps } : {}),
   };
   return [{
-    planId: r.planId, name: str(r.name), seat: str(r.seat), task: str(r.task), brain: str(r.brain), model: str(r.model),
+    planId: r.planId, name: str(r.name), seat: str(r.seat), task: str(r.task), ...(typeof r.brief === 'string' ? { brief: r.brief } : {}), brain: str(r.brain), model: str(r.model),
     parentPlanId: str(r.parentPlanId), elapsedMs: typeof r.elapsedMs === 'number' ? r.elapsedMs : 0, facts,
     calls: Array.isArray(r.calls) ? r.calls.map(String) : [],
-    answers: (Array.isArray(r.answers) ? r.answers : []).map(a => ({ tool: str((a as Record<string, unknown>).tool), answer: str((a as Record<string, unknown>).answer) })),
+    answers: (Array.isArray(r.answers) ? r.answers : []).map(a => {
+      const kept = (a ?? {}) as Record<string, unknown>;
+      return { tool: str(kept.tool), ...(typeof kept.input === 'string' && kept.input !== '' ? { input: kept.input } : {}), answer: str(kept.answer) };
+    }),
   }];
 }

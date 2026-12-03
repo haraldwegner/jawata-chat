@@ -50,7 +50,7 @@ test('the controller asks the engine on ready and tells the page the running hir
   try {
     await c.sessions.connectToAgent('agent');
     let asked = 0;
-    c.sessions.hireTeam = async () => { asked += 1; return [row('plan-pm', 'Ines', 'pm')]; };
+    c.sessions.hireTeam = async () => { asked += 1; return { running: [row('plan-pm', 'Ines', 'pm')], ended: [] }; };
     await c.port.deliver(READY_INTENT);
     await new Promise(r => setTimeout(r, 50));
     await c.port.deliver(READY_INTENT);
@@ -60,13 +60,37 @@ test('the controller asks the engine on ready and tells the page the running hir
     assert.equal(told.length, 2, 'each ready is told the running hires once (a reconnect is drawn again)');
     assert.equal(told[0].running[0].name, 'Ines');
 
-    c.sessions.hireTeam = async () => { asked += 1; throw new Error('Method not found: _jawata/hire/team'); };
-    const before = asked;
+    // C1b A10: a failure that is not a missing request is asked again at the next ask
+    c.sessions.hireTeam = async () => { asked += 1; throw new Error('No connection for session: s'); };
+    let before = asked;
+    await c.port.deliver(READY_INTENT);
+    await new Promise(r => setTimeout(r, 50));
+    await c.port.deliver(READY_INTENT);
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(asked - before, 2, 'a passing failure stopped the asking for good');
+
+    c.sessions.hireTeam = async () => { asked += 1; const e = new Error('Method not found: _jawata/hire/team'); e.code = -32601; throw e; };
+    before = asked;
     await c.port.deliver(READY_INTENT);
     await new Promise(r => setTimeout(r, 50));
     await c.port.deliver(READY_INTENT);
     await new Promise(r => setTimeout(r, 50));
     assert.equal(asked - before, 1, 'an engine without the request was asked again');
-    assert.ok(c.host.logged.some(l => /did not answer which hires run/.test(l)), 'the log does not say the engine had no answer');
+    assert.ok(c.host.logged.some(l => /has no request for the running hires/.test(l)), 'the log does not say the engine has no such request');
   } finally { c.dispose(); }
+});
+
+test('C1b A7, R4: a card the nameless rule hid is shown again while the engine runs its hire; a card whose end event was missed ends with the engine\'s list; the agent\'s own card replaces a drawn one without a second card', () => {
+  let state = { ...initialViewState(), hires: [card('call-pm', { enginePlan: 'plan-pm', state: 'unnamed' })] };
+  state = reduce(state, { type: 'teamTruth', running: [row('plan-pm', 'Ines', 'pm'), row('plan-dev', 'Greta', 'developer', { parentPlanId: 'plan-pm' })], ended: [] });
+  assert.equal(state.hires.find(h => h.planId === 'call-pm').state, 'running', 'THE CLAIM: a card the engine runs stayed hidden as never named');
+
+  // the developer's own card arrives later, with its own id and the engine's plan
+  state = reduce(state, { type: 'hireChanged', hire: card('call-dev', { enginePlan: 'plan-dev', seat: 'developer', name: 'Greta', parentPlanId: 'call-pm' }) });
+  assert.deepEqual(state.hires.map(h => h.planId), ['call-pm', 'call-dev'], 'the drawn card and the agent\'s own card are both shown');
+  assert.equal(state.hires.find(h => h.planId === 'call-dev').facts?.state, 'working', 'the own card lost the engine\'s facts');
+
+  state = reduce(state, { type: 'teamTruth', running: [row('plan-pm', 'Ines', 'pm')], ended: [{ planId: 'plan-dev', state: 'failed' }] });
+  assert.equal(state.hires.find(h => h.planId === 'call-dev').state, 'failed', 'a card whose end event was missed stays working');
+  assert.equal(state.hires.find(h => h.planId === 'call-pm').state, 'running', 'CONTROL: a card the engine still runs was ended');
 });

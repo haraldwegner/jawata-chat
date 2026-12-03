@@ -4,7 +4,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, closeDom, viewOn } from './dom.mjs';
-import { post, ready } from './agents-shared.mjs';
+import { intentsOf, post, ready } from './agents-shared.mjs';
 
 after(closeDom);
 
@@ -19,31 +19,49 @@ test('a working agent shows what the engine saw it do and, apart, its own last s
   try {
     await ready(v);
     await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
+    await post(v, card('dev-earlier', 'developer', { name: 'Joe', state: 'done' }));
     await team(v, [
       row('plan-pm', 'Ines', 'pm', { state: 'waiting', sinceSeconds: 80, waitingFor: ['Greta · developer'] }),
       row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 125, currentCall: 'run_tests LeadLoopTest', currentCallSeconds: 40,
-        lastTests: '12 of 13 passed, 1 failed', lastSaid: 'Red as expected; now the fix.' }, { parentPlanId: 'plan-pm' }),
+        lastTests: '12 of 13 passed, 1 failed', steps: '1 of 3 passed', kickOff: 'missing: no STEP line in its first 130 s', lastSaid: 'Red as expected; now the fix.' },
+        { parentPlanId: 'plan-pm', brief: 'Fix the failing LeadLoopTest' }),
     ]);
     const facts = id => v.$(`.hire[data-plan-id="${id}"] .hire-facts`)?.textContent;
     assert.equal(facts('pm'), 'Waiting 1m 20s · on Greta · developer', 'the waiting lead\'s line');
-    assert.equal(facts('plan-dev'), 'Working 2m 05s · now: run_tests LeadLoopTest (40s) · last tests: 12 of 13 passed, 1 failed',
+    assert.equal(facts('plan-dev'), 'In a turn 2m 05s · now: run_tests LeadLoopTest (40s) · steps: 1 of 3 passed · no word yet on what it does',
       'THE CLAIM: the agent no event drew has a card, and it says what the engine saw it do');
-    assert.equal(v.$('.hire[data-plan-id="plan-dev"] .hire-said')?.textContent, 'Said: Red as expected; now the fix.', 'its own last sentence is shown, marked as said');
+    assert.equal(v.$('.hire[data-plan-id="plan-dev"] .hire-said')?.textContent, 'Says: Red as expected; now the fix.', 'its own last sentence is shown, marked as its words');
+    assert.equal(v.$('.hire[data-plan-id="plan-dev"] .hire-step'), null, 'C1b U1: the agent\'s words are shown once, not again as "Now:"');
+    assert.equal(v.$('.hire[data-plan-id="plan-dev"] .hire-seat').textContent, 'Greta · developer (/developer)', 'C1b U3: a card drawn from the engine\'s list names the command of its role');
     assert.equal(v.$('.hire[data-plan-id="pm"] .hire-said'), null, 'CONTROL: an agent that wrote nothing shows no sentence');
   } finally { v.dispose(); }
 });
 
-test('unfolded, an agent the transcript does not list shows the calls the engine keeps and what jawata answered them', async () => {
+test('unfolded, a running agent lists the calls the engine keeps, each jawata call with its input and a readable answer', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
     await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
-    await team(v, [row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 5 }, { parentPlanId: 'plan-pm' })]);
+    await team(v, [row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 5 },
+      { parentPlanId: 'plan-pm', answers: [{ tool: 'run_tests', input: '{"scope":"LeadLoopTest"}', answer: '{"summary":{"total":13,"failed":1}}' }] })]);
     await v.click(v.$('.hire[data-plan-id="plan-dev"] .hire-fold'));
-    await v.settle(() => v.$('.hire[data-plan-id="plan-dev"] .hire-answer'));
+    await v.settle(() => v.$('.hire[data-plan-id="plan-dev"] .hire-call-answered'));
     const dev = v.$('.hire[data-plan-id="plan-dev"]');
-    assert.deepEqual([...dev.querySelectorAll('.hire-turn.tool')].map(e => e.textContent), ['search_symbols HireRegistry', 'run_tests LeadLoopTest']);
-    assert.equal(dev.querySelector('.hire-answer').textContent, 'run_tests {"summary":{"total":13,"failed":1}}');
-    assert.match(dev.querySelector('[data-section="answers"] .hire-section-title').textContent, /jawata answers \(1\)/);
+    assert.deepEqual([...dev.querySelectorAll('.hire-turn.tool')].map(e => e.querySelector('summary')?.textContent ?? e.textContent),
+      ['search_symbols HireRegistry', 'run_tests LeadLoopTest → 13 tests, 1 failed'], 'THE CLAIM: the jawata call shows its answer readably, beside the call');
+    assert.equal(dev.querySelector('.hire-call-answered .hire-answer-input').textContent, 'Input: {"scope":"LeadLoopTest"}');
+    assert.equal(dev.querySelector('.hire-call-answered .hire-answer').textContent, 'Answer: {"summary":{"total":13,"failed":1}}');
+    assert.equal(dev.querySelector('[data-section="answers"]'), null, 'C1b U2: the answers are no separate list');
+  } finally { v.dispose(); }
+});
+
+test('C1b A9: while an agent works, the principal\'s row offers Ask the team, which sends the principal the ask', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const intents = await intentsOf(v);
+    await post(v, card('pm', 'pm', { name: 'Ines' }));
+    await v.click(v.$('.hire-ask-team'));
+    assert.ok(intents.some(i => i.type === 'sendPrompt' && /Ask the team what each agent is really doing/.test(i.text)), 'the button sent no ask: ' + JSON.stringify(intents));
   } finally { v.dispose(); }
 });

@@ -145,7 +145,10 @@ test('28h-bugfixes 1b H6: a hire refused in an earlier turn is not counted in th
     await v.click(v.$('details.agents-attempts > summary'));
     await v.settle(() => v.$('details.agents-attempts .hire[data-plan-id]'));
     assert.deepEqual(v.$$('details.agents-attempts .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['now-refused'], 'only this run\'s refusal is listed');
-    assert.equal(v.$('.agents-earlier-attempts')?.textContent, '1 earlier hire never started', 'the earlier refusal is neither counted nor lost');
+    assert.equal(v.$('.agents-earlier details.agents-earlier-attempts > summary')?.textContent.trim(), '1 earlier hire never started', 'the earlier refusal is neither counted nor lost, and it sits under Earlier');
+    await v.click(v.$('details.agents-earlier-attempts > summary'));
+    await v.settle(() => v.$('details.agents-earlier-attempts .hire[data-plan-id]'));
+    assert.deepEqual(v.$$('details.agents-earlier-attempts .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['old-refused'], 'C1b U6: opened, the earlier refusal is listed with its reason');
   } finally { v.dispose(); }
 });
 

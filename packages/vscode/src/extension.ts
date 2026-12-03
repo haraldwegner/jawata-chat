@@ -100,7 +100,12 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     // choosing another place moves the chat that is open (not one that is not: the setting alone opens nothing): the old place's view goes
     // (its when clause) or its tab closes, and the new place opens and takes the seat. The editor takes the setting into the places that exist a moment later.
     vscode.workspace.onDidChangeConfiguration(change => {
-      if (change.affectsConfiguration('jawataChat.placement') && chat.hasPage) { setTimeout(() => { void showChat(); }, PLACEMENT_SETTLE_MS); }
+      if (change.affectsConfiguration('jawataChat.placement') && chat.hasPage) {
+        // the tab closes the moment the chat leaves it: the new place may show the chat before the settle delay ends, and the chat is in one
+        // place at a time (a run under load showed both, the left place and the tab still standing)
+        if (chosenPlace() !== 'center') { panel.close(); }
+        setTimeout(() => { void showChat(); }, PLACEMENT_SETTLE_MS);
+      }
     }),
     ...(['left', 'right', 'bottom'] as const).map(place => vscode.window.registerWebviewViewProvider(
       VIEW_OF[place], new ChatWebviewProvider(context.extensionUri, host => (place === 'left' ? mountLeft(host) : pages.mount(place, host))), { webviewOptions: { retainContextWhenHidden: true } })),

@@ -58,6 +58,10 @@ suite('Placement', function () {
 		const snapshot = chat.snapshot.bind(chat);
 		chat.snapshot = () => { snapshots++; return snapshot(); };
 		await config().update('placement', 'left', vscode.ConfigurationTarget.Global); // no command: the change itself moves the chat
+		// the tab closes the moment the chat leaves it, before any other place can show the chat: never two places at once (a run under load
+		// showed the left place with the chat while the tab still stood, because the tab closed only after the settle delay)
+		for (let i = 0; i < 20 && webviewTabs().length > 0; i++) { await new Promise(r => setTimeout(r, 10)); }
+		assert.strictEqual(webviewTabs().length, 0, 'the tab of the place the chat left is closed at once, not after the settle delay');
 		for (let i = 0; i < 100 && snapshots === 0; i++) { await new Promise(r => setTimeout(r, 100)); }
 		assert.ok(snapshots >= 1, 'the left place was shown again and given the chat\'s state without running the open command');
 		assert.strictEqual(webviewTabs().length, 0, 'the tab of the place the chat left is closed, not left frozen in the editor area');

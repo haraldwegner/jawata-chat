@@ -176,6 +176,9 @@ const RULES: Rule[] = [
   ['.hire-row.stalled .hire-state', 'font-weight: 600;'],
   ['.hire-row.failed .hire-state', 'font-weight: 600;'],
   ['.hire-stop, .hire-stop-all, .hire-ask-team', 'font: inherit; font-size: 0.9em; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
+  // 28h-bugfixes H9 (F24): Stop all is red, from the host theme's error colour, and solid red while it waits for its second click
+  ['.hire-stop-all', 'color: var(--jc-bad); border-color: var(--jc-bad);'],
+  ['.hire-stop-all.armed', 'color: var(--jc-on-accent); background: var(--jc-bad); border-color: var(--jc-bad);'],
   ['.hire-transcript-btn', 'font: inherit; font-size: 0.9em; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.hire-transcript', 'margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--jc-edge); max-height: 12em; overflow-y: auto; white-space: pre-wrap; user-select: text;'],
   ['.hire-role', 'font-weight: 600;'],

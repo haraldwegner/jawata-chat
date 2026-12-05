@@ -419,6 +419,33 @@ function PrincipalCalls({ state }: { state: ViewState }) {
 /** What the Ask the team button sends the principal: the ask the hire tool answers (28h-bugfixes 1b H4). */
 const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (hire with action ask), then give me one summary with the engine\'s counts.';
 
+/** How long an armed Stop all waits for its second click before it falls back. */
+const STOP_ALL_ARMED_MS = 3_000;
+
+/**
+ * Stop all asks twice (28h-bugfixes H9, F24; his words: "The stop all button should get a confirmation pop up or be red or so", and his choice
+ * of the inline two-step with a red border): idle it reads "Stop all (N)" in red; one click arms it as a solid red "Stop N agents?", which falls
+ * back after a few seconds or on a click elsewhere; the second click stops. No pop-up window, so it is the same in every host.
+ */
+function StopAllButton({ count, send }: { count: number; send: (intent: ViewIntent) => void }) {
+  const [armed, setArmed] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!armed) { return; }
+    const fallBack = setTimeout(() => setArmed(false), STOP_ALL_ARMED_MS);
+    const elsewhere = (event: MouseEvent) => { if (!button.current?.contains(event.target as Node)) { setArmed(false); } };
+    document.addEventListener('mousedown', elsewhere);
+    return () => { clearTimeout(fallBack); document.removeEventListener('mousedown', elsewhere); };
+  }, [armed]);
+  return (
+    <button ref={button} className={'hire-stop-all' + (armed ? ' armed' : '')}
+      title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too. Click once to arm it, a second time to stop."
+      onClick={() => { if (armed) { setArmed(false); send({ type: 'stopAll' }); } else { setArmed(true); } }}>
+      {armed ? `Stop ${count} agent${count === 1 ? '' : 's'}?` : `Stop all (${count})`}
+    </button>
+  );
+}
+
 /** The principal, from the moment a message is sent: its brain is a control, and a change holds from the next message. */
 function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; send: (intent: ViewIntent) => void; menuOpen: boolean; onMenu: () => void }) {
   const seconds = useRunningSeconds(state.processing);
@@ -433,10 +460,7 @@ function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; sen
           ? <button className="hire-ask-team" title="Asks every working agent what it is really doing: the principal asks the team, a waiting agent answers in its own words, a working one is described from what the engine saw, and the principal writes you one summary. If the principal is busy, your question waits for its turn to end."
               onClick={() => send({ type: 'sendPrompt', text: ASK_THE_TEAM })}>Ask the team</button>
           : null}
-        {state.hires.length > 0
-          ? <button className="hire-stop-all" title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too."
-              onClick={() => send({ type: 'stopAll' })}>Stop all</button>
-          : null}
+        {state.hires.length > 0 ? <StopAllButton count={state.hires.filter(isWorking).length} send={send} /> : null}
       </div>
       <div className={'hire-line hire-figures hire-row' + (state.processing ? ' running' : '')} title="The program and model the principal runs on, its state and how long it has been at your message">
         {brain ? <><PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} />{dot}</> : null}

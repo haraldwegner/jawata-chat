@@ -175,10 +175,31 @@ test('28h-bugfixes 1a M4: the principal row has Stop all, which asks to stop eve
     await ready(v);
     const intents = await intentsOf(v);
     for (const update of hireUpdates.slice(0, hireUpdates.findIndex(u => u.sessionUpdate === 'tool_call' && u._meta['jawata/hire'].planId === 'p-dev') + 1)) { await post(v, update); }
-    const button = v.$('.principal .hire-stop-all');
-    assert.ok(button, 'no Stop all on the principal row');
-    assert.match(button.getAttribute('title'), /every agent/);
-    await v.click(button);
-    assert.deepEqual(intents.filter(i => i.type === 'stopAll'), [{ type: 'stopAll' }]);
+    const button = () => v.$('.principal .hire-stop-all');
+    assert.ok(button(), 'no Stop all on the principal row');
+    assert.match(button().getAttribute('title'), /every agent/);
+    assert.match(button().textContent, /^Stop all \(\d+\)$/, 'idle, the button names how many agents it would stop');
+    // 28h-bugfixes H9 (F24, his words: "The stop all button should get a confirmation pop up or be red or so"; his choice: inline two-step)
+    await v.click(button());
+    assert.deepEqual(intents.filter(i => i.type === 'stopAll'), [], 'THE CLAIM: one click stopped every agent');
+    assert.match(button().textContent, /^Stop \d+ agents?\?$/, 'one click arms it and asks');
+    assert.ok(button().classList.contains('armed'), 'the armed button is not marked');
+    await v.click(button());
+    assert.deepEqual(intents.filter(i => i.type === 'stopAll'), [{ type: 'stopAll' }], 'the second click did not stop all');
+  } finally { v.dispose(); }
+});
+
+test('28h-bugfixes H9 (F24): an armed Stop all falls back to idle after a few seconds, and stops nothing', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const intents = await intentsOf(v);
+    for (const update of hireUpdates.slice(0, hireUpdates.findIndex(u => u.sessionUpdate === 'tool_call' && u._meta['jawata/hire'].planId === 'p-dev') + 1)) { await post(v, update); }
+    await v.click(v.$('.principal .hire-stop-all'));
+    assert.ok(v.$('.principal .hire-stop-all').classList.contains('armed'), 'PROOF OF LIFE: the first click armed it');
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 3_300)); });
+    assert.ok(!v.$('.principal .hire-stop-all').classList.contains('armed'), 'the armed state did not time out');
+    assert.match(v.$('.principal .hire-stop-all').textContent, /^Stop all \(\d+\)$/);
+    assert.deepEqual(intents.filter(i => i.type === 'stopAll'), [], 'the timeout stopped agents');
   } finally { v.dispose(); }
 });

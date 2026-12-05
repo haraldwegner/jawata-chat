@@ -52,6 +52,22 @@ test('28h-bugfixes H15, H24: a working agent\'s line says how its session starte
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H10: a lead whose Upward message its own lead has not answered says on its card that it waits for that lead; one that asked nothing says no such thing', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
+    await team(v, [
+      row('plan-pm', 'Ines', 'pm', { state: 'waiting', sinceSeconds: 30, waitingFor: ['Henrik · chief-engineer'] }),
+      row('plan-ce', 'Henrik', 'chief-engineer', { state: 'waiting', sinceSeconds: 20, waitingFor: ['Greta · developer'], waitingForLead: 'Ines' },
+        { parentPlanId: 'plan-pm' }),
+    ]);
+    const facts = id => v.$(`.hire[data-plan-id="${id}"] .hire-facts`)?.textContent;
+    assert.equal(facts('plan-ce'), 'Waiting 20s · on Greta · developer · for its lead Ines', 'THE CLAIM: the card does not say the lead waits for its own lead');
+    assert.equal(facts('pm'), 'Waiting 30s · on Henrik · chief-engineer', 'CONTROL: a lead that asked nothing above says nothing of it');
+  } finally { v.dispose(); }
+});
+
 test('unfolded, a running agent lists the calls the engine keeps, each jawata call with its input and a readable answer', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

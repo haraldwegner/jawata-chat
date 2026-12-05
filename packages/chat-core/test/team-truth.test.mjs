@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { initialViewState, reduce, workingTree } from '../dist/view-state.js';
 import { READY_INTENT } from '../dist/view.js';
 import { chatOn } from './play.mjs';
+import { teamRowOf } from '../dist/session-manager.js';
 
 const card = (planId, extra = {}) => ({ planId, seat: 'pm', seatCommand: '/pm', task: 'brief', brain: 'claude', model: 'sonnet', state: 'running', elapsedMs: 0, tokens: 0, ...extra });
 const row = (planId, name, seat, extra = {}) => ({ planId, name, seat, task: 'task of ' + planId, brain: 'Claude Code', model: 'sonnet', parentPlanId: '',
@@ -43,6 +44,17 @@ test('a card the agent sends again keeps the engine\'s facts while its hire work
   const gone = state.hires.find(h => h.planId === 'call-pm');
   assert.ok(gone, 'CONTROL: a card was removed because its hire left the running list; its end comes by its own event');
   assert.equal(gone.facts, undefined, 'a hire the engine runs no more still showed live facts');
+});
+
+test('28h-bugfixes H10, H15, H24: a row of the engine\'s team answer keeps whom a lead waits for above it and how its session started; an empty value is left out', () => {
+  const [kept] = teamRowOf({ planId: 'plan-ce', name: 'Henrik', seat: 'chief-engineer',
+    facts: { state: 'waiting', sinceSeconds: 20, waitingFor: ['Greta · developer'], waitingForLead: 'Ines', session: 'continued' } });
+  assert.equal(kept.facts.waitingForLead, 'Ines', 'THE CLAIM: the engine\'s waitingForLead was dropped on the way to the panel');
+  assert.equal(kept.facts.session, 'continued', 'the engine\'s session was dropped on the way to the panel');
+  assert.deepEqual(kept.facts.waitingFor, ['Greta · developer']);
+  const [bare] = teamRowOf({ planId: 'plan-dev', facts: { state: 'working', sinceSeconds: 1, waitingForLead: '', session: '' } });
+  assert.equal('waitingForLead' in bare.facts, false, 'CONTROL: an empty waitingForLead is shown as one');
+  assert.equal('session' in bare.facts, false, 'CONTROL: an empty session is shown as one');
 });
 
 test('the controller asks the engine on ready and tells the page the running hires once, and an engine without the request is not asked again', async () => {

@@ -637,7 +637,7 @@ function fileLink(path: string): ContentBlock {
 }
 
 /** One row of the engine's team answer as the panel takes it; none when it names no plan. */
-function teamRowOf(x: unknown): TeamRow[] {
+export function teamRowOf(x: unknown): TeamRow[] {
   const r = (x ?? {}) as Record<string, unknown>;
   if (typeof r.planId !== 'string' || r.planId === '') { return []; }
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -645,6 +645,7 @@ function teamRowOf(x: unknown): TeamRow[] {
   const facts = {
     state: str(f.state), sinceSeconds: typeof f.sinceSeconds === 'number' ? f.sinceSeconds : 0,
     ...(Array.isArray(f.waitingFor) ? { waitingFor: f.waitingFor.map(String) } : {}),
+    ...(typeof f.waitingForLead === 'string' && f.waitingForLead !== '' ? { waitingForLead: f.waitingForLead } : {}),
     ...(typeof f.currentCall === 'string' ? { currentCall: f.currentCall } : {}),
     ...(typeof f.currentCallSeconds === 'number' ? { currentCallSeconds: f.currentCallSeconds } : {}),
     ...(typeof f.lastTests === 'string' ? { lastTests: f.lastTests } : {}),

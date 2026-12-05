@@ -247,6 +247,8 @@ function FactsLines({ hire }: { hire: HireView }) {
         </span>
         {waiting && f.waitingFor && f.waitingFor.length > 0
           ? <>{dot}<span className="hire-fact-waits" title="The agents it hired that have not reported yet. Open their cards to see what they do.">{`on ${f.waitingFor.join(', ')}`}</span></> : null}
+        {waiting && f.waitingForLead
+          ? <>{dot}<span className="hire-fact-lead" title="It ended its turn with an Upward message to the agent that hired it, which has not answered yet. Open that agent's card to see what it does.">{`for its lead ${f.waitingForLead}`}</span></> : null}
         {!waiting && f.currentCall
           ? <>{dot}<span className="hire-fact-call" title="The last call its program began, and how long ago. A long time is a call still running, or a turn that is thinking after it. Stop ends this call and the turn.">
             {`now: ${f.currentCall} (${elapsed(((f.currentCallSeconds ?? 0) + later) * 1000)})`}</span></> : null}

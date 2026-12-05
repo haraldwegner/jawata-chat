@@ -89,6 +89,8 @@ export interface HireFacts {
   state: string;
   sinceSeconds: number;
   waitingFor?: string[];
+  /** The lead above it whose answer to its Upward message it waits for (28h-bugfixes H10); absent when it asked nothing or was answered. */
+  waitingForLead?: string;
   currentCall?: string;
   currentCallSeconds?: number;
   lastTests?: string;

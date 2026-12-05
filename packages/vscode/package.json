@@ -246,7 +246,8 @@
       {
         "command": "jawataChat.setAutonomy",
         "key": "ctrl+alt+a",
-        "mac": "cmd+alt+a"
+        "mac": "cmd+alt+a",
+        "when": "focusedView =~ /^jawata-chat-view/"
       },
       {
         "command": "jawataChat.askSide",

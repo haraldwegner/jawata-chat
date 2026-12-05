@@ -40,8 +40,9 @@ export interface Disposable {
  *    already running is not changed.
  * 14: the principal row stops every agent of the conversation and what they started (28h-bugfixes 1a M4): `stopAll`.
  * 16: the panel's cards are laid over the engine's own list of running hires, with what the engine saw each do (28h-bugfixes 1b H5): `teamTruth`.
+ * 17: the consult's agent is picked in its own panel (28h-bugfixes H11 (B)): `chooseConsultBrain`; the pick is stored for the consultant seat.
  */
-export const VIEW_CONTRACT_VERSION = 16;
+export const VIEW_CONTRACT_VERSION = 17;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -173,6 +174,8 @@ export type ViewIntent =
   | { type: 'listBrains' }
   /** Replace the brain and model of one hire. */
   | { type: 'chooseBrain'; planId: string; brain: string; model: string }
+  /** Pick the agent and model that answer the consult, from its next question; stored for the consultant seat. */
+  | { type: 'chooseConsultBrain'; brain: string; model: string }
   /** The page hit an error it could not draw past and shows the person a notice; the core writes it down. */
   | { type: 'pageFailed'; message: string };
 
@@ -257,6 +260,7 @@ export const VIEW_INTENT_FIELDS = {
   attachPasted: ['name', 'mimeType', 'data'],
   listBrains: [],
   chooseBrain: ['planId', 'brain', 'model'],
+  chooseConsultBrain: ['brain', 'model'],
   answerPermission: ['requestId', 'optionId'],
   pageFailed: ['message'],
 } as const satisfies { readonly [T in ViewIntent['type']]: readonly FieldsOf<Extract<ViewIntent, { type: T }>>[] };
@@ -288,6 +292,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
     case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
+    case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text) && isThread(v.thread);
     case 'closeSide': return isThread(v.thread);
     case 'openSide': return (v.text === undefined || isString(v.text)) && isThread(v.thread);

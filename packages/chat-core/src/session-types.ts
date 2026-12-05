@@ -99,6 +99,8 @@ export interface ChatSessions {
   listBrains(sessionId: string): Promise<{ brain: string; model: string }[]>;
   /** Replace one hire's brain and model (`_jawata/hire/brain`); the answer is the hire as the agent now describes it. */
   chooseBrain(sessionId: string, planId: string, brain: string, model: string): Promise<Record<string, unknown>>;
+  /** Pick the agent and model of the consultant seat, which answers the consult from its next question (`_jawata/hire/brain` with `seat`). */
+  chooseConsultBrain(sessionId: string, brain: string, model: string): Promise<Record<string, unknown>>;
   /** End one hired agent (`_jawata/hire/stop`). */
   stopHire(sessionId: string, planId: string): Promise<void>;
   /** Stop every agent of the session and what they started (`_jawata/hire/stopAll`); answers who was stopped. */

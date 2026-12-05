@@ -49,6 +49,24 @@ test('Send back says what it does and asks for it; a further question goes to th
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H11 (B): the consult\'s agent is a dropdown in its panel: it lists the agents and models, a pick is asked for the consultant, and the panel then names the pick', async () => {
+  const { v, intents } = await answered();
+  try {
+    const button = v.$('.consult-agent .brain-btn');
+    assert.ok(button, 'THE CLAIM: the consult panel has no control to choose its agent');
+    assert.match(button.textContent, /Cursor-Grok · grok-4\.7/, 'the control does not name the agent that answers');
+    await v.click(button);
+    assert.ok(intents.some(i => i.type === 'listBrains'), 'opening the control did not ask for the agents on offer');
+    await tell(v, { type: 'brainList', brains: [{ brain: 'Cursor-Grok', model: 'grok-4.7' }, { brain: 'codex', model: 'gpt-5' }] });
+    const items = [...v.$$('.consult-agent .brain-item')].map(i => i.textContent);
+    assert.deepEqual(items.map(t => t.replace('✓', '')), ['Cursor-Grok · grok-4.7', 'codex · gpt-5'], 'the control does not list the agents and models');
+    await v.click([...v.$$('.consult-agent .brain-item')].find(i => i.textContent.includes('codex')));
+    assert.deepEqual(intents.filter(i => i.type === 'chooseConsultBrain'), [{ type: 'chooseConsultBrain', brain: 'codex', model: 'gpt-5' }]);
+    await tell(v, { type: 'seatChoice', seat: 'consultant', brain: 'codex', model: 'gpt-5', applies: 'applies from the consult\'s next question' });
+    assert.match(v.$('.consult-agent .brain-btn').textContent, /codex · gpt-5/, 'after the pick the panel does not name the picked agent');
+  } finally { v.dispose(); }
+});
+
 test('/consult in the chat opens the consult with the topic and sends the conversation nothing', async () => {
   const v = await viewOn('R1');
   try {

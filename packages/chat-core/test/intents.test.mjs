@@ -286,6 +286,19 @@ test('listBrains and chooseBrain: the agent is asked for its brains and for a ch
   } finally { c.dispose(); }
 });
 
+test('28h-bugfixes H11 (B): chooseConsultBrain asks the agent for the consultant seat\'s agent and model, and the page is told the choice', async () => {
+  const c = await connected('R12');
+  try {
+    await c.port.deliver({ type: 'sendPrompt', text: 'first' });
+    c.port.toView.length = 0;
+    await c.port.deliver({ type: 'chooseConsultBrain', brain: 'codex', model: 'gpt-5' });
+    assert.deepEqual(c.sent('_jawata/hire/brain'), [{ seat: 'consultant', brain: 'codex', model: 'gpt-5' }], 'THE CLAIM: the pick was not asked for the consultant seat');
+    const told = c.port.toView.filter(m => m.type === 'seatChoice');
+    assert.equal(told.length, 1, 'the page was not told the choice');
+    assert.equal(told[0].seat, 'consultant');
+  } finally { c.dispose(); }
+});
+
 test('openSide shows the panel; text it carries is the side question', async () => {
   const c = await connected('R13');
   try {

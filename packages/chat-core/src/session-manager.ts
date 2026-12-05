@@ -470,6 +470,13 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (await link.request<Record<string, unknown>>('_jawata/hire/brain', { planId, brain, model })) ?? {};
   }
 
+  async chooseConsultBrain(sessionId: string, brain: string, model: string): Promise<Record<string, unknown>> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    this.host.log.log(`Consult: brain ${brain} ${model}`);
+    return (await link.request<Record<string, unknown>>('_jawata/hire/brain', { seat: 'consultant', brain, model })) ?? {};
+  }
+
   /** The hires the engine holds as running under the session (Phase 1b H5): the rows of its registry, for the panel to draw a card for each. */
   async hireTeam(sessionId: string): Promise<{ running: TeamRow[]; ended: EndedRow[] }> {
     const link = this.linkOf(sessionId);

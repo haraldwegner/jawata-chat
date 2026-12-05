@@ -302,6 +302,19 @@ export class ChatController {
           if (hire) { this.post({ type: 'hireChanged', hire }); } else { this.post({ type: 'error', message: 'The agent did not say how the agent stands after the change of brain.' }); }
         });
         return;
+      case 'chooseConsultBrain':
+        // 28h-bugfixes H11 (B): the consult's agent is picked in its panel and stored for the consultant seat
+        await this.changeActive('change the consult\'s agent', async id => {
+          const answer = await this.sessions.chooseConsultBrain(id, intent.brain, intent.model);
+          this.post({
+            type: 'seatChoice',
+            seat: 'consultant',
+            brain: typeof answer.brain === 'string' ? answer.brain : intent.brain,
+            model: typeof answer.model === 'string' ? answer.model : intent.model,
+            applies: typeof answer.applies === 'string' ? answer.applies : 'applies from the consult\'s next question',
+          });
+        });
+        return;
       case 'stopHire':
         await this.changeActive('stop the hire', id => this.sessions.stopHire(id, intent.planId));
         break;

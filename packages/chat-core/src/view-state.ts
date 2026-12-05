@@ -97,6 +97,8 @@ export interface HireFacts {
   kickOff?: string;
   /** How many of the steps of its plan passed, as the ledger says (Phase 1b H3). */
   steps?: string;
+  /** How its session started: "new", "continued" (its seat's earlier session, H24) or "from a handover" (H15). */
+  session?: string;
 }
 
 /** One hire the engine holds as running under the chat (`_jawata/hire/team`, Phase 1b H5): the panel's cards are built from this list. */

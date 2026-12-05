@@ -651,6 +651,7 @@ function teamRowOf(x: unknown): TeamRow[] {
     ...(typeof f.lastSaid === 'string' ? { lastSaid: f.lastSaid } : {}),
     ...(typeof f.kickOff === 'string' ? { kickOff: f.kickOff } : {}),
     ...(typeof f.steps === 'string' ? { steps: f.steps } : {}),
+    ...(typeof f.session === 'string' && f.session !== '' ? { session: f.session } : {}),
   };
   return [{
     planId: r.planId, name: str(r.name), seat: str(r.seat), task: str(r.task), ...(typeof r.brief === 'string' ? { brief: r.brief } : {}), brain: str(r.brain), model: str(r.model),

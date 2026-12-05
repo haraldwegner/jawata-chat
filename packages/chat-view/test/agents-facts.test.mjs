@@ -37,6 +37,21 @@ test('a working agent shows what the engine saw it do and, apart, its own last s
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H15, H24: a working agent\'s line says how its session started; one whose facts say nothing of it shows no such part', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
+    await team(v, [
+      row('plan-pm', 'Ines', 'pm', { state: 'working', sinceSeconds: 10, session: 'from a handover' }),
+      row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 10 }, { parentPlanId: 'plan-pm' }),
+    ]);
+    const session = id => v.$(`.hire[data-plan-id="${id}"] .hire-fact-session`)?.textContent;
+    assert.equal(session('pm'), 'session: from a handover', 'THE CLAIM: the card does not say the agent started from a handover');
+    assert.equal(session('plan-dev'), undefined, 'CONTROL: facts that say nothing of the session show it');
+  } finally { v.dispose(); }
+});
+
 test('unfolded, a running agent lists the calls the engine keeps, each jawata call with its input and a readable answer', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

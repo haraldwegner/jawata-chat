@@ -250,6 +250,7 @@ function FactsLines({ hire }: { hire: HireView }) {
           ? <>{dot}<span className="hire-fact-call" title="The last call its program began, and how long ago. A long time is a call still running, or a turn that is thinking after it. Stop ends this call and the turn.">
             {`now: ${f.currentCall} (${elapsed(((f.currentCallSeconds ?? 0) + later) * 1000)})`}</span></> : null}
         {f.steps ? <>{dot}<span className="hire-fact-steps" title="How many steps of its plan passed their checks, as the plan ledger records them">{`steps: ${f.steps}`}</span></> : null}
+        {f.session ? <>{dot}<span className="hire-fact-session" title="How this agent's session started: new; continued, the same agent going on with its earlier session; or from a handover, a clean session given the report of the earlier agent of its role, which had reached its size.">{`session: ${f.session}`}</span></> : null}
         {f.kickOff ? <>{dot}<span className="hire-fact-kickoff" title="It has written no STEP line saying what it is doing since it began. It may still be working; ask the team, or open the card to see its calls.">no word yet on what it does</span></> : null}
       </div>
       {f.lastSaid ? (

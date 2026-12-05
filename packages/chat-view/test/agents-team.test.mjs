@@ -43,6 +43,18 @@ test('28h-bugfixes H9 (F21): a failed agent\'s card says why it ended and which 
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H20 (e): an agent\'s card names the engine version its run went through; a card that sent none names none', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('ran', 'dev', 'done', { engineVersion: '4.6.26' }));
+    await post(v, card('older', 'dev', 'done', { parentPlanId: 'ran' }));
+    const engine = id => v.$(`.hire[data-plan-id="${id}"] .hire-engine`)?.textContent;
+    assert.equal(engine('ran'), 'engine 4.6.26', 'THE CLAIM: the card does not say which engine ran it');
+    assert.equal(engine('older'), undefined, 'CONTROL: a card that sent no version names one');
+  } finally { v.dispose(); }
+});
+
 test('a team hired in an earlier turn is folded into one line, and the latest team is listed', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

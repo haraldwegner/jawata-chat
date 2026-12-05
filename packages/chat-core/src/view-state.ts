@@ -58,6 +58,8 @@ export interface HireView {
   changedFileCount?: number;
   /** Why a failed hire failed, in the engine's words, with the check that did not pass (28h-bugfixes H9); absent for every other hire. */
   endedBecause?: string;
+  /** The engine version the hire ran on, from its answer (28h-bugfixes H20 (e)); absent until it has answered. */
+  engineVersion?: string;
   /** How the run used jawata, as the engine counted it when the hire ended; absent when the agent sent none. */
   toolUse?: ToolUseView;
   /** The engine's own plan id for this hire, which its registry knows it by; absent until the agent has said it. */
@@ -171,6 +173,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.name === 'string' && h.name !== '' ? { name: h.name } : {}),
     ...(typeof h.refusal === 'string' && h.refusal !== '' ? { refusal: h.refusal } : {}),
     ...(typeof h.endedBecause === 'string' && h.endedBecause !== '' ? { endedBecause: h.endedBecause } : {}),
+    ...(typeof h.engineVersion === 'string' && h.engineVersion !== '' ? { engineVersion: h.engineVersion } : {}),
     ...(typeof h.step === 'string' && h.step !== '' ? { step: h.step } : {}),
     ...(typeof h.workingOn === 'string' && h.workingOn.trim() !== '' ? { workingOn: h.workingOn.trim() } : {}),
     ...(typeof h.brainTitle === 'string' && h.brainTitle !== '' ? { brainTitle: h.brainTitle } : {}),

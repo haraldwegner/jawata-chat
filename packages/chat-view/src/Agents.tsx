@@ -344,6 +344,9 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         {!isWorking(hire) && hire.changedFileCount !== undefined
           ? <>{dot}<span className="hire-files" title="How many files this agent's run changed, counted by what the files held before and after. 0 means it changed nothing, whatever it said.">{hire.changedFileCount === 1 ? '1 file changed' : `${hire.changedFileCount} files changed`}</span></>
           : null}
+        {hire.engineVersion
+          ? <>{dot}<span className="hire-engine" title="The version of the jawata engine this agent's run went through. After an update and a restart, a newer run says the newer version.">{`engine ${hire.engineVersion}`}</span></>
+          : null}
         {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || !hire.toolUse.observed)
           ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
       </div>

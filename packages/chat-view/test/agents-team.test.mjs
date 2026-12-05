@@ -55,6 +55,18 @@ test('28h-bugfixes H20 (e): an agent\'s card names the engine version its run we
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H34: an agent that started agents of its own says so on its card, naming the tools; one that started none says nothing of it', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('own', 'dev', 'done', { toolUse: { observed: true, jawata: 3, other: 0, shellOnJava: [], failed: [], ownAgents: ['Task', 'Task', 'swarm'] } }));
+    await post(v, card('clean', 'dev', 'done', { parentPlanId: 'own', toolUse: { observed: true, jawata: 3, other: 0, shellOnJava: [], failed: [] } }));
+    const use = id => v.$(`.hire[data-plan-id="${id}"] .hire-use`)?.textContent;
+    assert.equal(use('own'), 'started 3 agents of its own (Task, swarm)', 'THE CLAIM: the card does not say it started agents of its own');
+    assert.equal(use('clean'), undefined, 'CONTROL: a card with nothing to flag shows a mark');
+  } finally { v.dispose(); }
+});
+
 test('a team hired in an earlier turn is folded into one line, and the latest team is listed', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

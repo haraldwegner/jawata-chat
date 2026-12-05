@@ -136,6 +136,8 @@ export interface ToolUseView {
   failed: { tool: string; code: string; said?: string }[];
   /** How many of the run's declared steps ended with no passed gate; 0 when every gate passed or the card says nothing of it. */
   stepsOpen: number;
+  /** The tools with which the agent program started agents of its own, outside jawata's hierarchy (28h-bugfixes H34); empty when none. */
+  ownAgents: string[];
 }
 
 /** A brain and model the agent offers; the person picks one to replace an agent's. */
@@ -189,21 +191,23 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
 /** The `toolUse` an engine card carries, as the field to spread into a hire; nothing when the card carries none or it is not an object. */
 function toolUseOf(x: unknown): { toolUse?: ToolUseView } {
   if (typeof x !== 'object' || x === null) { return {}; }
-  const u = x as { observed?: unknown; jawata?: unknown; other?: unknown; shellOnJava?: unknown; failed?: unknown; stepsOpen?: unknown };
+  const u = x as { observed?: unknown; jawata?: unknown; other?: unknown; shellOnJava?: unknown; failed?: unknown; stepsOpen?: unknown; ownAgents?: unknown };
   const stepsOpen = typeof u.stepsOpen === 'number' && u.stepsOpen > 0 ? u.stepsOpen : 0;
+  const ownAgents = (Array.isArray(u.ownAgents) ? u.ownAgents : []).filter((a): a is string => typeof a === 'string' && a !== '');
   const failed = (Array.isArray(u.failed) ? u.failed : []).flatMap(f => {
     const c = f as { tool?: unknown; code?: unknown; said?: unknown };
     return typeof c.tool === 'string'
       ? [{ tool: c.tool, code: typeof c.code === 'string' ? c.code : 'ERROR', ...(typeof c.said === 'string' && c.said !== '' ? { said: c.said } : {}) }]
       : [];
   });
-  if (u.observed !== true) { return { toolUse: { observed: false, jawata: 0, other: 0, shellOnJava: [], failed, stepsOpen } }; }
+  if (u.observed !== true) { return { toolUse: { observed: false, jawata: 0, other: 0, shellOnJava: [], failed, stepsOpen, ownAgents } }; }
   const shell = Array.isArray(u.shellOnJava) ? u.shellOnJava : [];
   return {
     toolUse: {
       observed: true,
       failed,
       stepsOpen,
+      ownAgents,
       jawata: typeof u.jawata === 'number' ? u.jawata : 0,
       other: typeof u.other === 'number' ? u.other : 0,
       shellOnJava: shell.flatMap(s => {

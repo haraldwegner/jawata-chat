@@ -79,7 +79,10 @@ function UseMark({ use }: { use: ToolUseView }) {
   const shell = use.shellOnJava.length;
   const failed = use.failed.length;
   const open = use.stepsOpen;
+  const own = use.ownAgents.length;
   const parts = [
+    // 28h-bugfixes H34: an agent its program started on its own works outside jawata, which neither sees nor reports it
+    ...(own > 0 ? [own === 1 ? `started 1 agent of its own (${use.ownAgents[0]})` : `started ${own} agents of its own (${[...new Set(use.ownAgents)].join(', ')})`] : []),
     ...(use.observed ? [] : ['calls not observed']),
     ...(shell > 0 ? [shell === 1 ? '1 call on Java outside jawata' : `${shell} calls on Java outside jawata`] : []),
     ...(failed > 0 ? [failed === 1 ? '1 call failed or refused' : `${failed} calls failed or refused`] : []),
@@ -87,7 +90,7 @@ function UseMark({ use }: { use: ToolUseView }) {
   ];
   if (parts.length === 0) { return null; }
   return (
-    <span className={'hire-use' + (shell > 0 || failed > 0 || open > 0 ? ' shell' : '')}
+    <span className={'hire-use' + (shell > 0 || failed > 0 || open > 0 || own > 0 ? ' shell' : '')}
       title="What to look at in how this agent worked. A call on Java outside jawata is a shell command on a .java file, or the agent program's own Read, Grep or Find on Java: the agent worked on Java without the jawata tools. A failed or refused call is a call the engine refused or answered with an error; it does not mean the agent's work failed, which its state and its steps say. A step with no passed gate is a step whose check did not pass. Calls not observed means the agent's program did not name its calls, which does not mean it used no jawata tool. Unfold the agent to see each one.">
       {parts.join(' · ')}
     </span>
@@ -347,7 +350,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         {hire.engineVersion
           ? <>{dot}<span className="hire-engine" title="The version of the jawata engine this agent's run went through. After an update and a restart, a newer run says the newer version.">{`engine ${hire.engineVersion}`}</span></>
           : null}
-        {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || !hire.toolUse.observed)
+        {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || hire.toolUse.ownAgents.length > 0 || !hire.toolUse.observed)
           ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
       </div>
       <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />

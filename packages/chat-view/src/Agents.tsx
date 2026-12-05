@@ -499,9 +499,12 @@ function earlierRuns(state: ViewState, team: ReadonlySet<string>): EarlierRun[] 
     const hires = state.hires.filter(h => g.ids.has(h.planId) && !isWorking(h) && everRan(h));
     if (hires.length === 0) { return []; }
     const reported = hires.filter(h => h.costUsd !== undefined);
+    // 28h-bugfixes H25 (e): a run is titled with what it did, the task of the hire the turn started, not with the first line of the message it
+    // answered (his screenshot of 2026-12-04: runs read "Resume 2a" and "Waiting for my commit by hand: …"); the message only when no task came
+    const started = hires.find(h => !h.parentPlanId || !g.ids.has(h.parentPlanId)) ?? hires[0];
     return [{
       key: hires[0].planId,
-      task: firstWords(g.asked) || firstWords(hires[0].task),
+      task: firstWords(started.task) || firstWords(g.asked),
       hires,
       cost: reported.reduce((sum, h) => sum + (h.costUsd ?? 0), 0),
       unreported: hires.length - reported.length,

@@ -59,16 +59,29 @@ test('28h z17: each earlier run is one line, newest first, naming its task, its 
     await post(v, card('new', 'dev', 'running'));
     assert.deepEqual(v.$$('.hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['new'], 'only the latest team is listed');
     const lines = v.$$('.agents-earlier-run > summary').map(e => e.textContent);
+    // 28h-bugfixes H25 (e): titled with the task of the hire the turn started, not with the person's message
     assert.deepEqual(lines, [
-      'Check the jawata version and dogfood, then report in the… · 2 agents · $0.44',
-      'First task: tidy the notes · 1 agent · cost not reported',
-    ], 'newest first, the task as the first words of the message, the number of agents, the summed cost');
+      'task of old1 · 2 agents · $0.44',
+      'task of f1 · 1 agent · cost not reported',
+    ], 'newest first, the task of the hire the turn started, the number of agents, the summed cost');
     await v.click(v.$$('.agents-earlier-run > summary')[0]);
     await v.settle(() => v.$$('.agents-earlier-run')[0].querySelector('.hire[data-plan-id]'));
     const run = v.$$('.agents-earlier-run')[0];
     assert.deepEqual([...run.querySelectorAll('.hire[data-plan-id]')].map(r => r.getAttribute('data-plan-id')), ['old1', 'old2'], 'opened, a run holds its team');
     assert.equal(run.querySelector('.hire[data-plan-id="old2"]').getAttribute('data-depth'), '3', 'the agents of the run are indented as a team');
     assert.equal(v.$$('.hire[data-plan-id]').length, 3, 'the other earlier run stays folded');
+  } finally { v.dispose(); }
+});
+
+test('28h-bugfixes H25 (e): a run whose started hire came with no task is titled with the message it answered', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('Resume 2a'));
+    await post(v, card('untasked', 'pm', 'done', { task: '' }));
+    await post(v, said('later'));
+    await post(v, card('now', 'dev', 'running'));
+    assert.equal(v.$('.agents-earlier-run > summary')?.textContent, 'Resume 2a · 1 agent · cost not reported', 'CONTROL: no task, and the message did not name the run');
   } finally { v.dispose(); }
 });
 
@@ -89,15 +102,15 @@ test('eleventhEarlierRunAppearsOnlyAfterMore', async () => {
     await ready(v);
     await earlierRuns(v, 11);
     assert.equal(v.$$('.agents-earlier-run').length, 10, 'ten runs are listed');
-    assert.ok(!earlierTasks(v).includes('run 1'), 'run 1 is absent');
-    assert.deepEqual(earlierTasks(v), ['run 11', 'run 10', 'run 9', 'run 8', 'run 7', 'run 6', 'run 5', 'run 4', 'run 3', 'run 2'], 'the newest ten, newest first; run 1 is not listed');
+    assert.ok(!earlierTasks(v).includes('task of r1'), 'run 1 is absent');
+    assert.deepEqual(earlierTasks(v), ['task of r11', 'task of r10', 'task of r9', 'task of r8', 'task of r7', 'task of r6', 'task of r5', 'task of r4', 'task of r3', 'task of r2'], 'the newest ten, newest first; run 1 is not listed');
     const more = v.$('.agents-earlier-more');
     assert.ok(more, 'a button asks for the rest');
     assert.equal(more.textContent, 'more...');
     await v.click(more);
     await v.settle(() => v.$$('.agents-earlier-run').length === 11);
     assert.equal(v.$$('.agents-earlier-run').length, 11, 'all runs are listed');
-    assert.equal(earlierTasks(v).at(-1), 'run 1', 'run 1 is last');
+    assert.equal(earlierTasks(v).at(-1), 'task of r1', 'run 1 is last');
     assert.ok(!v.$('.agents-earlier-more'), 'the button is gone');
   } finally { v.dispose(); }
 });

@@ -238,7 +238,7 @@ test('28h z130: Stop says what it ends before it is pressed, naming the agents w
     await post(v, card('dev', 'developer', 'running', { parentPlanId: 'lead', name: 'Rafael' }));
     await post(v, card('gone', 'developer', 'done', { parentPlanId: 'lead', name: 'Ines' }));
     const stop = id => v.$(`.hire[data-plan-id="${id}"] .hire-stop`)?.getAttribute('title');
-    assert.equal(stop('lead'), 'Ends Noor and the 1 agent working under it. Agents outside it go on.');
+    assert.equal(stop('lead'), 'Ends Noor and the 1 agent working under it. Agents outside it go on. Click once to arm it, a second time to stop.');
     assert.equal(stop('dev'), 'Ends Rafael. The other agents go on.', 'CONTROL: an agent with nothing under it claims to end more');
   } finally { v.dispose(); }
 });

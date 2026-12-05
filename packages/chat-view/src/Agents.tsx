@@ -333,7 +333,10 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
           {hire.name ? <><span className="hire-name" title="The name this agent has in this conversation, so that several of one role can be told apart">{hire.name}</span>{' · '}</> : null}{hire.seat}{hire.seatCommand ? <> <span className="hire-cmd">{`(${hire.seatCommand})`}</span></> : null}
         </span>
         {isWorking(hire)
-          ? <button className="hire-stop" title={stopWords(hire, state.hires)} onClick={() => send({ type: 'stopHire', planId: hire.planId })}>Stop</button>
+          // 28h-bugfixes H9 (main's addition to his F24 choice): a card with agents working under it asks twice, with its own count; one with none stops at once
+          ? <TwoStepStop className="hire-stop" idle="Stop" ask={workingUnder(state.hires, hire.planId) > 0}
+              question={`Stop ${workingUnder(state.hires, hire.planId) + 1} agents?`} title={stopWords(hire, state.hires)}
+              onStop={() => send({ type: 'stopHire', planId: hire.planId })} />
           : null}
       </div>
       <div className={'hire-line hire-figures hire-row ' + hire.state} title="The program and model this agent runs on, its state, how long it has worked and what it reports it cost">
@@ -434,11 +437,13 @@ const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (hi
 const STOP_ALL_ARMED_MS = 3_000;
 
 /**
- * Stop all asks twice (28h-bugfixes H9, F24; his words: "The stop all button should get a confirmation pop up or be red or so", and his choice
- * of the inline two-step with a red border): idle it reads "Stop all (N)" in red; one click arms it as a solid red "Stop N agents?", which falls
- * back after a few seconds or on a click elsewhere; the second click stops. No pop-up window, so it is the same in every host.
+ * A Stop that asks twice (28h-bugfixes H9, F24; his words: "The stop all button should get a confirmation pop up or be red or so", and his choice
+ * of the inline two-step with a red border): one click arms it as a solid red question with the count, which falls back after a few seconds or on
+ * a click elsewhere; the second click stops. No pop-up window, so it is the same in every host. With {@code ask} false it stops at once.
  */
-function StopAllButton({ count, send }: { count: number; send: (intent: ViewIntent) => void }) {
+function TwoStepStop({ className, idle, question, title, ask, onStop }: {
+  className: string; idle: string; question: string; title: string; ask: boolean; onStop: () => void;
+}) {
   const [armed, setArmed] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -449,11 +454,19 @@ function StopAllButton({ count, send }: { count: number; send: (intent: ViewInte
     return () => { clearTimeout(fallBack); document.removeEventListener('mousedown', elsewhere); };
   }, [armed]);
   return (
-    <button ref={button} className={'hire-stop-all' + (armed ? ' armed' : '')}
-      title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too. Click once to arm it, a second time to stop."
-      onClick={() => { if (armed) { setArmed(false); send({ type: 'stopAll' }); } else { setArmed(true); } }}>
-      {armed ? `Stop ${count} agent${count === 1 ? '' : 's'}?` : `Stop all (${count})`}
+    <button ref={button} className={className + (armed ? ' armed' : '')} title={ask ? `${title} Click once to arm it, a second time to stop.` : title}
+      onClick={() => { if (armed || !ask) { setArmed(false); onStop(); } else { setArmed(true); } }}>
+      {armed ? question : idle}
     </button>
+  );
+}
+
+/** Stop all: idle it reads "Stop all (N)" in red, and it always asks twice. */
+function StopAllButton({ count, send }: { count: number; send: (intent: ViewIntent) => void }) {
+  return (
+    <TwoStepStop className="hire-stop-all" idle={`Stop all (${count})`} question={`Stop ${count} agent${count === 1 ? '' : 's'}?`} ask
+      title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too."
+      onStop={() => send({ type: 'stopAll' })} />
   );
 }
 

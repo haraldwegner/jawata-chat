@@ -58,8 +58,15 @@ test('R12: Stop is on every working agent and asks for that agent by plan, and f
     const upTo = hireUpdates.findIndex(u => u.sessionUpdate === 'tool_call' && u._meta['jawata/hire'].planId === 'p-dev') + 1;
     for (const update of hireUpdates.slice(0, upTo)) { await post(v, update); }
     assert.equal(v.$$('.hire-stop').length, 3);
+    // 28h-bugfixes H9: the chief engineer has a developer working under it, so its Stop asks twice; one click stops nothing
+    await v.click(v.$('.hire[data-plan-id="p-ce"] .hire-stop'));
+    assert.deepEqual(intents.filter(i => i.type === 'stopHire'), [], 'THE CLAIM: one click on a card with agents under it stopped them');
+    assert.equal(v.$('.hire[data-plan-id="p-ce"] .hire-stop').textContent, 'Stop 2 agents?', 'the armed Stop names how many it ends');
     await v.click(v.$('.hire[data-plan-id="p-ce"] .hire-stop'));
     assert.deepEqual(intents.filter(i => i.type === 'stopHire'), [{ type: 'stopHire', planId: 'p-ce' }]);
+    // CONTROL: the developer has nothing under it, and one click stops it
+    await v.click(v.$('.hire[data-plan-id="p-dev"] .hire-stop'));
+    assert.deepEqual(intents.filter(i => i.type === 'stopHire').at(-1), { type: 'stopHire', planId: 'p-dev' }, 'a card with nothing under it asked twice');
     assert.equal(rowsOf(v).length, 3, 'the rows stay until the agent says otherwise');
   } finally { v.dispose(); }
 });

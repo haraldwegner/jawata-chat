@@ -31,6 +31,18 @@ test('an ended agent of the latest team stays shown and says how many files its 
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H9 (F21): a failed agent\'s card says why it ended and which check did not pass; a done card shows no such line', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('failed', 'dev', 'failed', { endedBecause: 'its time ran out; check run_tests reported 2 error(s)' }));
+    await post(v, card('fine', 'dev', 'done', { parentPlanId: 'failed', endedBecause: 'should not show' }));
+    const ended = id => v.$(`.hire[data-plan-id="${id}"] .hire-ended`)?.textContent;
+    assert.equal(ended('failed'), 'Ended because: its time ran out; check run_tests reported 2 error(s)', 'THE CLAIM: the card did not say why it failed');
+    assert.equal(ended('fine'), undefined, 'CONTROL: a done card showed a failure reason');
+  } finally { v.dispose(); }
+});
+
 test('a team hired in an earlier turn is folded into one line, and the latest team is listed', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

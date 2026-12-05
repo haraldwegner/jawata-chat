@@ -354,6 +354,11 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
           <span className="hire-brief-label">Refused:</span> {hire.refusal}
         </div>
       ) : null}
+      {hire.endedBecause && hire.state === 'failed' ? (
+        <div className="hire-ended" title="Why this agent failed, in the engine's own words, and the check that did not pass">
+          <span className="hire-brief-label">Ended because:</span> {hire.endedBecause}
+        </div>
+      ) : null}
       {!hire.workingOn && hire.step && isWorking(hire) && !hire.facts?.lastSaid ? (
         <div className="hire-step" title={`${hire.step}\n\nThe latest line this agent wrote about what it is doing. Nothing makes an agent write one, so an agent without it may still be working.`}>
           <span className="hire-brief-label">Now:</span> {hire.step}

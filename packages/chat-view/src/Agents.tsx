@@ -83,6 +83,7 @@ function UseMark({ use }: { use: ToolUseView }) {
   const parts = [
     // 28h-bugfixes H34: an agent its program started on its own works outside jawata, which neither sees nor reports it
     ...(own > 0 ? [own === 1 ? `started 1 agent of its own (${use.ownAgents[0]})` : `started ${own} agents of its own (${[...new Set(use.ownAgents)].join(', ')})`] : []),
+    ...(own === 0 && use.ownAgentsUnheld ? [`${use.ownAgentsUnheld} can start agents of its own; jawata cannot switch that off`] : []),
     ...(use.observed ? [] : ['calls not observed']),
     ...(shell > 0 ? [shell === 1 ? '1 call on Java outside jawata' : `${shell} calls on Java outside jawata`] : []),
     ...(failed > 0 ? [failed === 1 ? '1 call failed or refused' : `${failed} calls failed or refused`] : []),
@@ -354,7 +355,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         {hire.engineVersion
           ? <>{dot}<span className="hire-engine" title="The version of the jawata engine this agent's run went through. After an update and a restart, a newer run says the newer version.">{`engine ${hire.engineVersion}`}</span></>
           : null}
-        {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || hire.toolUse.ownAgents.length > 0 || !hire.toolUse.observed)
+        {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || hire.toolUse.ownAgents.length > 0 || !!hire.toolUse.ownAgentsUnheld || !hire.toolUse.observed)
           ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
       </div>
       <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />

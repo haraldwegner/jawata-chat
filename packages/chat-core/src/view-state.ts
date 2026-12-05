@@ -140,6 +140,8 @@ export interface ToolUseView {
   stepsOpen: number;
   /** The tools with which the agent program started agents of its own, outside jawata's hierarchy (28h-bugfixes H34); empty when none. */
   ownAgents: string[];
+  /** The program, when it can start agents of its own that jawata cannot switch off (28h-bugfixes H34); absent otherwise. */
+  ownAgentsUnheld?: string;
 }
 
 /** A brain and model the agent offers; the person picks one to replace an agent's. */
@@ -196,13 +198,15 @@ function toolUseOf(x: unknown): { toolUse?: ToolUseView } {
   const u = x as { observed?: unknown; jawata?: unknown; other?: unknown; shellOnJava?: unknown; failed?: unknown; stepsOpen?: unknown; ownAgents?: unknown };
   const stepsOpen = typeof u.stepsOpen === 'number' && u.stepsOpen > 0 ? u.stepsOpen : 0;
   const ownAgents = (Array.isArray(u.ownAgents) ? u.ownAgents : []).filter((a): a is string => typeof a === 'string' && a !== '');
+  const unheld = (x as { ownAgentsUnheld?: unknown }).ownAgentsUnheld;
+  const ownAgentsUnheld = typeof unheld === 'string' && unheld !== '' ? { ownAgentsUnheld: unheld } : {};
   const failed = (Array.isArray(u.failed) ? u.failed : []).flatMap(f => {
     const c = f as { tool?: unknown; code?: unknown; said?: unknown };
     return typeof c.tool === 'string'
       ? [{ tool: c.tool, code: typeof c.code === 'string' ? c.code : 'ERROR', ...(typeof c.said === 'string' && c.said !== '' ? { said: c.said } : {}) }]
       : [];
   });
-  if (u.observed !== true) { return { toolUse: { observed: false, jawata: 0, other: 0, shellOnJava: [], failed, stepsOpen, ownAgents } }; }
+  if (u.observed !== true) { return { toolUse: { observed: false, jawata: 0, other: 0, shellOnJava: [], failed, stepsOpen, ownAgents, ...ownAgentsUnheld } }; }
   const shell = Array.isArray(u.shellOnJava) ? u.shellOnJava : [];
   return {
     toolUse: {
@@ -210,6 +214,7 @@ function toolUseOf(x: unknown): { toolUse?: ToolUseView } {
       failed,
       stepsOpen,
       ownAgents,
+      ...ownAgentsUnheld,
       jawata: typeof u.jawata === 'number' ? u.jawata : 0,
       other: typeof u.other === 'number' ? u.other : 0,
       shellOnJava: shell.flatMap(s => {

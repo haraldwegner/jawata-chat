@@ -67,6 +67,16 @@ test('28h-bugfixes H34: an agent that started agents of its own says so on its c
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H34: an agent on a program that can start agents of its own, which jawata cannot switch off, says so on its card before any is started', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('cur', 'dev', 'done', { toolUse: { observed: true, jawata: 2, other: 0, shellOnJava: [], failed: [], ownAgentsUnheld: 'cursor' } }));
+    const use = v.$('.hire[data-plan-id="cur"] .hire-use')?.textContent;
+    assert.equal(use, 'cursor can start agents of its own; jawata cannot switch that off', 'THE CLAIM: the card is silent about a program jawata cannot hold');
+  } finally { v.dispose(); }
+});
+
 test('a team hired in an earlier turn is folded into one line, and the latest team is listed', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

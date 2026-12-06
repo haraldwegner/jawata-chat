@@ -643,7 +643,10 @@ function fileLink(path: string): ContentBlock {
   return { type: 'resource_link', uri, name: slashed.split('/').pop() || path };
 }
 
-/** One row of the engine's team answer as the panel takes it; none when it names no plan. */
+/**
+ * One row of the engine's team answer as the panel takes it; none when it names no plan.
+ * @internal read by the test support only
+ */
 export function teamRowOf(x: unknown): TeamRow[] {
   const r = (x ?? {}) as Record<string, unknown>;
   if (typeof r.planId !== 'string' || r.planId === '') { return []; }

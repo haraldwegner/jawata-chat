@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { initialViewState, reduce, workingTree } from '../dist/view-state.js';
 import { READY_INTENT } from '../dist/view.js';
 import { chatOn } from './play.mjs';
-import { teamRowOf } from '../dist/session-manager.js';
+import { teamRowOf } from '../dist/test-support.js';
 
 const card = (planId, extra = {}) => ({ planId, seat: 'pm', seatCommand: '/pm', task: 'brief', brain: 'claude', model: 'sonnet', state: 'running', elapsedMs: 0, tokens: 0, ...extra });
 const row = (planId, name, seat, extra = {}) => ({ planId, name, seat, task: 'task of ' + planId, brain: 'Claude Code', model: 'sonnet', parentPlanId: '',

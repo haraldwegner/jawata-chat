@@ -8,6 +8,9 @@ import { createInProcessLink } from './in-process-link.js';
 import { AGENT_KEY, HOST_CALLS, type AgentClosed, type AgentConfigEntry, type AgentFailed, type AgentHandle, type AgentHost, type Chooser, type HostPorts, type Notifier, type Settings, type TrafficSink } from './ports.js';
 import type { Disposable, ViewIntent, ViewMessage, ViewPort } from './view.js';
 
+/** The reading of one row of the engine's team answer, for the tests that pin it (28h-bugfixes H10); production reads it inside the session manager. */
+export { teamRowOf } from './session-manager.js';
+
 /**
  * What a test of the chat needs, once: a port that records what the page is told, the normal form
  * the goldens are written in, and an in-memory host. The editor test of the extension and the core's

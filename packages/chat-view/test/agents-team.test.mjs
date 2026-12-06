@@ -131,6 +131,22 @@ test('28h-bugfixes H25 (e): a run whose started hire came with no task is titled
   } finally { v.dispose(); }
 });
 
+test('28h-bugfixes H25 (e), his screenshot of 2026-12-06: runs that continue an agent are titled by the few words their hirer gave, not by the shared opening of the brief', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const brief = "You continue Emil 2's run (same seat, your session is his). Vera 2's report reached main because you had ended: ";
+    await post(v, said('go on'));
+    await post(v, card('c1', 'pm', 'done', { task: brief + 'slice A is done', workingOn: 'Accept C26-16 with its gap stated, then 28hb-16' }));
+    await post(v, said('go on'));
+    await post(v, card('c2', 'pm', 'done', { task: brief + 'K4 is read', workingOn: 'Close K4 row by row' }));
+    await post(v, said('later'));
+    await post(v, card('now', 'dev', 'running'));
+    assert.deepEqual(earlierTasks(v), ['Close K4 row by row', 'Accept C26-16 with its gap stated, then 28hb-16'],
+      'each continued run reads as what its hirer said it does');
+  } finally { v.dispose(); }
+});
+
 /** Posts `n` earlier runs, each a message 'run N' and one finished agent, then the latest run, which still works. */
 async function earlierRuns(v, n) {
   for (let i = 1; i <= n; i++) {

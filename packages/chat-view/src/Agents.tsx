@@ -552,11 +552,13 @@ function earlierRuns(state: ViewState, team: ReadonlySet<string>): EarlierRun[] 
     if (hires.length === 0) { return []; }
     const reported = hires.filter(h => h.costUsd !== undefined);
     // 28h-bugfixes H25 (e): a run is titled with what it did, the task of the hire the turn started, not with the first line of the message it
-    // answered (his screenshot of 2026-12-04: runs read "Resume 2a" and "Waiting for my commit by hand: …"); the message only when no task came
+    // answered (his screenshot of 2026-12-04: runs read "Resume 2a" and "Waiting for my commit by hand: …"); the message only when no task came.
+    // The few words the hirer gave come first, as on the agent's own card: a brief that continues an agent opens with the same sentence every
+    // time, and ten runs read "You continue Emil 2's run (same seat, your session is…" (his screenshot of 2026-12-06)
     const started = hires.find(h => !h.parentPlanId || !g.ids.has(h.parentPlanId)) ?? hires[0];
     return [{
       key: hires[0].planId,
-      task: firstWords(started.task) || firstWords(g.asked),
+      task: started.workingOn || firstWords(started.task) || firstWords(g.asked),
       hires,
       cost: reported.reduce((sum, h) => sum + (h.costUsd ?? 0), 0),
       unreported: hires.length - reported.length,

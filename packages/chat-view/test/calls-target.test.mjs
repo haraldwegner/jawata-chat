@@ -35,3 +35,26 @@ test('a call line names the file or pattern its input gives when the title does 
     assert.ok(line('g2').endsWith('grep"floor" in *.md'), line('g2'));
   } finally { v.dispose(); }
 });
+
+test('a call line names every distinct place its input gives, each once', async () => {
+  const v = await viewOn('R13', { role: 'agents' });
+  try {
+    await v.connect();
+    await v.settle();
+    const sessionId = v.sessions.getActiveSessionId();
+    const call = (toolCallId, title, rawInput) => act(async () => {
+      v.port.post({ type: 'sessionUpdate', sessionId, update: { sessionUpdate: 'tool_call', toolCallId, title, kind: 'search', status: 'completed', rawInput } });
+    });
+    await act(async () => { v.port.post({ type: 'promptStart' }); });
+    await call('m1', 'grep', { pattern: 'floor', path: '/w/src', glob: '*.md' });
+    await call('d1', 'Read File', { file_path: '/w/src/A.java', path: '/w/src/A.java' });
+
+    const latest = v.$('details.principal-calls-latest');
+    latest.open = true;
+    await v.settle(() => latest.querySelectorAll('.tool-call-inline').length === 2);
+    const line = (id) => [...v.$('#tc-' + id + ' summary').querySelectorAll('.tc-title, .tc-target')].map(e => e.textContent).join('');
+    assert.ok(line('m1').endsWith('grep"floor" in /w/src *.md'), 'a glob and a path are both named: ' + line('m1'));
+    assert.ok(line('d1').endsWith('Read File/w/src/A.java'), line('d1'));
+    assert.equal(line('d1').split('/w/src/A.java').length - 1, 1, 'the same path is named once: ' + line('d1'));
+  } finally { v.dispose(); }
+});

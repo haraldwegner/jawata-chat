@@ -17,11 +17,13 @@ function targetOf(tool: ToolCallView): string {
   // Cursor's agent wraps a server tool's input in args beside its toolName; the wrapped input is the one read, as the engine reads it.
   const input = (typeof sent.toolName === 'string' && sent.args !== null && typeof sent.args === 'object' ? sent.args : sent) as Record<string, unknown>;
   const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : '');
-  const where = text('file_path') || text('filePath') || text('path') || text('glob') || text('include');
+  // Every distinct place the input gives, in order, each once; a place the title already says is left out.
+  const places = ['file_path', 'filePath', 'path', 'glob', 'include'].map(text).filter((v, i, all) => v !== '' && all.indexOf(v) === i);
   const searched = text('pattern');
   const said = (part: string) => part === '' || (tool.title ?? '').includes(part);
+  const where = places.filter(p => !said(p)).join(' ');
   if (searched && !said(searched)) { return where ? `"${searched}" in ${where}` : `"${searched}"`; }
-  return said(where) ? '' : where;
+  return where;
 }
 
 function ToolBody({ tool }: { tool: ToolCallView }) {

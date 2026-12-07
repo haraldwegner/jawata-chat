@@ -345,6 +345,8 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
       </div>
       <div className={'hire-line hire-figures hire-row ' + hire.state} title="The program and model this agent runs on, its state, how long it has worked and what it reports it cost">
         <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
+        {/* 28hb-96: the figures after the control are cut with an ellipsis in a span of their own, so the line itself hides nothing and the control's open menu is seen */}
+        <span className="hire-figures-rest">
         {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{STATE_LABELS[hire.state] ?? hire.state}</span>
         {!everRan(hire) ? null : <>{dot}<span className="hire-time" title="How long this agent has been at it">{elapsed(workingMs)}</span></>}
         {hire.tokens > 0 ? <>{dot}<span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span></> : null}
@@ -359,6 +361,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
           : null}
         {hire.toolUse && (hire.toolUse.shellOnJava.length > 0 || hire.toolUse.failed.length > 0 || hire.toolUse.stepsOpen > 0 || hire.toolUse.ownAgents.length > 0 || !!hire.toolUse.ownAgentsUnheld || !hire.toolUse.observed)
           ? <>{dot}<UseMark use={hire.toolUse} /></> : null}
+        </span>
       </div>
       <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />
       <FactsLines hire={hire} />
@@ -491,9 +494,12 @@ function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; sen
         {state.hires.length > 0 ? <StopAllButton count={state.hires.filter(isWorking).length} send={send} /> : null}
       </div>
       <div className={'hire-line hire-figures hire-row' + (state.processing ? ' running' : '')} title="The program and model the principal runs on, its state and how long it has been at your message">
-        {brain ? <><PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} />{dot}</> : null}
-        {state.processing ? <span className="hire-state" title={STATE_WORDS.running}>running</span> : <span className="hire-state" title="The principal is waiting for your next message.">waiting for you</span>}
-        {state.processing ? <>{dot}<span className="hire-time" title="How long the principal has been at this message">{elapsed(seconds * 1000)}</span></> : null}
+        {brain ? <PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} /> : null}
+        <span className="hire-figures-rest">
+          {brain ? dot : null}
+          {state.processing ? <span className="hire-state" title={STATE_WORDS.running}>running</span> : <span className="hire-state" title="The principal is waiting for your next message.">waiting for you</span>}
+          {state.processing ? <>{dot}<span className="hire-time" title="How long the principal has been at this message">{elapsed(seconds * 1000)}</span></> : null}
+        </span>
       </div>
       {state.processing && asked && asked.kind === 'user' ? (
         <div className="hire-line hire-task" title="Your message the principal is answering now.">

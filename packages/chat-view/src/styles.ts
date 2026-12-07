@@ -124,7 +124,11 @@ const RULES: Rule[] = [
   ['.hire-head', 'display: flex; align-items: baseline; gap: 8px;'],
   ['.hire-head .hire-seat', 'flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'],
   ['.hire-head .hire-stop, .hire-head .hire-stop-all, .hire-head .hire-ask-team', 'flex: none;'],
-  ['.hire-figures', 'color: var(--jc-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'],
+  // 28hb-96: the line itself hides nothing. It held the agent and model control and hid what overflowed it, which cut that control's open menu
+  // off entirely: the menu was in the page and nobody could see it. Only the figures after the control are cut, in a span of their own.
+  ['.hire-figures', 'color: var(--jc-quiet); display: flex; align-items: baseline; white-space: nowrap;'],
+  ['.hire-figures > .brain-wrap, .hire-figures > .brain-fixed', 'flex: none;'],
+  ['.hire-figures-rest', 'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre;'],
   ['.hire-row', 'align-items: baseline;'],
   ['.hire', 'padding-top: 3px; padding-bottom: 3px; border-top: 1px solid var(--jc-edge);'],
   ['.hire:first-of-type', 'border-top: 0;'],
@@ -178,7 +182,9 @@ const RULES: Rule[] = [
   ['.hire-row.failed .hire-state', 'font-weight: 600;'],
   ['.hire-stop, .hire-stop-all, .hire-ask-team', 'font: inherit; font-size: 0.9em; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   // 28h-bugfixes H9 (F24): Stop all is red, from the host theme's error colour, and solid red while it waits for its second click
-  ['.hire-stop-all', 'color: var(--jc-bad); border-color: var(--jc-bad);'],
+  // 28hb-97 (his words 2026-12-07: "Red border is ok, but the label should be normal COLOR ACCORDING TO theme"): idle, the border alone is red
+  // and the label keeps the theme's text colour of the rule above; armed, it is the solid red question as before.
+  ['.hire-stop-all', 'border-color: var(--jc-bad);'],
   ['.hire-stop-all.armed', 'color: var(--jc-on-accent); background: var(--jc-bad); border-color: var(--jc-bad);'],
   ['.hire-transcript-btn', 'font: inherit; font-size: 0.9em; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.hire-transcript', 'margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--jc-edge); max-height: 12em; overflow-y: auto; white-space: pre-wrap; user-select: text;'],

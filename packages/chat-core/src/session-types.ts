@@ -103,7 +103,7 @@ export interface ChatSessions {
   chooseConsultBrain(sessionId: string, brain: string, model: string): Promise<Record<string, unknown>>;
   /** End one hired agent (`_jawata/hire/stop`). */
   stopHire(sessionId: string, planId: string): Promise<void>;
-  /** Stop every agent of the session and what they started (`_jawata/hire/stopAll`); answers who was stopped. */
+  /** Stop every agent of the session, what they started and the principal's running turn (`_jawata/hire/stopAll`); answers who was stopped, "the principal" first when it was. */
   stopAll(sessionId: string): Promise<string[]>;
   /** The hires the engine holds as running under the session (`_jawata/hire/team`, Phase 1b H5); an engine that has no such request answers none. */
   hireTeam(sessionId: string): Promise<{ running: TeamRow[]; ended: EndedRow[] }>;

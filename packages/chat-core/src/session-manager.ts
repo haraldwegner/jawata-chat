@@ -452,8 +452,9 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
     this.host.log.log('Stopping every agent');
-    const answer = await link.request<{ stoppedNames?: unknown[] }>('_jawata/hire/stopAll', { sessionId });
-    return (answer?.stoppedNames ?? []).map(String);
+    const answer = await link.request<{ stoppedNames?: unknown[]; principal?: unknown }>('_jawata/hire/stopAll', { sessionId });
+    // 28hb-139: the engine ends the principal's running turn too, and says so
+    return [...(answer?.principal === true ? ['the principal'] : []), ...(answer?.stoppedNames ?? []).map(String)];
   }
 
   async listBrains(sessionId: string): Promise<{ brain: string; model: string }[]> {

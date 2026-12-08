@@ -196,6 +196,27 @@ test('28h-bugfixes 1a M4: the principal row has Stop all, which asks to stop eve
   } finally { v.dispose(); }
 });
 
+test('28hb-139: Stop all counts the principal while it works, and is not shown while nothing works', async () => {
+  // his words 2026-12-08: "it says Stop all(0). If you are working I could stop you there as well"
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await v.connect();
+    await v.settle();
+    const card = (planId, state) => ({ sessionUpdate: 'tool_call', toolCallId: 't-' + planId, title: 'dev', kind: 'execute', status: 'completed',
+      _meta: { 'jawata/hire': { planId, seat: 'developer', seatCommand: '/developer', task: 'task', brain: 'claude', model: 'sonnet', state, elapsedMs: 1000, tokens: 10 } } });
+    const label = () => v.$('.principal .hire-stop-all')?.textContent ?? 'not shown';
+    await act(async () => { v.port.post({ type: 'promptStart' }); });
+    await post(v, card('p-ended', 'done'));
+    assert.equal(label(), 'Stop all (1)', 'the principal at work is not counted');
+    await post(v, card('p-working', 'running'));
+    assert.equal(label(), 'Stop all (2)', 'the principal and a working hire are not both counted');
+    await act(async () => { v.port.post({ type: 'promptEnd', stopReason: 'end_turn' }); });
+    assert.equal(label(), 'Stop all (1)', 'the working hire alone is not counted');
+    await act(async () => { v.port.post({ type: 'hireChanged', hire: { ...card('p-working', 'done')._meta['jawata/hire'] } }); });
+    assert.equal(label(), 'not shown', 'Stop all is shown while nothing works');
+  } finally { v.dispose(); }
+});
+
 test('28h-bugfixes H9 (F24): an armed Stop all falls back to idle after a few seconds, and stops nothing', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {

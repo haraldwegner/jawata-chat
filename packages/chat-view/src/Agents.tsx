@@ -476,7 +476,7 @@ function TwoStepStop({ className, idle, question, title, ask, onStop }: {
 function StopAllButton({ count, send }: { count: number; send: (intent: ViewIntent) => void }) {
   return (
     <TwoStepStop className="hire-stop-all" idle={`Stop all (${count})`} question={`Stop ${count} agent${count === 1 ? '' : 's'}?`} ask
-      title="Stops every agent of this conversation, the agents they hired included, and ends every program they started, background ones too."
+      title="Stops every agent of this conversation, the principal's running turn and the agents they hired included, and ends every program they started, background ones too. The number counts the principal while it works."
       onStop={() => send({ type: 'stopAll' })} />
   );
 }
@@ -495,7 +495,9 @@ function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; sen
           ? <button className="hire-ask-team" title="Asks every working agent what it is really doing: the principal asks the team, a waiting agent answers in its own words, a working one is described from what the engine saw, and the principal writes you one summary. If the principal is busy, your question waits for its turn to end."
               onClick={() => send({ type: 'sendPrompt', text: ASK_THE_TEAM })}>Ask the team</button>
           : null}
-        {state.hires.length > 0 ? <StopAllButton count={state.hires.filter(isWorking).length} send={send} /> : null}
+        {/* 28hb-139: Stop all ends the principal's turn too, so it counts the principal while it works, and is not shown while nothing works */}
+        {state.processing || state.hires.some(isWorking)
+          ? <StopAllButton count={state.hires.filter(isWorking).length + (state.processing ? 1 : 0)} send={send} /> : null}
       </div>
       <div className={'hire-line hire-figures hire-row' + (state.processing ? ' running' : '')} title="The program and model the principal runs on, its state and how long it has been at your message">
         {brain ? <PrincipalBrainPicker brain={brain} open={menuOpen} onToggle={onMenu} send={send} /> : null}

@@ -77,12 +77,17 @@ test('28h-bugfixes H34: an agent on a program that can start agents of its own, 
   } finally { v.dispose(); }
 });
 
-test('a team hired in an earlier turn is folded into one line, and the latest team is listed', async () => {
+const said = (text) => ({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text } });
+
+test('a team hired for an earlier message of the person is folded into one line, and the latest team is listed', async () => {
+  // 28hb-137: a later turn with no message of the person between is a turn the engine started, and its hires belong to the same team; it takes
+  // the person's next message to begin another team.
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
     await post(v, card('old', 'dev', 'done'));
-    await act(async () => { v.port.post({ type: 'promptStart' }); }); // a later turn, which hires again
+    await post(v, said('a later message'));
+    await act(async () => { v.port.post({ type: 'promptStart' }); }); // the turn that answers it, which hires again
     await post(v, card('new', 'dev', 'done'));
     const listed = v.$$('.hire[data-plan-id]').map(r => r.getAttribute('data-plan-id'));
     assert.deepEqual(listed, ['new'], 'the earlier team was listed, or the latest was not');
@@ -90,7 +95,18 @@ test('a team hired in an earlier turn is folded into one line, and the latest te
   } finally { v.dispose(); }
 });
 
-const said = (text) => ({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text } });
+test('28hb-137: hires of a turn the engine started, with no message of the person between, are listed with the team before them', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('resume 2b'));
+    await post(v, card('ines', 'pm', 'done'));
+    await act(async () => { v.port.post({ type: 'promptEnd', stopReason: 'end_turn' }); v.port.post({ type: 'promptStart' }); }); // a report's turn
+    await post(v, card('vera', 'architect', 'done'));
+    assert.deepEqual(v.$$('.hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['ines', 'vera'], 'the pm of his message went to the earlier runs');
+    assert.equal(Boolean(v.$('.agents-earlier-run')), false, 'an earlier run was drawn for the same team');
+  } finally { v.dispose(); }
+});
 
 test('28h z17: each earlier run is one line, newest first, naming its task, its agents and its cost, and unfolds into its team; a cost nobody reported is said, not shown as zero', async () => {
   const v = await viewOn('R12', { role: 'agents' });

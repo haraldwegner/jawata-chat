@@ -143,22 +143,39 @@ test('R12: the brain control stores the next hire and the row keeps what this ru
   } finally { v.dispose(); }
 });
 
-test('28h z14: on a hire that has ended, picking a brain sets what the next hire of its seat runs on, and says the finished run is not changed', async () => {
+test('28hb-138: a hire that has ended shows the program and model of its record as text, with no menu; a working hire keeps its menu', async () => {
+  // his words 2026-12-08: 'The earlier ones are history. So the current hires should be changeable. But the history should be fixed.'
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
     const hire = (planId, state) => ({ sessionUpdate: 'tool_call', toolCallId: 't-' + planId, title: 'developer', kind: 'execute', status: 'in_progress',
       _meta: { 'jawata/hire': { planId, seat: 'developer', seatCommand: '/developer', task: 'task of ' + planId, brain: 'claude-code', model: 'Haiku 5.5', state, elapsedMs: 1000, tokens: 10 } } });
-    const intents = await intentsOf(v);
-    await post(v, hire('p-done', 'done'));
-    const button = v.$('.hire[data-plan-id="p-done"] .brain-btn');
-    assert.equal(button?.textContent, 'claude-code · Haiku 5.5 ▾', 'it still says what the run used, as a menu');
-    assert.match(String(button?.getAttribute('title')), /finished/, 'the mouseover says the finished run is not changed');
-    assert.match(String(button?.getAttribute('title')), /next developer/, 'and that the pick is for the next hire of the seat');
-    await v.click(button);
-    await v.settle(() => v.$$('.brain-item').length > 0);
-    await v.click(v.$$('.brain-item').find(e => e.textContent.includes('haiku')));
-    assert.deepEqual(intents.filter(i => i.type === 'chooseBrain'), [{ type: 'chooseBrain', planId: 'p-done', brain: 'claude', model: 'haiku' }]);
+    for (const ended of ['done', 'failed']) {
+      await post(v, hire('p-' + ended, ended));
+      const row = v.$(`.hire[data-plan-id="p-${ended}"]`);
+      assert.equal(Boolean(row.querySelector('.brain-btn')), false, `a ${ended} hire still has a menu`);
+      const text = row.querySelector('.brain-fixed');
+      assert.equal(text?.textContent, 'claude-code · Haiku 5.5', `a ${ended} hire does not show what its run used`);
+      assert.match(String(text?.getAttribute('title')), /Seats page/, 'the mouseover does not say where the next hire\'s program is set');
+    }
+    await post(v, hire('p-run', 'running'));
+    assert.equal(v.$('.hire[data-plan-id="p-run"] .brain-btn')?.textContent, 'claude-code · Haiku 5.5 ▾', 'CONTROL: a working hire lost its menu');
+  } finally { v.dispose(); }
+});
+
+test('28hb-135: Agent Control shows each agent the engine says cannot load or be hired, and takes the line away when it can again', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const notice = (agent, why) => ({ sessionUpdate: 'session_info_update', _meta: { 'jawata/loadError': { agent, why } } });
+    await post(v, notice('tester', 'tester: no program is set for it. A hire of it will be refused.'));
+    await post(v, notice('developer', 'developer: Cursor is not logged in; log in with: cursor-agent login'));
+    const lines = () => v.$$('.agents-not-loaded-line').map(e => e.textContent);
+    assert.deepEqual(lines(), ['tester: no program is set for it. A hire of it will be refused.',
+      'developer: Cursor is not logged in; log in with: cursor-agent login']);
+    assert.ok(v.$('.agents-not-loaded')?.getAttribute('title'), 'the block has no mouseover');
+    await post(v, notice('developer', ''));
+    assert.deepEqual(lines(), ['tester: no program is set for it. A hire of it will be refused.'], 'a seat that can be hired again is still named');
   } finally { v.dispose(); }
 });
 

@@ -260,15 +260,20 @@ export function workingTree(hires: HireView[], team: ReadonlySet<string> = new S
 }
 
 /**
- * The latest team (Stage 27 (u), his ruling 2026-11-18): the hires the principal made in the latest turn that hired anyone, and every hire
- * under them. They stay shown after they end, so what each did (how it ended, how many files it changed) is visible; an earlier team is
- * counted, not listed. Empty when no turn of the conversation hired anyone. A hire that never ran is nobody's team (28h z42).
+ * The latest team (Stage 27 (u), his ruling 2026-11-18): the hires the principal made since the person's latest message that led to a hire, and
+ * every hire under them. They stay shown after they end, so what each did (how it ended, how many files it changed) is visible; an earlier team
+ * is counted, not listed. Empty when no turn of the conversation hired anyone. A hire that never ran is nobody's team (28h z42).
+ *
+ * <p>28hb-137: the turns the engine starts by itself (a hire's report, an autocontinue resumption) send no message of the person, so all the
+ * turns after the person's message belong to the work of that message. Counting only the latest turn that hired split the team: the pm hired
+ * in the answer to the message went to the earlier runs.</p>
  */
 export function latestTeam(state: Pick<ViewState, 'entries' | 'hires'>): Set<string> {
   const team = new Set<string>();
   const neverRan = new Set(state.hires.filter(h => !everRan(h)).map(h => h.planId));
-  for (let i = state.entries.length - 1; i >= 0 && team.size === 0; i--) {
+  for (let i = state.entries.length - 1; i >= 0; i--) {
     const entry = state.entries[i];
+    if (entry.kind === 'user' && team.size > 0) { break; }
     if (entry.kind !== 'turn') { continue; }
     for (const part of entry.turn.parts) {
       if (part.kind === 'tool' && part.tool.planId && !neverRan.has(part.tool.planId)) { team.add(part.tool.planId); }
@@ -469,13 +474,19 @@ export interface ViewState {
   side: SideView | null;
   /** The consult, if one is open (28h-bugfixes 1a M7); it belongs to the conversation as btw does. */
   consult: ConsultView | null;
+  /**
+   * What keeps an agent from loading, by agent (a seat, or main), as the engine last said it (`jawata/loadError`); an agent that loads again
+   * is taken out. Since 28hb-135 it holds each seat of the working chain whose hire cannot start, said when autocontinue goes on or main hires
+   * a pm. Agent Control shows it; it belongs to the conversation.
+   */
+  notLoaded: Record<string, string>;
 }
 
 /** What the agents added to the state, as it is when there is no conversation. */
 const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
 
 export function initialViewState(): ViewState {
-  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '' };
+  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
 }
 
 /**
@@ -601,6 +612,14 @@ function withoutHireOfCall(state: ViewState, toolCallId: string): ViewState {
   return state;
 }
 
+/** The state with the engine's notice of an agent that cannot load (`jawata/loadError`) kept, or taken back when its reason is empty (28hb-135). */
+function withNotLoaded(state: ViewState, meta: unknown): ViewState {
+  const notice = (meta as { 'jawata/loadError'?: { agent?: unknown; why?: unknown } } | null | undefined)?.['jawata/loadError'];
+  if (!notice || typeof notice.agent !== 'string' || typeof notice.why !== 'string') { return state; }
+  const { [notice.agent]: _was, ...others } = state.notLoaded;
+  return { ...state, notLoaded: notice.why ? { ...others, [notice.agent]: notice.why } : others };
+}
+
 function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'sessionUpdate' }>['update']): ViewState {
   switch (update.sessionUpdate) {
     case 'agent_message_chunk': {
@@ -670,8 +689,10 @@ function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'se
       return withSession(state, s => ({ ...s, configOptions: update.configOptions }));
     case 'available_commands_update':
       return withSession(state, s => ({ ...s, availableCommands: update.availableCommands }));
-    case 'session_info_update':
-      return update.title === undefined ? state : withSession(state, s => ({ ...s, title: update.title }));
+    case 'session_info_update': {
+      const titled = update.title === undefined ? state : withSession(state, s => ({ ...s, title: update.title }));
+      return withNotLoaded(titled, update._meta);
+    }
     default:
       return state;
   }

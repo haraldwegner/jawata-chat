@@ -41,8 +41,10 @@ export interface Disposable {
  * 14: the principal row stops every agent of the conversation and what they started (28h-bugfixes 1a M4): `stopAll`.
  * 16: the panel's cards are laid over the engine's own list of running hires, with what the engine saw each do (28h-bugfixes 1b H5): `teamTruth`.
  * 17: the consult's agent is picked in its own panel (28h-bugfixes H11 (B)): `chooseConsultBrain`; the pick is stored for the consultant seat.
+ * 18: what keeps each agent from loading, and each seat of the working chain whose hire cannot start, as the engine says it (28hb-135): the
+ *    state's `notLoaded`, which Agent Control shows.
  */
-export const VIEW_CONTRACT_VERSION = 17;
+export const VIEW_CONTRACT_VERSION = 18;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:

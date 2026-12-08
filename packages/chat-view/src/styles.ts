@@ -153,6 +153,9 @@ const RULES: Rule[] = [
   ['.principal-calls-title', 'color: var(--jc-quiet); font-size: 0.92em; cursor: pointer;'],
   ['.hire-transcript-empty', 'color: var(--jc-quiet); font-style: italic;'],
   ['.agents-none', 'color: var(--jc-quiet); padding: 2px 0;'],
+  // 28hb-135: a warning, read before the cards: what keeps an agent from loading or a seat of the working chain from being hired
+  ['.agents-not-loaded', 'margin: 2px 0 4px; padding: 3px 8px; border-left: 3px solid var(--jc-warn); display: flex; flex-direction: column; gap: 2px;'],
+  ['.agents-not-loaded-line', 'color: var(--jc-warn); overflow-wrap: anywhere;'],
   ['.brain-wrap', 'position: relative; display: inline-block;'],
   ['.brain-btn', 'font: inherit; font-size: 0.9em; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.brain-btn:hover', 'background: var(--jc-mine);'],

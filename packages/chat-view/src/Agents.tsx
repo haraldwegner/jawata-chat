@@ -39,14 +39,18 @@ function BrainPicker({ hire, state, send, open, onToggle }: { hire: HireView; st
         title={`The program and model the engine was asked for. To change what the next ${hire.seat} runs on, use the Seats page.`}>{label}</span>
     );
   }
-  // 28h z14: on an ended run the same menu sets the seat's next hire, and says so, so it does not look as if it changes the finished run.
-  const ended = hire.state === 'done' || hire.state === 'failed';
+  // 28hb-138, his words 2026-12-08: "The earlier ones are history. So the current hires should be changeable. But the history should be fixed."
+  // An ended run shows the program and model of its record as text; only a working hire keeps the menu.
+  if (!isWorking(hire)) {
+    return (
+      <span className="brain-fixed"
+        title={`The program and model this run used, from its record. The run has ended and is not changed. To change what the next ${hire.seat} runs on, use the Seats page.`}>{label}</span>
+    );
+  }
   return (
     <span className="brain-wrap">
       <button className="brain-btn" aria-haspopup="listbox" aria-expanded={open}
-        title={ended
-          ? `The program and model this run used. The run has finished and is not changed. Click to choose what the next ${hire.seat} starts on.`
-          : 'The program and model this run was started with. Click to choose what the next hire of this seat starts on. This run is not changed.'}
+        title="The program and model this run was started with. Click to choose what the next hire of this seat starts on. This run is not changed."
         onClick={onToggle}>{label + ' ▾'}</button>
       {open ? (
         <div className="brain-menu" role="listbox" aria-label={`Brain for ${hire.seat}`}>
@@ -620,6 +624,13 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       <div className="agents-title" title="The agents of this conversation. The numbers are what the agent last reported.">
         {working === 1 ? '1 agent working' : `${working} agents working`}{finished > 0 ? ` · ${finished} finished` : ''}{neverStarted.length > 0 ? ` · ${neverStarted.length} never started` : ''}
       </div>
+      {Object.keys(state.notLoaded).length > 0 ? (
+        // 28hb-135: what keeps an agent from loading, and each seat of the working chain whose hire cannot start, in the engine's words
+        <div className="agents-not-loaded" role="alert"
+          title="Agents the engine says cannot be loaded or hired, and why. A seat named here is refused when it is hired; set its program on the Seats page. A line goes when its agent can be loaded again.">
+          {Object.entries(state.notLoaded).map(([agent, why]) => <div className="agents-not-loaded-line" key={agent}>{why}</div>)}
+        </div>
+      ) : null}
       {!state.session && !state.processing && rows.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
       {state.session || state.processing ? <PrincipalRow state={state} send={send} menuOpen={menu === 'principal'} onMenu={() => setMenu(m => (m === 'principal' ? null : 'principal'))} /> : null}
       {rows.length > 0 ? (

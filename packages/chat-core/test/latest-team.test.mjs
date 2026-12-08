@@ -7,17 +7,31 @@ import { initialViewState, latestTeam, workingTree } from '../dist/view-state.js
 const hire = (planId, extra = {}) => ({ planId, seat: 'dev', seatCommand: '', task: '', brain: 'b', model: 'm', state: 'done', elapsedMs: 0, tokens: 0, ...extra });
 const hiringCall = (planId) => ({ kind: 'tool', tool: { toolCallId: 'c-' + planId, title: 'hire', status: 'completed', planId } });
 const turn = (...parts) => ({ kind: 'turn', turn: { parts, ended: true } });
+const typed = (text) => ({ kind: 'user', text, files: [] });
 
 function stateWith(entries, hires) {
   return { ...initialViewState(), entries, hires };
 }
 
-test('the latest team is the hires of the latest turn that hired anyone, with everyone hired under them', () => {
+test('the latest team is the hires made since the person\'s latest message that led to a hire, with everyone hired under them', () => {
   const state = stateWith(
-    [turn(hiringCall('old-1')), turn({ kind: 'text', text: 'no hire this turn' }), turn(hiringCall('new-1')), turn({ kind: 'text', text: 'and none in the last' })],
+    [typed('first'), turn(hiringCall('old-1')), typed('a question'), turn({ kind: 'text', text: 'no hire this turn' }), typed('second'),
+      turn(hiringCall('new-1')), typed('and one more'), turn({ kind: 'text', text: 'and none in the last' })],
     [hire('old-1'), hire('new-1'), hire('new-2', { parentPlanId: 'new-1' }), hire('new-3', { parentPlanId: 'new-2' }), hire('old-2', { parentPlanId: 'old-1' })]);
 
-  assert.deepEqual([...latestTeam(state)].sort(), ['new-1', 'new-2', 'new-3'], 'the team is the latest hiring turn and what hangs under it, and no earlier one');
+  assert.deepEqual([...latestTeam(state)].sort(), ['new-1', 'new-2', 'new-3'], 'the team is the latest hiring message\'s and what hangs under it, and no earlier one');
+});
+
+test('28hb-137: a hire made in the answer to the person\'s message and the hires of the turns the engine started after it are one team', () => {
+  // 2026-12-08: Ines (pm) was hired in the answer to 'resume 2b'; the reports and resumptions after it are turns the engine started, which send no
+  // message of the person, and hired Vera, Tomas, Amara and Pavel. The panel showed those four as the team and put Ines among the earlier runs.
+  const state = stateWith(
+    [typed('an earlier order'), turn(hiringCall('earlier')), typed('resume 2b'), turn(hiringCall('ines')), turn(hiringCall('vera'), hiringCall('tomas')),
+      turn(hiringCall('amara')), turn(hiringCall('pavel'))],
+    [hire('earlier'), hire('ines'), hire('henrik', { parentPlanId: 'ines' }), hire('vera'), hire('tomas'), hire('amara'), hire('pavel')]);
+
+  assert.deepEqual([...latestTeam(state)].sort(), ['amara', 'henrik', 'ines', 'pavel', 'tomas', 'vera'],
+    'the team of his message is split: the engine-started turns alone count as the team');
 });
 
 test('with no hiring turn there is no team, and a hire that ended is then not shown, as before', () => {

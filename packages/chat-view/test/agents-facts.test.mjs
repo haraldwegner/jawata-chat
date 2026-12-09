@@ -99,6 +99,20 @@ test('C1b A9: while an agent works, the principal\'s row offers Ask the team, wh
   } finally { v.dispose(); }
 });
 
+test('2b_1 item 6: the Ask the team button names the team tool, and no longer the hire tool', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const intents = await intentsOf(v);
+    await post(v, card('pm', 'pm', { name: 'Ines' }));
+    await v.click(v.$('.hire-ask-team'));
+    const sent = intents.filter(i => i.type === 'sendPrompt' && /Ask the team what each agent is really doing/.test(i.text));
+    assert.equal(sent.length, 1, 'the button sent no ask: ' + JSON.stringify(intents));
+    assert.ok(sent[0].text.includes('the team tool, action ask'), 'the ask does not name the team tool: ' + sent[0].text);
+    assert.ok(!/\bhire\b/i.test(sent[0].text), 'the ask still names the hire tool: ' + sent[0].text);
+  } finally { v.dispose(); }
+});
+
 // 28hb-172: the Says line of a working agent carries how long ago it wrote that sentence
 const saidOf = async (lastSaidSeconds) => {
   const v = await viewOn('R12', { role: 'agents' });

@@ -455,8 +455,8 @@ function PrincipalCalls({ state }: { state: ViewState }) {
   );
 }
 
-/** What the Ask the team button sends the principal: the ask the hire tool answers (28h-bugfixes 1b H4). */
-const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (hire with action ask), then give me one summary with the engine\'s counts.';
+/** What the Ask the team button sends the principal: the ask the team tool answers (28h-bugfixes 1b H4; it left the hire tool in Phase 2b_1 item 6). */
+const ASK_THE_TEAM = 'Ask the team what each agent is really doing right now (the team tool, action ask), then give me one summary with the engine\'s counts.';
 
 /** How long an armed Stop all waits for its second click before it falls back. */
 const STOP_ALL_ARMED_MS = 3_000;

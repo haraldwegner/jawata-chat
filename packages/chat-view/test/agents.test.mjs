@@ -27,7 +27,7 @@ test('R12: the working agents stand as a tree, the pm at the root; the agents of
     for (const update of hireUpdates) { await post(v, update); seen.push({ title: title(v), shape: shape(v).join(' ') }); }
     assert.ok(seen.some(s => s.shape === '2:pm 3:chief-engineer 4:dev'), 'three levels at once');
     assert.ok(seen.some(s => s.title === '3 agents working'));
-    assert.equal(seen.at(-1).shape, '2:pm 3:chief-engineer 4:dev', 'at the end only the pm works, and the chief engineer and the dev that ended stay under it, being of the latest team');
+    assert.equal(seen.at(-1).shape, '2:pm 2:chief-engineer 2:dev', 'at the end only the pm works, and the chief engineer and the dev that ended stay on the page, being of the latest team (28h-bugfixes C2: they stand in Done (this run), flat, not in Hires)');
     assert.equal(seen.at(-1).title, '2 agents working · 2 finished', 'the pm and the principal');
     // 28h-bugfixes D4: a level is indented inside the card's grid, so the principal stands at the panel's edge
     assert.equal(v.$('.hire[data-depth="0"]').style.paddingLeft, '0px');

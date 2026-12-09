@@ -4,6 +4,8 @@ import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, View
 import { Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
+import { doneGroups, splitObservers, unhandledFailed } from './team-sections.js';
+import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
 const elapsed = (ms: number): string => {
@@ -306,9 +308,9 @@ function EngineCalls({ calls, answers }: { calls: readonly string[]; answers: re
   );
 }
 
-function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [] }: {
+function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [], observers = [] }: {
   hire: HireView; depth: number; state: ViewState; send: (intent: ViewIntent) => void;
-  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[];
+  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[]; observers?: readonly HireView[];
 }) {
   const turns = unfolded ? state.transcripts[hire.planId] : undefined;
   // The fold shows the agent's calls only: what it said is not drawn.
@@ -340,6 +342,18 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         <span className="hire-seat" title={hire.seatCommand ? `The role this agent plays. Type ${hire.seatCommand} in a message to use the same role yourself.` : 'The role this agent plays'}>
           {hire.name ? <><span className="hire-name" title="The name this agent has in this conversation, so that several of one role can be told apart">{hire.name}</span>{' · '}</> : null}{hire.seat}{hire.seatCommand ? <> <span className="hire-cmd">{`(${hire.seatCommand})`}</span></> : null}
         </span>
+        {observers.length > 0 ? (
+          <details className="hire-observers" title="The checks an observer made of this agent's work, one line each. Open to see them.">
+            <summary title="How many observers checked this agent's work. Each observer is a check the engine ran on it; they are not agents of their own in the list.">
+              {`${observers.length} check${observers.length === 1 ? '' : 's'}`}
+            </summary>
+            {observers.map(o => (
+              <div className="hire-observer" key={o.planId} title="One check an observer made of this agent's work, with its state and what it cost">
+                {[o.name || o.seat, STATE_LABELS[o.state] ?? o.state, ...(o.costUsd !== undefined ? [costOf(o.costUsd)] : [])].join(' · ')}
+              </div>
+            ))}
+          </details>
+        ) : null}
         {isWorking(hire)
           // 28h-bugfixes H9 (main's addition to his F24 choice): a card with agents working under it asks twice, with its own count; one with none stops at once
           ? <TwoStepStop className="hire-stop" idle="Stop" ask={workingUnder(state.hires, hire.planId) > 0}
@@ -587,6 +601,29 @@ function earlierLine(run: EarlierRun): string {
   return `${run.task} · ${agents} · ${cost}`;
 }
 
+/** The line of one lead in Done (this run): the lead, its hires, how many of them failed and what they cost; a cost nobody reported is said, never shown as zero. */
+function doneLine(group: DoneGroup): string {
+  const hires = group.hires.length;
+  const cost = group.unreported === 0 ? costOf(group.cost)
+    : group.unreported === hires ? 'cost not reported'
+    : `${costOf(group.cost)} and ${group.unreported} not reported`;
+  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${group.failed} failed · ${cost}`;
+}
+
+/**
+ * The latest team with the agents above each of its hires added (28h-bugfixes C2): the team holds the hires the principal made and those
+ * under them, not the agents that hired those, so an ended agent whose hired agent is in the team stands in Done with its own lead.
+ */
+function teamWithAncestors(team: ReadonlySet<string>, hires: readonly HireView[]): Set<string> {
+  const parentOf = new Map(hires.map(h => [h.planId, h.parentPlanId]));
+  const out = new Set(team);
+  for (const id of team) {
+    let up = parentOf.get(id);
+    while (up !== undefined && !out.has(up)) { out.add(up); up = parentOf.get(up); }
+  }
+  return out;
+}
+
 /**
  * The Agent Control panel: always shown, the principal from the moment a message is sent, and the agents that work as the tree they were
  * hired in. Each agent's talk is folded until asked for, and its brain is a control that replaces it. Nothing here is typed into.
@@ -602,7 +639,11 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const earlierNeverStarted = state.hires.filter(h => !everRan(h) && !thisRun.has(h.planId));
   // 28h-bugfixes D4: one card per agent; a hire that continues an agent is its new task, and its earlier tasks are in its fold
   const { agents, earlier } = agentsOf(ran);
-  const rows = workingTree(agents, team);
+  // 28h-bugfixes C2: the observers are checks on an agent, not rows; a failed hire of the latest team stays in Hires until it is handled
+  const { others, checks } = splitObservers(agents);
+  const rows = workingTree(others, unhandledFailed(others, ran, team));
+  const shownIds = new Set(rows.map(r => r.hire.planId));
+  const done = doneGroups(others, shownIds, teamWithAncestors(team, others));
   const runs = earlierRuns(state, team);
   const [openAttempts, setOpenAttempts] = useState(false);
   const [openRuns, setOpenRuns] = useState<Record<string, boolean>>({});
@@ -633,7 +674,7 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
           {Object.entries(state.notLoaded).map(([agent, why]) => <div className="agents-not-loaded-line" key={agent}>{why}</div>)}
         </div>
       ) : null}
-      {!state.session && !state.processing && rows.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
+      {!state.session && !state.processing && rows.length === 0 && done.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
       {state.session || state.processing ? <PrincipalRow state={state} send={send} menuOpen={menu === 'principal'} onMenu={() => setMenu(m => (m === 'principal' ? null : 'principal'))} /> : null}
       {rows.length > 0 ? (
         <details className="agents-hires" open={hired > 0}>
@@ -641,10 +682,24 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
             <span className="hire-fold-cell fold-mark" aria-hidden="true" /><span className="hire-line">{`Hires (${rows.length})`}</span>
           </summary>
           {rows.map(({ hire, depth }) => (
-            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []}
+            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []} observers={checks.get(hire.planId) ?? []}
               unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
           ))}
         </details>
+      ) : null}
+      {done.length > 0 ? (
+        <div className="agents-done">
+          <div className="agents-done-title" title={`${done.length === 1 ? 'One lead' : `${done.length} leads`} listed. The ended agents of the latest team, grouped by the agent that hired them; a folded line gives its count, its failed hires and what they cost.`}>Done (this run)</div>
+          {done.map(group => (
+            <details className="agents-done-lead" key={group.leadId ?? 'principal'}>
+              <summary title="The lead, how many agents it hired that ended in this run, how many of them failed, and what they cost. A cost an agent did not report is not counted as zero.">{doneLine(group)}</summary>
+              {group.hires.map(hire => (
+                <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []} observers={checks.get(hire.planId) ?? []}
+                  unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
+              ))}
+            </details>
+          ))}
+        </div>
       ) : null}
       {neverStarted.length > 0 ? (
         <details className="agents-attempts" open={openAttempts}

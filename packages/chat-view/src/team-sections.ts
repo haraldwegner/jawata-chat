@@ -1,0 +1,78 @@
+// 28h-bugfixes C2: the grouping of the Agent Control panel's Hires, Done (this run) and observer sections. Pure: no React.
+import { isWorking } from '@jawata/chat-core/view';
+import type { HireView } from '@jawata/chat-core/view';
+
+/** One lead's ended hires of the latest team, as the Done (this run) section lists them. */
+export interface DoneGroup {
+  /** The planId of the lead the hires were hired under; undefined for the principal. */
+  leadId: string | undefined;
+  /** The lead as the line names it: 'principal · main' for the principal, else its name (or seat) and seat. */
+  lead: string;
+  /** The ended hires this lead hired directly; observers are never among them. */
+  hires: HireView[];
+  /** How many of them ended failed. */
+  failed: number;
+  /** What the reported costs add up to. */
+  cost: number;
+  /** How many of them reported no cost. */
+  unreported: number;
+}
+
+/**
+ * Splits the observers off the agents: an observer is a hire whose seat is 'observer'. Each observer is listed under the planId of the hire it
+ * checks (its parentPlanId, already re-parented to the latest arrival of that agent), in the order of the list.
+ */
+export function splitObservers(agents: readonly HireView[]): { others: HireView[]; checks: Map<string, HireView[]> } {
+  const others: HireView[] = [];
+  const checks = new Map<string, HireView[]>();
+  for (const h of agents) {
+    if (h.seat !== 'observer') { others.push(h); continue; }
+    if (h.parentPlanId === undefined) { continue; }
+    checks.set(h.parentPlanId, [...(checks.get(h.parentPlanId) ?? []), h]);
+  }
+  return { others, checks };
+}
+
+/**
+ * The failed hires of the latest team that nothing has handled yet: a failed hire stays shown until the same lead hires the same seat again
+ * after it (a hire later in `ran`, the list of hires that ever ran in arrival order).
+ */
+export function unhandledFailed(others: readonly HireView[], ran: readonly HireView[], team: ReadonlySet<string>): Set<string> {
+  const position = new Map(ran.map((h, i) => [h.planId, i]));
+  const out = new Set<string>();
+  for (const h of others) {
+    if (h.state !== 'failed' || !team.has(h.planId)) { continue; }
+    const at = position.get(h.planId) ?? -1;
+    const handled = others.some(o => o.planId !== h.planId && o.parentPlanId === h.parentPlanId && o.seat === h.seat
+      && (position.get(o.planId) ?? -1) > at);
+    if (!handled) { out.add(h.planId); }
+  }
+  return out;
+}
+
+/**
+ * The ended hires of the latest team that are not shown in Hires, one group per lead in the order each lead first appears. A hire belongs to
+ * Done when it is in the team, is not working, and is not among the planIds shown in Hires.
+ */
+export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<string>, team: ReadonlySet<string>): DoneGroup[] {
+  const byId = new Map(others.map(h => [h.planId, h]));
+  const groups = new Map<string | undefined, DoneGroup>();
+  for (const h of others) {
+    if (h.seat === 'observer' || !team.has(h.planId) || isWorking(h) || shownIds.has(h.planId)) { continue; }
+    const lead = h.parentPlanId !== undefined && byId.has(h.parentPlanId) && h.parentPlanId !== h.planId ? h.parentPlanId : undefined;
+    let group = groups.get(lead);
+    if (!group) {
+      const leadHire = lead === undefined ? undefined : byId.get(lead);
+      group = {
+        leadId: lead,
+        lead: leadHire ? `${leadHire.name || leadHire.seat} · ${leadHire.seat}` : 'principal · main',
+        hires: [], failed: 0, cost: 0, unreported: 0,
+      };
+      groups.set(lead, group);
+    }
+    group.hires.push(h);
+    if (h.state === 'failed') { group.failed += 1; }
+    if (h.costUsd === undefined) { group.unreported += 1; } else { group.cost += h.costUsd; }
+  }
+  return [...groups.values()];
+}

@@ -267,7 +267,7 @@ test('28h z42: a turn whose only hire was refused is no new team: the team that 
     await post(v, card('pm', 'pm', 'done'));
     await act(async () => { v.port.post({ type: 'promptStart' }); });
     await post(v, card('qa', 'test-manager', 'refused', { refusal: 'no' }));
-    assert.deepEqual(v.$$('.agents-hires .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['pm'], 'the refused hire took the place of the team that ran');
+    assert.deepEqual(v.$$('.agents-done .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id')), ['pm'], 'the refused hire took the place of the team that ran (28h-bugfixes C2 (a): an ended pm stands in Done (this run), not in Hires)');
     assert.equal(v.$$('.agents-earlier-run').length, 0, 'a refused hire is no earlier run either');
   } finally { v.dispose(); }
 });

@@ -98,3 +98,29 @@ test('C1b A9: while an agent works, the principal\'s row offers Ask the team, wh
     assert.ok(intents.some(i => i.type === 'sendPrompt' && /Ask the team what each agent is really doing/.test(i.text)), 'the button sent no ask: ' + JSON.stringify(intents));
   } finally { v.dispose(); }
 });
+
+// 28hb-172: the Says line of a working agent carries how long ago it wrote that sentence
+const saidOf = async (lastSaidSeconds) => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const facts = { state: 'working', sinceSeconds: 5, lastSaid: 'Red as expected; now the fix.', ...(lastSaidSeconds === undefined ? {} : { lastSaidSeconds }) };
+    await team(v, [row('plan-dev', 'Greta', 'developer', facts, { parentPlanId: 'plan-pm' })]);
+    return v.$('.hire[data-plan-id="plan-dev"] .hire-said')?.textContent;
+  } finally { v.dispose(); }
+};
+
+test('28hb-172: a working agent\'s Says line is followed by its age in seconds, as "(N s ago)"', async () => {
+  assert.equal(await saidOf(12), 'Says: Red as expected; now the fix. (12 s ago)', 'THE CLAIM: the Says line shows no age of its sentence');
+});
+
+test('28hb-172: under a minute the age is in seconds, from a minute on in whole minutes rounded down', async () => {
+  assert.equal(await saidOf(59), 'Says: Red as expected; now the fix. (59 s ago)');
+  assert.equal(await saidOf(60), 'Says: Red as expected; now the fix. (1 min ago)');
+  assert.equal(await saidOf(125), 'Says: Red as expected; now the fix. (2 min ago)');
+  assert.equal(await saidOf(0), 'Says: Red as expected; now the fix. (0 s ago)');
+});
+
+test('28hb-172: a working agent whose facts carry no lastSaidSeconds shows its sentence with no age', async () => {
+  assert.equal(await saidOf(undefined), 'Says: Red as expected; now the fix.', 'CONTROL: an absent age was shown as text');
+});

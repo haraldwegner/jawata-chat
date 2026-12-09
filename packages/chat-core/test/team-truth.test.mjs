@@ -57,6 +57,16 @@ test('28h-bugfixes H10, H15, H24: a row of the engine\'s team answer keeps whom 
   assert.equal('session' in bare.facts, false, 'CONTROL: an empty session is shown as one');
 });
 
+test('28hb-172: a row of the engine\'s team answer keeps how many seconds ago its agent last wrote text; a missing or non-number value is left out', () => {
+  const [aged] = teamRowOf({ planId: 'plan-dev', name: 'Greta', seat: 'developer',
+    facts: { state: 'working', sinceSeconds: 5, lastSaid: 'x', lastSaidSeconds: 12 } });
+  assert.equal(aged.facts.lastSaidSeconds, 12, 'THE CLAIM: the engine\'s lastSaidSeconds was dropped on the way to the panel');
+  const [none] = teamRowOf({ planId: 'plan-dev', facts: { state: 'working', sinceSeconds: 5, lastSaid: 'x' } });
+  assert.equal('lastSaidSeconds' in none.facts, false, 'CONTROL: an absent lastSaidSeconds is shown as one');
+  const [soon] = teamRowOf({ planId: 'plan-dev', facts: { state: 'working', sinceSeconds: 5, lastSaid: 'x', lastSaidSeconds: 'soon' } });
+  assert.equal('lastSaidSeconds' in soon.facts, false, 'CONTROL: a lastSaidSeconds that is not a number is shown as one');
+});
+
 test('the controller asks the engine on ready and tells the page the running hires once, and an engine without the request is not asked again', async () => {
   const c = chatOn('R1');
   try {

@@ -95,6 +95,8 @@ export interface HireFacts {
   currentCallSeconds?: number;
   lastTests?: string;
   lastSaid?: string;
+  /** Whole seconds since the hire last wrote text (the engine's lastSaidSeconds); absent when it has written none. */
+  lastSaidSeconds?: number;
   /** Set when a working hire has written no STEP line since it began (Phase 1b, row 1b.2): what the engine says of it. */
   kickOff?: string;
   /** How many of the steps of its plan passed, as the ledger says (Phase 1b H3). */

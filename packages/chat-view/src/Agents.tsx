@@ -262,7 +262,7 @@ function FactsLines({ hire }: { hire: HireView }) {
       </div>
       {f.lastSaid ? (
         <div className="hire-line hire-said" title={`${f.lastSaid}\n\nThe last sentence this agent wrote, in its own words: its claim, not checked by the engine. The line above is what the engine saw.`}>
-          <span className="hire-brief-label">Says:</span> {f.lastSaid}
+          <span className="hire-brief-label">Says:</span> {f.lastSaid}{typeof f.lastSaidSeconds === 'number' ? (f.lastSaidSeconds < 60 ? ` (${f.lastSaidSeconds} s ago)` : ` (${Math.floor(f.lastSaidSeconds / 60)} min ago)`) : ''}
         </div>
       ) : null}
     </>

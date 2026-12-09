@@ -661,6 +661,7 @@ export function teamRowOf(x: unknown): TeamRow[] {
     ...(typeof f.currentCallSeconds === 'number' ? { currentCallSeconds: f.currentCallSeconds } : {}),
     ...(typeof f.lastTests === 'string' ? { lastTests: f.lastTests } : {}),
     ...(typeof f.lastSaid === 'string' ? { lastSaid: f.lastSaid } : {}),
+    ...(typeof f.lastSaidSeconds === 'number' ? { lastSaidSeconds: f.lastSaidSeconds } : {}),
     ...(typeof f.kickOff === 'string' ? { kickOff: f.kickOff } : {}),
     ...(typeof f.steps === 'string' ? { steps: f.steps } : {}),
     ...(typeof f.session === 'string' && f.session !== '' ? { session: f.session } : {}),

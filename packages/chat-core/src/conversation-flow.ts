@@ -1,6 +1,7 @@
 import type { SessionConfigOption } from '@agentclientprotocol/sdk';
 
 import { agentOf, isOn, LastConversationMemory, PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
+import { reasonOf } from './open-reason.js';
 import { AGENT_KEY, type HostPorts, type LastConversation } from './ports.js';
 import type { SessionLifecycle } from './session-types.js';
 
@@ -193,7 +194,7 @@ export class ConversationFlow {
     } catch (e) {
       if (this.abandoned || mine !== this.reopenings) { return; }
       this.host.log.logError('Failed to reopen the last conversation', e);
-      why = oneLine((e as Error).message);
+      why = oneLine(reasonOf(e));
     }
     // a conversation that was loaded but cannot be put on its agent is ended; one that was not loaded left no session
     // the new session has its own start to wait for: the time the reopen took to fail does not count against it
@@ -213,7 +214,7 @@ export class ConversationFlow {
     try {
       options = await this.sessions.setConfigOption(session.sessionId, PRINCIPAL_BRAIN_OPTION, agent, true);
     } catch (e) {
-      throw new Error(`its agent ${agent} is not available (${(e as Error).message})`);
+      throw new Error(`its agent ${agent} is not available (${reasonOf(e)})`);
     }
     if (options) { this.page.showOptions(options); }
   }
@@ -232,7 +233,7 @@ export class ConversationFlow {
       return true;
     } catch (e) {
       this.host.log.logError(`Failed to ${what}`, e);
-      if (wanted()) { this.host.notifier.error(`Failed to ${what}: ${(e as Error).message}`); }
+      if (wanted()) { this.host.notifier.error(`Failed to ${what}: ${reasonOf(e)}`); }
       return false;
     }
   }

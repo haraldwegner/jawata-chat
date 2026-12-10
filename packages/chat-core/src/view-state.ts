@@ -318,6 +318,7 @@ function withHire(hires: HireView[], hire: HireView): HireView[] {
   const kept = (old: HireView): HireView => ({
     ...(old.enginePlan && !hire.enginePlan ? { enginePlan: old.enginePlan } : {}),
     ...hire,
+    ...(!hire.parentPlanId && old.parentPlanId ? { parentPlanId: old.parentPlanId } : {}),
     ...(isWorking(hire) && !hire.facts && old.facts ? { facts: old.facts, calls: old.calls, answers: old.answers } : {}),
   });
   // C1b R4: a card drawn from the engine's list carries the engine's plan as its id; the agent's own card of that hire takes its place, and the
@@ -349,8 +350,11 @@ function withTeam(hires: HireView[], running: readonly TeamRow[], ended: readonl
     const card = cardOf(row.planId);
     if (card) {
       // C1b A7: a card the nameless rule hid while its hire runs is shown again: the engine runs it, so it is no phantom
+      // 28hb-216: the engine's list names the lead; a card with no parent, or one naming no card of the list, takes that lead (never the card itself)
+      const lead = row.parentPlanId ? cardOf(row.parentPlanId) : undefined;
+      const takesLead = !!lead && lead.planId !== card.planId && !(card.parentPlanId && hires.some(h => h.planId === card.parentPlanId));
       shown = shown.map(h => (h.planId === card.planId ? { ...h, ...live, enginePlan: row.planId, ...(h.name ? {} : { name: row.name }),
-        ...(h.state === 'unnamed' ? { state: 'running' } : {}) } : h));
+        ...(h.state === 'unnamed' ? { state: 'running' } : {}), ...(takesLead && lead ? { parentPlanId: lead.planId } : {}) } : h));
     } else {
       const parent = row.parentPlanId ? cardOf(row.parentPlanId)?.planId ?? row.parentPlanId : undefined;
       // C1b U3: a card drawn from the engine's list carries the brief and, from a card of the same role, the command a person types

@@ -19,8 +19,8 @@ export interface SeatRow {
   readonly customised: boolean;
   /** Whether the seat's file accepts a brain whose writes only an instruction holds; read when a brain is picked per run (a stored choice is taken as the consent). */
   readonly acceptsUncontainedWrites: boolean;
-  /** Whether the seat's file says the seat changes code: a brain that cannot be kept from writing is warned about on every seat for which this is false. */
-  readonly changesCode: boolean;
+  /** Whether the seat's tool list holds a program-own editor: a brain that cannot be kept from writing is warned about on every seat for which this is false. */
+  readonly editsFiles: boolean;
 }
 
 /** What the host answers for the seats. */
@@ -156,7 +156,7 @@ function loginNote(brain: BrainStatus): string {
 
 /** The login of a brain, and, only on a seat that does not change code, that the brain cannot be kept from writing. */
 function brainNote(brain: BrainStatus, seat: SeatRow): string {
-  return loginNote(brain) + (brain.writesHeldByInstruction && !seat.changesCode ? ` (${brain.label} cannot be restricted from writing)` : '');
+  return loginNote(brain) + (brain.writesHeldByInstruction && !seat.editsFiles ? ` (${brain.label} cannot be restricted from writing)` : '');
 }
 
 /**

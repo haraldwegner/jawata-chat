@@ -11,7 +11,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 const { adapterNotice, brainOptions, canDrop, conversationOptions, failureTargets, firstSentence, mountScreen, seatGroups, seatName } = await import('../dist/index.js');
 
 const seat = (name, extra = {}) => ({ name, command: null, purpose: `${name} does one job. And more.`, when: 'when asked', on: true,
-  brain: 'claude-code', model: null, customised: false, acceptsUncontainedWrites: false, changesCode: false, ...extra });
+  brain: 'claude-code', model: null, customised: false, acceptsUncontainedWrites: false, editsFiles: false, ...extra });
 const brain = (id, extra = {}) => ({ id, label: id.toUpperCase(), installed: true, login: 'loggedIn', reason: null, loginCommand: `${id} login`,
   models: null, hirable: true, takesModel: true, writesHeldByInstruction: false, ...extra });
 const seats = [seat('main', { command: 'main' }), seat('architect', { command: 'refactor' }), seat('cataloguer'), seat('spec-editor'), seat('btw')];
@@ -45,7 +45,7 @@ test('a brain whose writes only an instruction holds is offered to every seat an
   assert.deepEqual(reader.map(option => option.value), ['codex|', 'cursor|'], 'cursor is offered');
   assert.match(reader[1].label, /CURSOR cannot be restricted from writing/);
   assert.doesNotMatch(reader[0].label, /restricted/);
-  const worker = brainOptions(seat('developer', { brain: 'codex', changesCode: true }), roster);
+  const worker = brainOptions(seat('developer', { brain: 'codex', editsFiles: true }), roster);
   assert.deepEqual(worker.map(option => option.value), ['codex|', 'cursor|']);
   assert.doesNotMatch(worker[1].label, /restricted/, 'a seat that changes code is not warned');
 });

@@ -78,3 +78,40 @@ test('an agent that lists no workspace per session and ignores the filter still 
     assert.deepEqual(shown, LISTED.map(s => s.id), 'the agent\'s own order, each session once');
   } finally { c.dispose(); }
 });
+
+// C2 (28hb-2c): each posted session says whether it is this window's own (listed for the workspace) or another workspace's.
+async function listAllPages(c) {
+  await c.port.deliver({ type: 'listSessions' });
+  let cursor = listed(c).at(-1).nextCursor;
+  while (cursor) {
+    await c.port.deliver({ type: 'listSessions', cursor });
+    cursor = listed(c).at(-1).nextCursor;
+  }
+  return listed(c).flatMap(m => m.sessions.map(s => [s.sessionId, s.own]));
+}
+
+test('a session the agent lists for the window\'s workspace is posted own; one it lists only without a filter is posted not own', async () => {
+  const c = chatWith(() => undefined);
+  c.sessions.listSessions = async (_agent, page = {}) => (page.cwd
+    ? { sessions: [{ sessionId: 'w1', title: 'w1', updatedAt: null }] }
+    : { sessions: [{ sessionId: 'w1', title: 'w1', updatedAt: null }, { sessionId: 'o1', title: 'o1', updatedAt: null }, { sessionId: 'o2', title: 'o2', updatedAt: null }] });
+  try {
+    assert.deepEqual(await listAllPages(c), [['w1', true], ['o1', false], ['o2', false]]);
+  } finally { c.dispose(); }
+});
+
+test('a session the agent lists in both phases is posted once, as own', async () => {
+  const c = chatWith(() => undefined);
+  c.sessions.listSessions = async (_agent, page = {}) => (page.cwd
+    ? { sessions: [{ sessionId: 'w1', title: 'w1', updatedAt: null }] }
+    : { sessions: [{ sessionId: 'w1', title: 'w1', updatedAt: null }, { sessionId: 'o1', title: 'o1', updatedAt: null }] });
+  try {
+    assert.deepEqual(await listAllPages(c), [['w1', true], ['o1', false]]);
+  } finally { c.dispose(); }
+});
+
+test('the reducer keeps own on each session of a sessionList message', async () => {
+  const { initialViewState, reduce } = await import('../dist/view-state.js');
+  const state = reduce(initialViewState(), { type: 'sessionList', sessions: [{ sessionId: 'a', own: true }, { sessionId: 'b', own: false }, { sessionId: 'c' }], nextCursor: null, append: false });
+  assert.deepEqual(state.history.sessions.map(s => s.own), [true, false, undefined]);
+});

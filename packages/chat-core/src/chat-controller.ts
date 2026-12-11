@@ -831,7 +831,7 @@ export class ChatController {
       const page = await this.orderedPage(readPosition(cursor));
       this.post({
         type: 'sessionList', append: cursor !== undefined, nextCursor: page.next ? JSON.stringify(page.next) : null,
-        sessions: page.sessions.map(s => ({ sessionId: s.sessionId, title: s.title, updatedAt: s.updatedAt, client: metaOf(s, 'jawata/client'), clientName: metaOf(s, 'jawata/clientName') })),
+        sessions: page.sessions.map(s => ({ sessionId: s.sessionId, title: s.title, updatedAt: s.updatedAt, client: metaOf(s, 'jawata/client'), clientName: metaOf(s, 'jawata/clientName'), own: page.own })),
         ...(show ? { show: true } : {}),
       });
     } catch (e) {
@@ -844,7 +844,7 @@ export class ChatController {
    * The next sessions in order: the agent's pages in the phase the position is in, leaving out sessions already shown. A phase that
    * gives nothing new moves on within the same call, so a page is never empty while more is to come.
    */
-  private async orderedPage(start: ListPosition): Promise<{ sessions: ListedSession[]; next: ListPosition | null }> {
+  private async orderedPage(start: ListPosition): Promise<{ sessions: ListedSession[]; next: ListPosition | null; own: boolean }> {
     const workspace = this.host.settings.workspaceCwd();
     let at = start;
     for (;;) {
@@ -859,7 +859,7 @@ export class ChatController {
       const next: ListPosition | null = answer.nextCursor ? { phase: current.phase, agentCursor: answer.nextCursor, shown }
         : own ? { phase: 'rest', shown }
         : null;
-      if (fresh.length > 0 || next === null) { return { sessions: fresh, next }; }
+      if (fresh.length > 0 || next === null) { return { sessions: fresh, next, own }; }
       at = next;
     }
   }

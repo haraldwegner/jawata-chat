@@ -390,9 +390,15 @@ function withTeam(hires: HireView[], running: readonly TeamRow[], ended: readonl
   const runs = new Set(running.map(r => r.planId));
   // C1b R4: a card still working whose hire the engine lists as ended takes that end, so no card stays working after its hire is gone
   const endOf = new Map(ended.map(e => [e.planId, e.state]));
+  // C3 (28h-z42): once the engine has answered with a hire, a card still working that is in neither of its lists is a hire it no longer runs:
+  // it becomes unnamed (an attempt, not an agent). An empty answer changes nothing.
+  const answered = running.length + ended.length > 0;
   return shown.map(h => {
     const gone = endOf.get(h.enginePlan ?? h.planId) ?? endOf.get(h.planId);
     if (gone && isWorking(h) && !runs.has(h.enginePlan ?? h.planId)) { return { ...h, state: gone, facts: undefined, calls: undefined, answers: undefined }; }
+    if (answered && isWorking(h) && !runs.has(h.planId) && !(h.enginePlan !== undefined && runs.has(h.enginePlan))) {
+      return { ...h, state: 'unnamed', facts: undefined, calls: undefined, answers: undefined };
+    }
     return h.facts && !runs.has(h.enginePlan ?? h.planId) ? { ...h, facts: undefined, calls: undefined, answers: undefined } : h;
   });
 }
@@ -416,6 +422,8 @@ export interface PastSession {
   client?: string | null;
   /** The name a person knows that client by, as the agent gives it in `_meta` ("Claude Code", "jawata"); the page shows it as the agent wrote it. */
   clientName?: string | null;
+  /** True for a session listed for this window's workspace, false for another workspace's; absent counts as this window's own. */
+  own?: boolean;
 }
 
 /** The sessions the agent listed, a page at a time. */

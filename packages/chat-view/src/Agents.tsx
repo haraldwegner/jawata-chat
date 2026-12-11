@@ -630,7 +630,8 @@ function doneLine(group: DoneGroup): string {
   const notProven = group.hires.filter(h => endedOutcome(h) !== undefined).length;
   const failedWord = notProven === 0 ? `${group.failed} failed`
     : [`${notProven} not proven`, ...(group.failed > notProven ? [`${group.failed - notProven} failed`] : [])].join(' · ');
-  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${failedWord} · ${cost}`;
+  const attempted = group.attempted > 0 ? ` · ${group.attempted} attempted` : '';
+  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${failedWord}${attempted} · ${cost}`;
 }
 
 /**
@@ -666,7 +667,8 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const { others, checks } = splitObservers(agents);
   const rows = workingTree(others, unhandledFailed(others, ran, team));
   const shownIds = new Set(rows.map(r => r.hire.planId));
-  const done = doneGroups(others, shownIds, teamWithAncestors(team, others));
+  // 28h z42: a hire refused or never started under a team lead is in the team (latestTeam grows through parents), so it is this run's attempt
+  const done = doneGroups(others, shownIds, teamWithAncestors(team, others), state.hires.filter(h => !everRan(h) && team.has(h.planId)));
   const runs = earlierRuns(state, team);
   const [openAttempts, setOpenAttempts] = useState(false);
   const [openRuns, setOpenRuns] = useState<Record<string, boolean>>({});

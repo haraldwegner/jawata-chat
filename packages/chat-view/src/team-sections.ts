@@ -25,6 +25,8 @@ export interface DoneGroup {
   hires: HireView[];
   /** How many of them ended failed. */
   failed: number;
+  /** How many hires this lead made in this run were refused or never started: attempts, not ended agents (28h z42). */
+  attempted: number;
   /** What the reported costs add up to. */
   cost: number;
   /** How many of them reported no cost. */
@@ -80,7 +82,7 @@ export function unhandledFailed(others: readonly HireView[], ran: readonly HireV
  * The ended hires of the latest team that are not shown in Hires, one group per lead in the order each lead first appears. A hire belongs to
  * Done when it is in the team, is not working, and is not among the planIds shown in Hires.
  */
-export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<string>, team: ReadonlySet<string>): DoneGroup[] {
+export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<string>, team: ReadonlySet<string>, attempts: readonly HireView[] = []): DoneGroup[] {
   const byId = new Map(others.map(h => [h.planId, h]));
   const groups = new Map<string | undefined, DoneGroup>();
   for (const h of others) {
@@ -92,13 +94,19 @@ export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<st
       group = {
         leadId: lead,
         lead: leadHire ? `${leadHire.name || leadHire.seat} · ${leadHire.seat}` : 'principal · main',
-        hires: [], failed: 0, cost: 0, unreported: 0,
+        hires: [], failed: 0, attempted: 0, cost: 0, unreported: 0,
       };
       groups.set(lead, group);
     }
     group.hires.push(h);
     if (h.state === 'failed') { group.failed += 1; }
     if (h.costUsd === undefined) { group.unreported += 1; } else { group.cost += h.costUsd; }
+  }
+  // 28h z42: a refused or never-started hire is an attempt of the lead it was hired under; it counts only where that lead has a Done group
+  for (const a of attempts) {
+    const lead = a.parentPlanId !== undefined && byId.has(a.parentPlanId) && a.parentPlanId !== a.planId ? a.parentPlanId : undefined;
+    const group = groups.get(lead);
+    if (group) { group.attempted += 1; }
   }
   return [...groups.values()];
 }

@@ -41,6 +41,20 @@ export function History({ state, send, onClose }: { state: ViewState; send: (int
       timer.current = setTimeout(() => setCopied(null), COPIED_SHOWN_MS);
     });
   };
+  const row = (s: NonNullable<ViewState['history']>['sessions'][number]) => (
+    <div key={s.sessionId} role="button" tabIndex={0} className={'history-item' + (s.sessionId === current ? ' current' : '')}
+      title={['Open this session', s.title || 'Untitled session', s.sessionId, s.updatedAt ?? ''].filter(Boolean).join('\n')}
+      onClick={() => open(s.sessionId)}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(s.sessionId); } }}>
+      <span className="history-client" title="The client this conversation was had in">{s.clientName ?? s.client ?? ''}</span>
+      <span className="history-name">{s.title || 'Untitled session'}</span>
+      <span className="history-id" title={idMeaning(s.client, s.clientName)}
+        onClick={e => { e.stopPropagation(); copyId(s.sessionId); }}>{copied === s.sessionId ? 'Copied' : s.sessionId.slice(0, 8)}</span>
+      <span className="history-when" title={s.updatedAt ? `When the agent last changed this session (${s.updatedAt})` : undefined}>{s.updatedAt ? whenIs(s.updatedAt) : ''}</span>
+    </div>
+  );
+  const ownRows = (history?.sessions ?? []).filter(s => s.own !== false);
+  const otherRows = (history?.sessions ?? []).filter(s => s.own === false);
   return (
     <div className="history" role="dialog" aria-label="Past sessions" style={longest > 0 ? { ['--history-client-width' as string]: `${longest}ch` } : undefined}>
       <div className="history-head">
@@ -49,18 +63,13 @@ export function History({ state, send, onClose }: { state: ViewState; send: (int
       </div>
       {history === null ? <div className="history-wait">Asking the agent…</div> : null}
       {history && history.sessions.length === 0 ? <div className="history-empty">The agent lists no sessions.</div> : null}
-      {history?.sessions.map(s => (
-        <div key={s.sessionId} role="button" tabIndex={0} className={'history-item' + (s.sessionId === current ? ' current' : '')}
-          title={['Open this session', s.title || 'Untitled session', s.sessionId, s.updatedAt ?? ''].filter(Boolean).join('\n')}
-          onClick={() => open(s.sessionId)}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(s.sessionId); } }}>
-          <span className="history-client" title="The client this conversation was had in">{s.clientName ?? s.client ?? ''}</span>
-          <span className="history-name">{s.title || 'Untitled session'}</span>
-          <span className="history-id" title={idMeaning(s.client, s.clientName)}
-            onClick={e => { e.stopPropagation(); copyId(s.sessionId); }}>{copied === s.sessionId ? 'Copied' : s.sessionId.slice(0, 8)}</span>
-          <span className="history-when" title={s.updatedAt ? `When the agent last changed this session (${s.updatedAt})` : undefined}>{s.updatedAt ? whenIs(s.updatedAt) : ''}</span>
-        </div>
-      ))}
+      {ownRows.map(row)}
+      {otherRows.length > 0 ? (
+        <details className="history-other">
+          <summary title={`${otherRows.length} ${otherRows.length === 1 ? 'session' : 'sessions'} in other workspaces`}>Other workspaces</summary>
+          {otherRows.map(row)}
+        </details>
+      ) : null}
       {history?.nextCursor ? (
         <button className="history-more" title="Ask the agent for the next sessions" onClick={() => send({ type: 'listSessions', cursor: history.nextCursor! })}>Show more</button>
       ) : null}

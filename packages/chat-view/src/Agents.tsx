@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { callSignal, everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
 import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
 import { StatusMark, Tool } from './Calls.js';
+import { Diff } from './Messages.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
 import { doneGroups, endedOutcome, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
@@ -281,6 +282,22 @@ function readableAnswer(a: JawataAnswer): string {
 }
 
 /**
+ * A hire's call from its transcript, when the engine sent its status, diff or output: drawn as the principal's call is, its mark first, the diff and the output opened under the line.
+ */
+function TranscriptCall({ turn }: { turn: { text: string; status?: 'completed' | 'failed' | 'in_progress'; diff?: { path: string; oldText?: string | null; newText: string }; output?: string } }) {
+  return (
+    <details className="tool-call-inline hire-turn-call">
+      <summary title="Click to see what this call changed and what came out">
+        {turn.status ? <StatusMark status={turn.status} /> : null}
+        <span className="tc-title">{turn.text}</span>
+      </summary>
+      {turn.diff ? <Diff path={turn.diff.path} oldText={turn.diff.oldText} newText={turn.diff.newText} /> : null}
+      {turn.output !== undefined ? <><div className="tc-label">Output</div><pre className="tc-output">{turn.output}</pre></> : null}
+    </details>
+  );
+}
+
+/**
  * The calls of a running agent as the engine keeps them, each jawata call with its input and answer where the engine tied an answer to it
  * (C1b round 2): by the call's position, so a call still running shows no answer, never an earlier call's.
  */
@@ -314,6 +331,9 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
   const calls = (turns ?? []).filter(t => t.role === 'tool');
   // Phase 1b H5: the latest calls the engine keeps for a running hire, for an agent the transcript does not list (one hired by a hire)
   const engineCalls = hire.calls ?? [];
+  // 28hb-2c-C26-25: a transcript whose calls carry a status, diff or output replaces the engine's list for this hire; with none, the engine's calls come first as before.
+  const detailed = calls.some(t => t.status !== undefined || t.diff !== undefined || t.output !== undefined);
+  const engineShown = engineCalls.length > 0 && !detailed;
   // The agent's own figures arrive with its tool calls, so between them the clock runs here.
   const seconds = useRunningSeconds(isWorking(hire));
   // An opened agent is asked again when its card changes or a call of it arrives (the signal of callSignal), so the calls it has made so far
@@ -411,13 +431,15 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
             </div>
           ) : null}
           <div className="hire-section" data-section="calls" title={`The calls ${who} made for this task. Read only: nothing here is typed into.`}>
-            <div className="hire-section-title">{engineCalls.length > 0 ? `Calls (latest ${engineCalls.length})` : calls.length > 0 ? `Calls (${calls.length})` : 'Calls'}</div>
+            <div className="hire-section-title">{engineShown ? `Calls (latest ${engineCalls.length})` : calls.length > 0 ? `Calls (${calls.length})` : 'Calls'}</div>
             <div className="hire-transcript" role="log" aria-label="Calls, read only" title="Read only">
-              {engineCalls.length > 0 ? <EngineCalls calls={engineCalls} answers={hire.answers ?? []} />
+              {engineShown ? <EngineCalls calls={engineCalls} answers={hire.answers ?? []} />
                 : turns === undefined ? <div className="hire-transcript-wait">Loading…</div>
                 : turns.length > 0 && turns[0].role === 'missing' ? <div className="hire-transcript-empty hire-transcript-missing" title={turns[0].text}>This agent has no transcript for this hire.</div>
                 : calls.length === 0 ? <div className="hire-transcript-empty" title="This agent has made no calls so far.">No calls recorded for this agent.</div>
-                : calls.map((t, i) => <div className="hire-turn tool" key={i}>{t.text}</div>)}
+                : calls.map((t, i) => (t.status !== undefined || t.diff !== undefined || t.output !== undefined)
+                  ? <TranscriptCall turn={t} key={i} />
+                  : <div className="hire-turn tool" key={i}>{t.text}</div>)}
             </div>
           </div>
         </div>

@@ -2,7 +2,7 @@
 // diff with Accept and Reject, and each answer reaches the agent.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeDom, viewOn } from './dom.mjs';
+import { act, closeDom, viewOn } from './dom.mjs';
 
 after(closeDom);
 
@@ -33,5 +33,37 @@ test('R7: a proposal shows as a diff with Accept and Reject; Accept and Reject e
     await v.settle(() => !v.$('.proposal') && !v.$('.send-stop-btn.stop'));
     assert.deepEqual(answersSent(v), ['allow-once', 'reject']);
     assert.ok(!v.$('.proposal'));
+  } finally { v.dispose(); }
+});
+
+const proposalRequest = (over = {}) => ({
+  type: 'permissionRequest', requestId: 'proposal-1', title: 'Write a.txt', diffs: [{ path: '/w/a.txt', oldText: null, newText: 'one\n' }],
+  options: [{ optionId: 'allow-once', name: 'Yes', kind: 'allow_once' }, { optionId: 'reject', name: 'No', kind: 'reject_once' }], ...over,
+});
+
+test('a proposal that names its seat shows "Proposed by <seat>" before the title, and the title stays the proposal\'s title', async () => {
+  const v = await viewOn('R7', { answering: false });
+  try {
+    await v.connect();
+    await v.settle();
+    await act(async () => { v.port.post(proposalRequest({ seat: 'developer' })); });
+    await v.settle(() => v.$('.proposal'));
+    assert.equal(v.$$('.proposal-seat').length, 1);
+    assert.equal(v.$('.proposal-seat').textContent, 'Proposed by developer');
+    assert.equal(v.$('.proposal-seat').getAttribute('title'), 'The role of the agent that proposes this change; it waits for your answer');
+    assert.equal(v.$('.proposal').firstElementChild, v.$('.proposal-seat'), 'the seat is placed before the title');
+    assert.equal(v.$('.proposal-title').textContent, 'Write a.txt');
+  } finally { v.dispose(); }
+});
+
+test('a proposal without a seat shows no proposal-seat element', async () => {
+  const v = await viewOn('R7', { answering: false });
+  try {
+    await v.connect();
+    await v.settle();
+    await act(async () => { v.port.post(proposalRequest()); });
+    await v.settle(() => v.$('.proposal'));
+    assert.equal(v.$$('.proposal-seat').length, 0);
+    assert.equal(v.$('.proposal-title').textContent, 'Write a.txt');
   } finally { v.dispose(); }
 });

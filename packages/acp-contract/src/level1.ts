@@ -13,6 +13,12 @@ export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 /** E3: a hire as a tool call, in `_meta["jawata/hire"]` of `tool_call` and `tool_call_update`. */
 export const META_HIRE = 'jawata/hire';
+/** The role pick the engine sends as a `session_info_update` in `_meta`: seat, brain, model and `applies` (all strings, no other member). */
+export const META_SEAT_CHOICE = 'jawata/seatChoice';
+/** The proposal marker on a `session/request_permission` request, in `_meta`: planId and seat (both strings, no other member). */
+export const META_PROPOSAL = 'jawata/proposal';
+const PROPOSAL_FIELDS = ['planId', 'seat'] as const;
+const SEAT_CHOICE_FIELDS = ['seat', 'brain', 'model', 'applies'] as const;
 export const HIRE_STATES = ['running', 'compacting', 'stalled', 'done', 'failed', 'refused'] as const;
 export type HireState = (typeof HIRE_STATES)[number];
 export interface HireMeta {
@@ -59,7 +65,7 @@ export const HIRE_METHODS = ['_jawata/hire/stop', '_jawata/hire/stopAll', '_jawa
 /** The hires the engine holds as running under the chat (28h-bugfixes 1b H5): asked with the `sessionId`, answered with `running`, a list of rows. */
 export const HIRE_TEAM_METHOD = '_jawata/hire/team';
 
-/** The brains and models the agent offers (S23); asked with no params. PROVISIONAL until 28h names it. */
+/** The brains and models the agent offers (S23); asked with no params. The reply shape is confirmed by the engine's contract test (28i-C9-2). */
 export const BRAIN_LIST_METHOD = '_jawata/brains';
 
 /** D53: the brain of the principal is one option, category `model`; a seat's default is set in the studio and a running hire's on its row. */
@@ -97,10 +103,20 @@ const OPTIONAL_HIRE_FIELDS: readonly string[] = ['name', 'brainSessionId', 'pare
 /** E4's reply: the stop was taken. */
 export interface HireStopReply { ok: boolean }
 /** E5's reply: a hire's transcript, read-only. */
-export interface HireTranscriptReply { planId: string; turns: { role: 'user' | 'assistant'; text: string }[] }
+export interface HireTranscriptReply {
+  planId: string;
+  turns: {
+    role: 'user' | 'assistant' | 'tool';
+    text: string;
+    from?: string;
+    status?: 'completed' | 'failed' | 'in_progress';
+    diff?: { path: string; oldText?: string | null; newText: string };
+    output?: string;
+  }[];
+}
 /**
- * PROVISIONAL (28i S9): the architecture names the two requests and their `planId` param, not the
- * replies. These shapes are this stage's assumption, for 28h to confirm or change.
+ * The reply shapes of the stop, the transcript, the brains and the brain pick are confirmed (28i-C9-2): the engine's
+ * AgentContractLevel1Test pins each of them over a real connection.
  */
 
 /** What is wrong with one hire's meta, or an empty list. */
@@ -151,8 +167,19 @@ function replyViolations(method: string, result: any): string[] {
   if (typeof result?.planId !== 'string') { out.push('transcript reply: planId is not a string'); }
   if (!Array.isArray(result?.turns)) { out.push('transcript reply: turns is not an array'); }
   for (const t of result?.turns ?? []) {
-    if (t?.role !== 'user' && t?.role !== 'assistant') { out.push(`transcript reply: role ${JSON.stringify(t?.role)} is not user or assistant`); }
+    if (!['user', 'assistant', 'tool'].includes(t?.role)) { out.push(`transcript reply: role ${JSON.stringify(t?.role)} is not user, assistant or tool`); }
     if (typeof t?.text !== 'string') { out.push('transcript reply: a turn has no text'); }
+    if (t?.from !== undefined && typeof t.from !== 'string') { out.push('transcript reply: from is not a string'); }
+    if (t?.status !== undefined && !['completed', 'failed', 'in_progress'].includes(t.status)) {
+      out.push(`transcript reply: status ${JSON.stringify(t.status)} is not one of completed, failed, in_progress`);
+    }
+    if (t?.diff !== undefined) {
+      const d = t.diff;
+      if (typeof d?.path !== 'string') { out.push('transcript reply: diff has no path'); }
+      if (typeof d?.newText !== 'string') { out.push('transcript reply: diff has no newText'); }
+      if (d?.oldText !== undefined && d?.oldText !== null && typeof d.oldText !== 'string') { out.push('transcript reply: diff oldText is not a string or null'); }
+    }
+    if (t?.output !== undefined && typeof t.output !== 'string') { out.push('transcript reply: output is not a string'); }
   }
   return out;
 }
@@ -168,14 +195,34 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
   lines.forEach(({ dir, msg }, i) => {
     const at = `line ${i + 1}`;
     const u = msg.params?.update;
-    const meta = u?._meta ?? {};
+    const isPermission = msg.method === 'session/request_permission';
+    const meta = (isPermission ? msg.params?._meta : u?._meta) ?? {};
+    const allowedKeys: readonly string[] = isPermission ? [META_HIRE, META_PROPOSAL] : [META_HIRE, META_SEAT_CHOICE];
     for (const key of Object.keys(meta)) {
-      if (key.startsWith('jawata/') && key !== META_HIRE) { out.push(`${at}: _meta key ${key} is not part of the contract`); }
+      if (key.startsWith('jawata/') && !allowedKeys.includes(key)) { out.push(`${at}: _meta key ${key} is not part of the contract`); }
+    }
+    const proposal = meta[META_PROPOSAL];
+    if (proposal !== undefined) {
+      for (const field of PROPOSAL_FIELDS) {
+        if (typeof proposal?.[field] !== 'string') { out.push(`${at}: proposal ${field} is missing or not a string`); }
+      }
+      for (const field of Object.keys(proposal ?? {})) {
+        if (!(PROPOSAL_FIELDS as readonly string[]).includes(field)) { out.push(`${at}: proposal ${field} is not a field of the contract`); }
+      }
+    }
+    const choice = meta[META_SEAT_CHOICE];
+    if (choice !== undefined) {
+      for (const field of SEAT_CHOICE_FIELDS) {
+        if (typeof choice?.[field] !== 'string') { out.push(`${at}: seatChoice ${field} is missing or not a string`); }
+      }
+      for (const field of Object.keys(choice ?? {})) {
+        if (!(SEAT_CHOICE_FIELDS as readonly string[]).includes(field)) { out.push(`${at}: seatChoice ${field} is not a field of the contract`); }
+      }
     }
     const hire = meta[META_HIRE];
     if (hire !== undefined) {
       hireViolations(hire).forEach(v => out.push(`${at}: ${v}`));
-      if (u.sessionUpdate === 'tool_call' && u.kind !== 'execute') {
+      if (u?.sessionUpdate === 'tool_call' && u?.kind !== 'execute') {
         out.push(`${at}: a hire's tool call has kind ${JSON.stringify(u.kind)}, not "execute"`);
       }
     }

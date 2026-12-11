@@ -158,6 +158,12 @@ export interface BrainChoice {
 export interface TranscriptTurn {
   role: string;
   text: string;
+  /** The status of a tool turn's call, when the engine sent one (28hb-2c-C26-25). */
+  status?: 'completed' | 'failed' | 'in_progress';
+  /** The file change of a tool turn's call, when the engine sent one; oldText is a string, null or absent. */
+  diff?: { path: string; oldText?: string | null; newText: string };
+  /** The output of a tool turn's call, when the engine sent one. */
+  output?: string;
 }
 
 /** The hire states that still work (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). The one declaration of the working rule.
@@ -394,6 +400,8 @@ function withTeam(hires: HireView[], running: readonly TeamRow[], ended: readonl
 /** A change the agent proposes and waits to have accepted or rejected: what it is, the diffs, the choices it offered. */
 export interface ProposalView {
   requestId: string;
+  /** The role of the agent that proposes the change (28i-C14-3), from the engine's proposal marker; absent when the engine sends none. */
+  seat?: string;
   title: string;
   diffs: { path: string; oldText?: string | null; newText: string }[];
   options: { optionId: string; name: string; kind: string }[];
@@ -809,7 +817,7 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       return { ...state, history: { sessions: [...before, ...message.sessions], nextCursor: message.nextCursor } };
     }
     case 'permissionRequest':
-      return { ...state, proposals: [...state.proposals, { requestId: message.requestId, title: message.title, diffs: message.diffs, options: message.options }] };
+      return { ...state, proposals: [...state.proposals, { requestId: message.requestId, ...(message.seat === undefined ? {} : { seat: message.seat }), title: message.title, diffs: message.diffs, options: message.options }] };
     case 'permissionResolved':
       return { ...state, proposals: state.proposals.filter(p => p.requestId !== message.requestId) };
     case 'brainList':

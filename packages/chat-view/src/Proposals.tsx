@@ -19,6 +19,7 @@ export function Proposals({ state, send }: { state: ViewState; send: (intent: Vi
     <div className="proposals" role="group" aria-label="Proposed changes">
       {state.proposals.map(p => (
         <div className="proposal" key={p.requestId} data-request-id={p.requestId}>
+          {p.seat === undefined ? null : <div className="proposal-seat" title="The role of the agent that proposes this change; it waits for your answer">{`Proposed by ${p.seat}`}</div>}
           <div className="proposal-title" title="The agent waits for your answer before it makes this change">{p.title}</div>
           {p.diffs.map((d, i) => <Diff key={i} path={d.path} oldText={d.oldText} newText={d.newText} />)}
           <div className="proposal-choices">

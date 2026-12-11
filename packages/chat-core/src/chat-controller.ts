@@ -29,6 +29,10 @@ function readPosition(cursor?: string): ListPosition {
   return { phase: 'own', shown: [] };
 }
 
+/** The role pick the engine sends as a session_info_update in `_meta` (the literal of acp-contract's META_SEAT_CHOICE; chat-core's sources keep no import of it). */
+const SEAT_CHOICE_META = 'jawata/seatChoice';
+/** The proposal marker the engine sends in a permission request's `_meta` (the literal of acp-contract's META_PROPOSAL; no import). */
+const PROPOSAL_META = 'jawata/proposal';
 /** What the person does to the conversation shown: it waits while that conversation is being reopened. */
 const ACTS_ON_THE_CONVERSATION: ReadonlySet<ViewIntent['type']> = new Set(['sendPrompt', 'sendNow', 'setMode', 'setModel', 'setConfigOption', 'chooseBrain']);
 
@@ -549,8 +553,9 @@ export class ChatController {
   }
 
   private handleSessionUpdate(update: SessionNotification): void {
-    const choice = update.update as { sessionUpdate?: string; seat?: unknown; brain?: unknown; model?: unknown; applies?: unknown };
-    if (choice.sessionUpdate === 'jawata_seat_choice' && typeof choice.seat === 'string' && typeof choice.brain === 'string' && typeof choice.model === 'string') {
+    // The engine's role pick arrives as a session_info_update whose _meta carries the news; the page is told it, and it is not passed on.
+    const choice = (update.update as { _meta?: Record<string, unknown> })._meta?.[SEAT_CHOICE_META] as { seat?: unknown; brain?: unknown; model?: unknown; applies?: unknown } | undefined;
+    if (update.update.sessionUpdate === 'session_info_update' && typeof choice?.seat === 'string' && typeof choice.brain === 'string' && typeof choice.model === 'string') {
       if (update.sessionId !== this.sessions.getActiveSessionId()) { return; }
       this.post({ type: 'seatChoice', seat: choice.seat, brain: choice.brain, model: choice.model, applies: typeof choice.applies === 'string' ? choice.applies : 'applies from the next hire of this seat' });
       return;
@@ -758,10 +763,12 @@ export class ChatController {
       return Promise.resolve(allowing ? { outcome: { outcome: 'selected', optionId: allowing.optionId } } : { outcome: { outcome: 'cancelled' } });
     }
     const requestId = `proposal-${++this.proposals}`;
+    const marker = ((request as { _meta?: Record<string, unknown> | null })._meta?.[PROPOSAL_META]) as { planId?: unknown; seat?: unknown } | undefined;
+    const seat = typeof marker?.planId === 'string' && typeof marker?.seat === 'string' ? marker.seat : undefined;
     return new Promise(resolve => {
       this.unanswered.set(requestId, { resolve, optionIds: request.options.map(o => o.optionId) });
       this.post({
-        type: 'permissionRequest', requestId, title: request.toolCall?.title ?? 'A proposed change', diffs,
+        type: 'permissionRequest', requestId, ...(seat === undefined ? {} : { seat }), title: request.toolCall?.title ?? 'A proposed change', diffs,
         options: request.options.map(o => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
       });
       this.port?.reveal?.();

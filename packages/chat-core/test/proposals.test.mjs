@@ -14,14 +14,14 @@ const options = [
 const diff = { type: 'diff', path: '/w/a.txt', oldText: null, newText: 'one\n' };
 
 /** An agent that, in each prompt, asks about `content` and keeps the answer; the prompt ends when the answer is in. */
-function askingAgent(content) {
+function askingAgent(content, meta) {
   const answers = [];
   const run = (input, output) => {
     new AgentSideConnection((conn) => ({
       async initialize() { return { protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: 'asking', version: '1' } }; },
       async newSession() { return { sessionId: 's1' }; },
       async prompt({ sessionId }) {
-        answers.push(await conn.requestPermission({ sessionId, toolCall: { toolCallId: 't', title: 'Write a.txt', content }, options }));
+        answers.push(await conn.requestPermission({ sessionId, toolCall: { toolCallId: 't', title: 'Write a.txt', content }, options, ...(meta === undefined ? {} : { _meta: meta }) }));
         return { stopReason: 'end_turn' };
       },
       async cancel() { /* the answer to the question is what ends the prompt */ },
@@ -33,8 +33,8 @@ function askingAgent(content) {
 const tick = () => new Promise(r => setTimeout(r, 30));
 const ofType = (c, type) => c.port.toView.filter(m => m.type === type);
 
-async function asked(content = [diff]) {
-  const agent = askingAgent(content);
+async function asked(content = [diff], meta) {
+  const agent = askingAgent(content, meta);
   const c = chatWith(agent.run);
   await c.sessions.connectToAgent('agent');
   const turn = c.chat.sendPrompt('go');
@@ -118,6 +118,46 @@ test('a request with no diff takes the first choice that allows, not the first c
       options: [{ optionId: 'no', name: 'Reject', kind: 'reject_once' }, { optionId: 'yes', name: 'Allow', kind: 'allow_once' }],
     });
     assert.deepEqual(answer, { outcome: { outcome: 'selected', optionId: 'yes' } });
+  } finally { c.dispose(); }
+});
+
+test('a proposal whose request carries the engine\'s proposal marker is posted with the seat that asks', async () => {
+  const { c, turn } = await asked([diff], { 'jawata/proposal': { planId: 'p1', seat: 'developer' } });
+  try {
+    const [request] = ofType(c, 'permissionRequest');
+    assert.equal(request.seat, 'developer');
+    await c.port.deliver({ type: 'answerPermission', requestId: request.requestId, optionId: 'reject' });
+    await turn;
+  } finally { c.dispose(); }
+});
+
+test('a proposal with no marker is posted with no seat key at all', async () => {
+  const { c, turn } = await asked();
+  try {
+    const [request] = ofType(c, 'permissionRequest');
+    assert.equal('seat' in request, false);
+    await c.port.deliver({ type: 'answerPermission', requestId: request.requestId, optionId: 'reject' });
+    await turn;
+  } finally { c.dispose(); }
+});
+
+test('a proposal whose marker names a seat that is not a string is posted with no seat key', async () => {
+  const { c, turn } = await asked([diff], { 'jawata/proposal': { planId: 'p1', seat: 5 } });
+  try {
+    const [request] = ofType(c, 'permissionRequest');
+    assert.equal('seat' in request, false);
+    await c.port.deliver({ type: 'answerPermission', requestId: request.requestId, optionId: 'reject' });
+    await turn;
+  } finally { c.dispose(); }
+});
+
+test('the proposal in the view state carries the seat that asks', async () => {
+  const { c, turn } = await asked([diff], { 'jawata/proposal': { planId: 'p1', seat: 'developer' } });
+  try {
+    const [request] = ofType(c, 'permissionRequest');
+    assert.equal(c.chat.snapshot().proposals[0].seat, 'developer');
+    await c.port.deliver({ type: 'answerPermission', requestId: request.requestId, optionId: 'reject' });
+    await turn;
   } finally { c.dispose(); }
 });
 

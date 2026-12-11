@@ -53,6 +53,16 @@ test('Level 1 is strict about what it names: unknown hire fields and jawata keys
   assert.match(checkLevel1([{ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { configOptions: [{ id: 'principal-brain', category: 'model', type: 'text' }] } } }])[0], /select/);
 });
 
+test('the seat choice news is part of Level 1: four strings pass, a missing or extra member is named, another jawata key still fails', () => {
+  const news = (m) => ({ dir: 'recv', msg: { jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'session_info_update', _meta: { 'jawata/seatChoice': m } } } } });
+  const good = { seat: 'pm', brain: 'claude', model: 'claude-opus-5-5', applies: 'applies from the next hire of this seat' };
+  assert.deepEqual(checkLevel1([news(good)]), []);
+  const { model: _drop, ...noModel } = good;
+  assert.match(checkLevel1([news(noModel)])[0], /seatChoice.*model/);
+  assert.match(checkLevel1([news({ ...good, bogus: 'x' })])[0], /seatChoice.*bogus/);
+  assert.match(checkLevel1([{ dir: 'recv', msg: { jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'session_info_update', _meta: { 'jawata/other': 1 } } } } }])[0], /jawata\/other/);
+});
+
 test('the replies to a stop and to a transcript request are checked', () => {
   const pair = (method, result) => [
     { dir: 'send', msg: { jsonrpc: '2.0', id: 7, method, params: { planId: 'p' } } },
@@ -62,6 +72,31 @@ test('the replies to a stop and to a transcript request are checked', () => {
   assert.match(checkLevel1(pair('_jawata/hire/stop', { done: 1 }))[0], /ok/);
   assert.deepEqual(checkLevel1(pair('_jawata/hire/transcript', { planId: 'p', turns: [{ role: 'user', text: 'x' }] })), []);
   assert.match(checkLevel1(pair('_jawata/hire/transcript', { planId: 'p', turns: [{ role: 'robot', text: 'x' }] }))[0], /role/);
+});
+
+test('a transcript turn of role tool passes the check, and a turn of any other role names all three roles', () => {
+  const transcript = (turns) => [
+    { dir: 'send', msg: { jsonrpc: '2.0', id: 7, method: '_jawata/hire/transcript', params: { planId: 'p' } } },
+    { dir: 'recv', msg: { jsonrpc: '2.0', id: 7, result: { planId: 'p', turns } } },
+  ];
+  assert.deepEqual(checkLevel1(transcript([{ role: 'tool', text: 'x' }])), [], 'a tool turn is one the engine sends');
+  const bad = checkLevel1(transcript([{ role: 'robot', text: 'x' }]));
+  assert.match(bad[0], /role/);
+  assert.match(bad[0], /tool/, 'the message names the tool role');
+});
+
+test('a transcript turn may carry from, status, diff and output, each checked only when present', () => {
+  const turnOf = (over) => [
+    { dir: 'send', msg: { jsonrpc: '2.0', id: 7, method: '_jawata/hire/transcript', params: { planId: 'p' } } },
+    { dir: 'recv', msg: { jsonrpc: '2.0', id: 7, result: { planId: 'p', turns: [{ role: 'tool', text: 'x', ...over }] } } },
+  ];
+  const full = { from: 'engine', status: 'completed', diff: { path: 'a.ts', oldText: 'a', newText: 'b' }, output: 'ok' };
+  assert.deepEqual(checkLevel1(turnOf(full)), [], 'a full turn passes');
+  assert.deepEqual(checkLevel1(turnOf({ diff: { path: 'a.ts', oldText: null, newText: 'b' } })), [], 'oldText may be null');
+  assert.match(checkLevel1(turnOf({ status: 'bogus' }))[0], /status/);
+  assert.match(checkLevel1(turnOf({ diff: { path: 'a.ts', oldText: 'a' } }))[0], /diff/);
+  assert.match(checkLevel1(turnOf({ output: 5 }))[0], /output/);
+  assert.deepEqual(checkLevel1(turnOf({})), [], 'a turn with none of the optional members passes');
 });
 
 test('an overlay set merges into a base line; the base is not touched', () => {
@@ -223,4 +258,26 @@ test('a hire needs its seat command and its task, may leave out its cost and its
 test('side: a base that opens no session gives the second session nothing to sit beside, and is refused', () => {
   const base = [{ dir: 'send', msg: { jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: 1 } } }];
   assert.throws(() => deriveSession(base, [{ op: 'side', question: 'q', answer: 'a' }]), /opens no session/);
+});
+
+const permissionRequest = (meta) => ({ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, method: 'session/request_permission', params: { sessionId: 's', ...(meta === undefined ? {} : { _meta: meta }) } } });
+
+test('a proposal marker on a permission request with a planId and a seat, both strings, passes Level 1', () => {
+  assert.deepEqual(checkLevel1([permissionRequest({ 'jawata/proposal': { planId: 'p1', seat: 'developer' } })]), []);
+});
+
+test('a proposal marker without a seat is a violation naming proposal and seat', () => {
+  assert.match(checkLevel1([permissionRequest({ 'jawata/proposal': { planId: 'p1' } })])[0], /proposal.*seat/);
+});
+
+test('a proposal marker with an extra member is a violation naming proposal and the member', () => {
+  assert.match(checkLevel1([permissionRequest({ 'jawata/proposal': { planId: 'p1', seat: 'developer', bogus: 'x' } })])[0], /proposal.*bogus/);
+});
+
+test('another jawata key in the _meta of a permission request is a violation naming the key', () => {
+  assert.match(checkLevel1([permissionRequest({ 'jawata/other': 1 })])[0], /jawata\/other/);
+});
+
+test('a permission request with no _meta passes Level 1', () => {
+  assert.deepEqual(checkLevel1([permissionRequest(undefined)]), []);
 });

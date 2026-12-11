@@ -496,8 +496,17 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   async hireTranscript(sessionId: string, planId: string): Promise<TranscriptTurn[]> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
-    const answer = await link.request<{ turns?: { role?: unknown; text?: unknown }[] }>('_jawata/hire/transcript', { planId });
-    return (answer?.turns ?? []).map(t => ({ role: String(t.role ?? ''), text: String(t.text ?? '') }));
+    const answer = await link.request<{ turns?: { role?: unknown; text?: unknown; status?: unknown; diff?: unknown; output?: unknown }[] }>('_jawata/hire/transcript', { planId });
+    return (answer?.turns ?? []).map(t => {
+      const turn: TranscriptTurn = { role: String(t.role ?? ''), text: String(t.text ?? '') };
+      if (t.status === 'completed' || t.status === 'failed' || t.status === 'in_progress') { turn.status = t.status; }
+      const d = t.diff as { path?: unknown; oldText?: unknown; newText?: unknown } | undefined;
+      if (d && typeof d.path === 'string' && typeof d.newText === 'string') {
+        turn.diff = { path: d.path, newText: d.newText, ...(typeof d.oldText === 'string' || d.oldText === null ? { oldText: d.oldText } : {}) };
+      }
+      if (typeof t.output === 'string') { turn.output = t.output; }
+      return turn;
+    });
   }
 
   // --- reading ---

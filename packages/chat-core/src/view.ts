@@ -43,8 +43,9 @@ export interface Disposable {
  * 17: the consult's agent is picked in its own panel (28h-bugfixes H11 (B)): `chooseConsultBrain`; the pick is stored for the consultant seat.
  * 18: what keeps each agent from loading, and each seat of the working chain whose hire cannot start, as the engine says it (28hb-135): the
  *    state's `notLoaded`, which Agent Control shows.
+ * 19: a proposal names the seat that asks (28i-C14-3): permissionRequest.seat, optional, from the engine's jawata/proposal marker.
  */
-export const VIEW_CONTRACT_VERSION = 18;
+export const VIEW_CONTRACT_VERSION = 19;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -220,7 +221,7 @@ export const VIEW_MESSAGE_FIELDS = {
   draft: ['text'],
   inputHistory: ['entries'],
   sessionList: ['sessions', 'nextCursor', 'append', 'show'],
-  permissionRequest: ['requestId', 'title', 'diffs', 'options'],
+  permissionRequest: ['requestId', 'title', 'diffs', 'options', 'seat'],
   permissionResolved: ['requestId'],
   sideAsked: ['text', 'thread'],
   sideUpdate: ['update', 'thread'],

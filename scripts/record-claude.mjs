@@ -9,7 +9,7 @@
 // The scratch workspace (<out-dir>/workspace) holds `.claude/settings.local.json` with the user's
 // hooks disabled, because a hooked Claude never asks an ACP client for permission (finding F6).
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { createRequire } from 'node:module';
@@ -34,6 +34,7 @@ const out = resolve(outArg);
 const require = createRequire(import.meta.url);
 const tee = require.resolve('@jawata/acp-contract/bin/tee');
 const promote = require.resolve('@jawata/acp-contract/bin/promote');
+const adapter = JSON.parse(readFileSync(new URL('../claude-adapter.json', import.meta.url), 'utf8'));
 const workspace = join(out, 'workspace');
 mkdirSync(join(workspace, '.claude'), { recursive: true });
 writeFileSync(join(workspace, '.claude', 'settings.local.json'), JSON.stringify({ disableAllHooks: true, ...(scenario === 'thinking' ? { alwaysThinkingEnabled: true } : {}) }));
@@ -42,7 +43,7 @@ const permissionAnswers = scenario === 'proposals' ? ['allow_once', 'reject_once
 let permissionCount = 0;
 
 async function connect(rawFile) {
-  const child = spawn(process.execPath, [tee, '--out', rawFile, '--', 'npx', '-y', '@agentclientprotocol/claude-agent-acp@0.93.0'],
+  const child = spawn(process.execPath, [tee, '--out', rawFile, '--', 'npx', '-y', `${adapter.package}@${adapter.version}`],
     { cwd: workspace, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...(scenario === 'thinking' ? { MAX_THINKING_TOKENS: '8000' } : {}) } });
   const seen = { kinds: new Set(), thought: 0, plan: 0, toolCalls: 0 };
   const client = {

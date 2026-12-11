@@ -5,7 +5,9 @@ import * as vscode from 'vscode';
 import type { JawataChatApi } from '../extension';
 import { answerProposals } from '../test/answering';
 
-const DEFAULT_AGENT = { command: 'npx', args: ['-y', '@agentclientprotocol/claude-agent-acp@0.93.0'] };
+// the Claude adapter's package and version live in one place, claude-adapter.json at the repository root
+const adapter = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', '..', 'claude-adapter.json'), 'utf8')) as { package: string; version: string };
+const DEFAULT_AGENT = { command: 'npx', args: ['-y', `${adapter.package}@${adapter.version}`] };
 
 /**
  * One real turn through the chat's own commands: the agent is set, connected, prompted, and its

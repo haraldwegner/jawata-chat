@@ -77,7 +77,8 @@ export type PersonCommand =
   | { name: 'mark' | 'unmark' | 'release_yes' | 'release_no' | 'remove_stage' | 'release_order'; arguments: { sprint: string; stage: string } }
   | { name: 'approve_plan'; arguments: { sprint: string } }
   | { name: 'sign_off'; arguments: { sprint: string; phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } }
-  | { name: 'close_plan'; arguments: { plan: string } };
+  | { name: 'close_plan'; arguments: { plan: string } }
+  | { name: 'run' };
 
 /** The engine's answer to a command: applied, or refused with the reason. */
 export type CommandResult = { ok: true } | { ok: false; refused: string };

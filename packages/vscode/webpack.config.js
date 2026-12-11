@@ -57,4 +57,20 @@ const page = bundle({
   },
 });
 
-module.exports = [extension, page];
+/**
+ * The project page: the view from project-view, run in the webview, reached through the bridge. Built like the chat's page.
+ */
+const projectPage = bundle({
+  entry: './src/webview/project.ts',
+  file: 'project-webview.js',
+  target: 'web',
+  test: /\.tsx?$/,
+  extensions: ['.ts', '.tsx', '.js'],
+  loaderOptions: { configFile: resolve(__dirname, 'tsconfig.webview.json') },
+  extra: {
+    resolve: { extensions: ['.ts', '.tsx', '.js'], extensionAlias: { '.js': ['.ts', '.tsx', '.js'] } },
+    optimization: { nodeEnv: 'production' },
+  },
+});
+
+module.exports = [extension, page, projectPage];

@@ -1,6 +1,10 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { AGENT_KEY, createChat, type ChatController, type HostPorts, type SessionManager } from '@jawata/chat-core';
+import { createProjectSource } from './project-plug';
+import { ProjectViewProvider, registerProjectView } from './ui/ProjectViewProvider';
 import { connectsAtStart } from './startup';
 import { chatCommands } from './commands';
 import { createVscodeHost } from './host/vscodeHost';
@@ -37,6 +41,17 @@ export interface JawataChatApi {
   readyPlaces: readonly Place[];
   /** Settles when the chat's connect at start is over, whether it connected or said why not; at once when it did not connect at start. */
   started: Promise<void>;
+}
+
+/** Opens a file the project page names: a relative path is taken from the first workspace folder; a file that is not there says so, and nothing is thrown. */
+async function openInEditor(file: string): Promise<void> {
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const full = path.isAbsolute(file) ? file : folder ? path.join(folder, file) : undefined;
+  if (!full || !fs.existsSync(full)) {
+    void vscode.window.showInformationMessage(`jawata project: no file at ${full ?? file}`);
+    return;
+  }
+  await vscode.window.showTextDocument(vscode.Uri.file(full));
 }
 
 /** @public called by the editor */
@@ -91,6 +106,16 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     host.onDidShow?.(shown);
   };
 
+  // the project page's source: the window's one connection to the engine, through the chat's own sessions; a prompt goes to the chat, shown first
+  const projectSource = createProjectSource({
+    request: (method, params) => sessionManager.request(method, params),
+    isConnected: () => sessionManager.isConnected(),
+    activeSessionId: () => sessionManager.getActiveSessionId(),
+    onSessionUpdate: listener => built.onSessionUpdate(listener),
+    prompt: text => { void showChat().then(() => chat.sendPrompt(text)); },
+    open: file => { void openInEditor(file); },
+  });
+
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
   void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
 
@@ -119,6 +144,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     vscode.window.registerWebviewViewProvider('jawata-consult-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
+    registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
     new StatusBar(sessionManager),
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),

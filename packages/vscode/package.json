@@ -56,6 +56,13 @@
       ]
     },
     "views": {
+      "explorer": [
+        {
+          "id": "jawataChat.project",
+          "name": "jawata project",
+          "type": "webview"
+        }
+      ],
       "jawata-chat": [
         {
           "id": "jawata-chat-view",
@@ -154,8 +161,8 @@
         "title": "jawata chat: Set Agent Model"
       },
       {
-        "command": "jawataChat.setAutonomy",
-        "title": "jawata chat: Autocontinue on or off"
+        "command": "jawataChat.setTeamSingle",
+        "title": "jawata chat: Team or Single"
       },
       {
         "command": "jawataChat.askSide",
@@ -244,7 +251,7 @@
         "when": "jawataChat.turnInProgress"
       },
       {
-        "command": "jawataChat.setAutonomy",
+        "command": "jawataChat.setTeamSingle",
         "key": "ctrl+alt+a",
         "mac": "cmd+alt+a",
         "when": "focusedView =~ /^jawata-chat-view/"
@@ -356,12 +363,15 @@
     "@agentclientprotocol/sdk": "1.9.0",
     "@jawata/acp-contract": "*",
     "@jawata/chat-core": "*",
-    "@jawata/chat-view": "*"
+    "@jawata/chat-view": "*",
+    "@jawata/project-view": "*"
   },
   "devDependencies": {
     "@types/jsdom": "^21.1.7",
     "@types/mocha": "^10.0.6",
     "@types/node": "^20.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",

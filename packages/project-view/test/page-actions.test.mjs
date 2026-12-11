@@ -102,19 +102,26 @@ test('Release… on a Waiting for you row sends release_order for that row', asy
   } finally { v.unmount(); }
 });
 
-test('Run the marked stages (3) places each call one prompt listing the three sprint/stage in order and sends no command', async () => {
+test('Run the marked stages (3) sends the run command once from the top entry and once from the row menu, and no prompt', async () => {
   const snapshot = fixture('marked-three.json');
-  const list = snapshot.sprints.flatMap(s => s.stages.filter(st => st.mark).map(st => `${s.name}/${st.id}`));
-  assert.equal(list.length, 3, 'the fixture marks three stages');
-  const expected = `Run the marked stages: ${list.join(', ')}.`;
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
   try {
     await v.click(v.button('Run the marked stages (3)'));
-    assert.deepEqual(state.prompts, [expected], 'the top action prompts once');
+    assert.deepEqual(state.commands, [{ name: 'run' }], 'the top action sends the run command once');
+    assert.deepEqual(state.prompts, [], 'the top action sends no prompt');
     await v.click(v.$('[data-role="row-run-marked"]'));
-    assert.deepEqual(state.prompts, [expected, expected], 'the row menu entry prompts once more');
-    assert.equal(state.commands.length, 0, 'no command is sent');
+    assert.deepEqual(state.commands, [{ name: 'run' }, { name: 'run' }], 'the row menu entry sends the run command once more');
+    assert.deepEqual(state.prompts, [], 'the row menu entry sends no prompt');
+  } finally { v.unmount(); }
+});
+
+test('a refused run shows Refused with the reason from the engine', async () => {
+  const { source } = stubSource(fixture('marked-three.json'), [{ ok: false, refused: 'the run is paused' }]);
+  const v = await mount(source);
+  try {
+    await v.click(v.button('Run the marked stages (3)'));
+    assert.match(v.text(), /Refused: the run is paused/);
   } finally { v.unmount(); }
 });
 

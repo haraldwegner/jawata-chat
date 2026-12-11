@@ -3,12 +3,6 @@ import type { PersonCommand, ProjectSnapshot, Stage } from './types.js';
 
 const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
-/** The text sent to the chat for the marked stages: their sprint/stage pairs in sprint and stage order. */
-function runMarkedText(snapshot: ProjectSnapshot): string {
-  const list = snapshot.sprints.flatMap(s => s.stages.filter(st => st.mark).map(st => `${s.name}/${st.id}`));
-  return `Run the marked stages: ${list.join(', ')}.`;
-}
-
 /**
  * The project page: draws the engine's snapshot and counts nothing itself, except N, the number of marked stages. A button or a mark box
  * hands its command to `onCommand`; starting work hands its text to `onPrompt`. The draw does not change on a click.
@@ -21,7 +15,6 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
 }) {
   const marked = snapshot.sprints.flatMap(s => s.stages).filter(s => s.mark).length;
   const empty = snapshot.sprints.length === 0;
-  const runText = runMarkedText(snapshot);
   // The stage whose Remove stage was pressed and waits for its confirm, as `sprint/stage`; a new snapshot ends the question.
   const [asking, setAsking] = useState<string | null>(null);
   useEffect(() => { setAsking(null); }, [snapshot]);
@@ -33,7 +26,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
       </div>
 
       {marked >= 1 && (
-        <button type="button" data-role="run-marked" onClick={() => onPrompt(runText)}>{`Run the marked stages (${marked})`}</button>
+        <button type="button" data-role="run-marked" onClick={() => onCommand({ name: 'run' })}>{`Run the marked stages (${marked})`}</button>
       )}
 
       {empty && (
@@ -63,7 +56,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
           </ul>
           <ol>
             {sprint.stages.map(stage => (
-              <StageRow key={stage.id} stage={stage} sprint={sprint.name} marked={marked} runText={runText} onCommand={onCommand} onPrompt={onPrompt}
+              <StageRow key={stage.id} stage={stage} sprint={sprint.name} marked={marked} onCommand={onCommand}
                 asking={asking === `${sprint.name}/${stage.id}`}
                 onAsk={() => setAsking(`${sprint.name}/${stage.id}`)}
                 onCancel={() => setAsking(null)} />
@@ -111,13 +104,11 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
   );
 }
 
-function StageRow({ stage, sprint, marked, runText, onCommand, onPrompt, asking, onAsk, onCancel }: {
+function StageRow({ stage, sprint, marked, onCommand, asking, onAsk, onCancel }: {
   stage: Stage;
   sprint: string;
   marked: number;
-  runText: string;
   onCommand: (command: PersonCommand) => void;
-  onPrompt: (text: string) => void;
   asking: boolean;
   onAsk: () => void;
   onCancel: () => void;
@@ -141,7 +132,7 @@ function StageRow({ stage, sprint, marked, runText, onCommand, onPrompt, asking,
       <button type="button" data-role="release-yes" onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>{' '}
       <button type="button" data-role="release-no" onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
       {stage.mark && (
-        <button type="button" data-role="row-run-marked" onClick={() => onPrompt(runText)}>{`Run the marked stages (${marked})`}</button>
+        <button type="button" data-role="row-run-marked" onClick={() => onCommand({ name: 'run' })}>{`Run the marked stages (${marked})`}</button>
       )}{' '}
       {asking ? (
         <>

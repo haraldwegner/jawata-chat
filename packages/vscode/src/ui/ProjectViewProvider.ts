@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import type { ProjectSource } from '@jawata/project-view';
 import { createProjectBridge, type PageToBridge } from '../project-bridge';
 import { projectPageHtml } from './projectPage';
+import { postToPage } from './ViewPort';
 
 /**
  * The project page in the Explorer: a webview that loads the built project-view bundle, and answers its messages through the bridge over the
@@ -23,7 +24,7 @@ export class ProjectViewProvider implements vscode.WebviewViewProvider {
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64url'),
     });
-    const bridge = createProjectBridge(this.source, message => { void webview.postMessage(message); });
+    const bridge = createProjectBridge(this.source, message => { postToPage(webview, message); });
     const messages = webview.onDidReceiveMessage((message: PageToBridge) => bridge.handle(message));
     webviewView.onDidDispose(() => {
       messages.dispose();

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { PersonCommand, ProjectSnapshot, Stage } from './types.js';
 
-export const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
+const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
 /** The text sent to the chat for the marked stages: their sprint/stage pairs in sprint and stage order. */
-export function runMarkedText(snapshot: ProjectSnapshot): string {
+function runMarkedText(snapshot: ProjectSnapshot): string {
   const list = snapshot.sprints.flatMap(s => s.stages.filter(st => st.mark).map(st => `${s.name}/${st.id}`));
   return `Run the marked stages: ${list.join(', ')}.`;
 }

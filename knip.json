@@ -30,6 +30,11 @@
       "entry": ["src/index.ts!"],
       "project": ["src/**/*.{ts,tsx}!"],
       "includeEntryExports": false
+    },
+    "packages/project-view": {
+      "entry": ["src/index.ts!"],
+      "project": ["src/**/*.{ts,tsx}!"],
+      "includeEntryExports": false
     }
   }
 }

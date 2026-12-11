@@ -124,3 +124,53 @@ test('(e) a failed developer stays in Hires with its lead until the same lead hi
       `THE CLAIM: the handled failed developer is not counted in its lead's Done line; the Done lines are ${JSON.stringify(leadLines)}`);
   } finally { v.dispose(); }
 });
+
+test('(f) a failed hire whose lead has ended is not in Hires and stands in Done under that lead', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', 'done'));
+    await post(v, card('fd', 'dev', 'failed', { parentPlanId: 'pm' }));
+    assert.deepEqual(planIdsIn(v, '.agents-hires'), [], 'THE CLAIM: the ended lead and its failed hire are in Hires');
+    await openDoneLines(v);
+    const shown = v.$$('.agents-done .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id'));
+    assert.ok(shown.includes('pm') && shown.includes('fd'), 'THE CLAIM: Done does not hold both the ended lead and its failed hire');
+    const leadLines = v.$$('.agents-done-lead > summary').map(s => s.textContent);
+    assert.ok(leadLines.includes('pm · pm · 1 hire · 1 failed · cost not reported'),
+      `THE CLAIM: the failed hire is not counted in its lead's Done line; the Done lines are ${JSON.stringify(leadLines)}`);
+  } finally { v.dispose(); }
+});
+
+test('(g) CONTROL a failed hire whose lead still works stays in Hires with its lead', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('fd', 'dev', 'failed', { parentPlanId: 'pm' }));
+    assert.deepEqual(planIdsIn(v, '.agents-hires'), ['pm', 'fd'], 'CONTROL: a failed hire of a working lead is no longer in Hires with its lead');
+  } finally { v.dispose(); }
+});
+
+test('(h) CONTROL a failed hire of the principal stays in Hires as today', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('fd', 'dev', 'failed'));
+    assert.deepEqual(planIdsIn(v, '.agents-hires'), ['fd'], 'CONTROL: a failed hire of the principal left Hires');
+  } finally { v.dispose(); }
+});
+
+test('(i) a failed hire leaves Hires with its lead when the lead ends later and stands in Done', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('fd', 'dev', 'failed', { parentPlanId: 'pm' }));
+    assert.deepEqual(planIdsIn(v, '.agents-hires'), ['pm', 'fd'], 'CONTROL: before the lead ends both are in Hires');
+    await post(v, card('pm', 'pm', 'done'));
+    assert.deepEqual(planIdsIn(v, '.agents-hires'), [], 'THE CLAIM: after the lead ended both still sit in Hires');
+    await openDoneLines(v);
+    const shown = v.$$('.agents-done .hire[data-plan-id]').map(r => r.getAttribute('data-plan-id'));
+    assert.ok(shown.includes('pm') && shown.includes('fd'), 'THE CLAIM: after the lead ended, Done does not hold both');
+  } finally { v.dispose(); }
+});

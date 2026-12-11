@@ -43,8 +43,10 @@ export function unshownChecks(agents: readonly HireView[], shown: readonly HireV
 }
 
 /**
- * The failed hires of the latest team that nothing has handled yet: a failed hire stays shown until the same lead hires the same seat again
- * after it (a hire later in `ran`, the list of hires that ever ran in arrival order).
+ * The failed hires of the latest team that nothing has handled yet. A failed hire is handled in one of two ways: the same lead hires the same
+ * seat again after it (a hire later in `ran`, the list of hires that ever ran in arrival order), or its lead has ended (the lead is the hire in
+ * `others` whose planId is its parentPlanId, and it is not working). A failed hire of a principal (no lead among `others`) is not handled by the
+ * second way.
  */
 export function unhandledFailed(others: readonly HireView[], ran: readonly HireView[], team: ReadonlySet<string>): Set<string> {
   const position = new Map(ran.map((h, i) => [h.planId, i]));
@@ -52,9 +54,11 @@ export function unhandledFailed(others: readonly HireView[], ran: readonly HireV
   for (const h of others) {
     if (h.state !== 'failed' || !team.has(h.planId)) { continue; }
     const at = position.get(h.planId) ?? -1;
-    const handled = others.some(o => o.planId !== h.planId && o.parentPlanId === h.parentPlanId && o.seat === h.seat
+    const lead = others.find(o => o.planId === h.parentPlanId && o.planId !== h.planId);
+    const leadEnded = lead !== undefined && !isWorking(lead);
+    const seatAgain = others.some(o => o.planId !== h.planId && o.parentPlanId === h.parentPlanId && o.seat === h.seat
       && (position.get(o.planId) ?? -1) > at);
-    if (!handled) { out.add(h.planId); }
+    if (!seatAgain && !leadEnded) { out.add(h.planId); }
   }
   return out;
 }

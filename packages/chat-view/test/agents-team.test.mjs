@@ -308,3 +308,75 @@ test('28h z42: a working card the engine never named leaves the live tree once a
     assert.ok(inTree().includes('stale'), 'once the engine names it, it is a hire like any other');
   } finally { v.dispose(); }
 });
+
+// 28hb-233: the title's finished figure counts the ended hires of the latest team, the same set Hires and Done show.
+const finishedOf = (v) => v.$('.agents-title').textContent.match(/· (\d+) finished/)?.[1];
+const planIdsIn = (v, section) => v.$$(`${section} .hire[data-plan-id]`).map(r => r.getAttribute('data-plan-id'));
+/** Opens every folded line of the Done section, so the cards it holds are in the page. */
+async function openDoneLines(v) {
+  for (const line of v.$$('.agents-done-lead')) { await v.click(line.querySelector('summary')); }
+}
+
+test('(1) 28hb-233: the title counts only the ended hires of the latest team, not the seven of an earlier run', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('run 1'));
+    for (let i = 1; i <= 7; i++) { await post(v, card(`r${i}`, 'dev', 'done')); }
+    await post(v, said('latest'));
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('d1', 'dev', 'done', { parentPlanId: 'pm' }));
+    await post(v, card('d2', 'dev', 'done', { parentPlanId: 'pm' }));
+    assert.equal(finishedOf(v), '2', `THE CLAIM: the title counts the earlier run's ended hires: ${v.$('.agents-title').textContent}`);
+  } finally { v.dispose(); }
+});
+
+test('(2) 28hb-233: the title finished figure equals the ended hires shown in Hires plus the hires in Done', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('run 1'));
+    await post(v, card('r1', 'dev', 'done'));
+    await post(v, said('latest'));
+    await post(v, card('pm', 'pm', 'running'));
+    await post(v, card('d1', 'dev', 'done', { parentPlanId: 'pm' }));
+    await post(v, card('d2', 'dev', 'done', { parentPlanId: 'pm' }));
+    await post(v, card('pm2', 'pm', 'done'));
+    await post(v, card('d3', 'dev', 'done', { parentPlanId: 'pm2' }));
+    await openDoneLines(v);
+    const endedInHires = planIdsIn(v, '.agents-hires').filter(id => id !== 'pm').length;
+    const inDone = planIdsIn(v, '.agents-done').length;
+    assert.equal(finishedOf(v), String(endedInHires + inDone),
+      `THE CLAIM: the title's finished figure is not the count Hires and Done show: ${v.$('.agents-title').textContent}`);
+  } finally { v.dispose(); }
+});
+
+test('(3) 28hb-233: a failed hire of an ended lead is counted once: the lead and the failed hire both finished, and Done shows each once', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('run 1'));
+    await post(v, card('r1', 'dev', 'done'));
+    await post(v, said('latest'));
+    await post(v, card('pm', 'pm', 'done'));
+    await post(v, card('fd', 'dev', 'failed', { parentPlanId: 'pm' }));
+    assert.equal(finishedOf(v), '2', `THE CLAIM: the failed hire of an ended lead is not counted once: ${v.$('.agents-title').textContent}`);
+    await openDoneLines(v);
+    assert.deepEqual(planIdsIn(v, '.agents-done').sort(), ['fd', 'pm'], 'CONTROL: Done shows the ended lead and its failed hire, each once');
+  } finally { v.dispose(); }
+});
+
+test('(4) 28hb-233: a later message that hired no one does not end the team: the title still counts the team\'s ended hires, the same as Hires and Done show', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, said('run 1'));
+    await post(v, card('r1', 'dev', 'done'));
+    await post(v, said('latest'));
+    await openDoneLines(v);
+    const shown = planIdsIn(v, '.agents-hires').length + planIdsIn(v, '.agents-done').length;
+    assert.equal(finishedOf(v), String(shown),
+      `THE CLAIM: the title's finished figure is not the count Hires and Done show: ${v.$('.agents-title').textContent}`);
+    assert.equal(finishedOf(v), '1', `CONTROL: the team's one ended hire is not counted once: ${v.$('.agents-title').textContent}`);
+  } finally { v.dispose(); }
+});

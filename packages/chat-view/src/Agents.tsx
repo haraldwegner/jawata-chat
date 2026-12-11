@@ -647,7 +647,8 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const [allRuns, setAllRuns] = useState(false);
   const hired = state.hires.filter(isWorking).length;
   const working = hired + (state.processing ? 1 : 0);
-  const finished = ran.length - hired;
+  // 28hb-233: the ended hires of the latest team, the same set Hires and Done show, so the three figures of the line belong to one run
+  const finished = rows.filter(r => !isWorking(r.hire)).length + done.reduce((n, g) => n + g.hires.length, 0);
   const attempts = neverStarted.length === 1 ? '1 hire never started' : `${neverStarted.length} hires never started`;
   const fold = (planId: string) => {
     const opening = !unfolded[planId];

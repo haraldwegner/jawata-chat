@@ -176,7 +176,7 @@ test('every derived file equals its derivation, and the manifest lists exactly t
   const manifest = JSON.parse(readFileSync(sessions('derived.json'), 'utf8'));
   const overlays = readdirSync(sessions('overlays')).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, '.jsonl')).sort();
   assert.deepEqual(Object.keys(manifest).sort(), overlays, 'the manifest and the overlays name the same files');
-  assert.deepEqual(overlays, ['R10.jsonl', 'R11.jsonl', 'R12.jsonl', 'R13.jsonl', 'R3.jsonl', 'R4.jsonl', 'R5.jsonl', 'R9.jsonl'], 'the derived sessions are exactly these eight: a new one is a decision, not an accident');
+  assert.deepEqual(overlays, ['R10.jsonl', 'R12.jsonl', 'R13.jsonl', 'R3.jsonl', 'R4.jsonl', 'R5.jsonl', 'R9.jsonl'], 'the derived sessions are exactly these seven (R11 is a live recording of the engine since D1a-2, not derived): a new one is a decision, not an accident');
   assert.ok(overlays.length > 0);
   for (const [file, entry] of Object.entries(manifest)) {
     const overlayText = readFileSync(sessions(entry.overlay), 'utf8');

@@ -23,18 +23,20 @@ async function connectToTheEngine(): Promise<void> {
 
 /**
  * Visual, Sprint 28h Stage 27, rows (m), (i) and (h): the chat in a real VS Code window connected through the bridge to a sandbox engine with
- * real brains (JAWATA_WINDOW_ENGINE names the engine.json engine-for-window.py wrote). Run one (JAWATA_WINDOW_STEP=1) shows the autocontinue
- * button before and after a click and after a typed "Fix", and the working line and Agent Control during and after one real hire. Run two
+ * real brains (JAWATA_WINDOW_ENGINE names the engine.json engine-for-window.py wrote). Run one (JAWATA_WINDOW_STEP=1) shows the Team / Single
+ * switch before and after a click on Team and after a typed "Fix", and the working line and Agent Control during and after one real hire. Run two
  * (JAWATA_WINDOW_STEP=2), against the same engine restarted, opens the session of run one from History and types `/`. Evidence for a person
  * to look at, not a gate; each does nothing when its step is not asked for.
  */
 suite('Visual: Stage 27 screens against a live engine', function () {
 	this.timeout(480000);
 
-	test('window run 1: the autocontinue button, a real hire in flight, then a typed Fix', async function () {
+	test('window run 1: the Team / Single switch reads Single, a click on Team makes it read Team, a real hire in flight, then a typed Fix', async function () {
 		if (process.env.JAWATA_WINDOW_STEP !== '1') { this.skip(); }
 		await connectToTheEngine();
+		// expectation: the switch reads Single (the part marked `on` is Single) before the click
 		shoot('s27-m-1-before.png');
+		// expectation: the click on the Team part sends setConfigOption `mode` = team, and the switch reads Team
 		click(130, 651);
 		await pause(1500);
 		shoot('s27-m-2-after-the-click.png');
@@ -50,7 +52,7 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 		click(920, 204);
 		await pause(1200);
 		shoot('s27-i-3-agent-control-opened.png');
-		// a typed message ends the autocontinue (his word 2026-11-17): the words "Fix", typed in the input and sent with Return
+		// a typed message is an ordinary message and does not change the mode: the switch holds as it was (Team) until the person changes it
 		click(475, 695);
 		execFileSync('xdotool', ['type', '--window', windowOfTheRun(), 'Fix']);
 		execFileSync('xdotool', ['key', '--window', windowOfTheRun(), 'Return']);
@@ -77,7 +79,7 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 		shoot('s27-h-4-slash-after-restart.png');
 	});
 
-	test('window run 3: the working line while the principal works, then autocontinue typed and ended by a typed Fix', async function () {
+	test('window run 3: the working line while the principal works, then /autocontinue typed (the switch does not change), then a typed Fix as an ordinary message', async function () {
 		if (process.env.JAWATA_WINDOW_STEP !== '3') { this.skip(); }
 		await connectToTheEngine();
 		const engine = JSON.parse(fs.readFileSync(process.env.JAWATA_WINDOW_ENGINE!, 'utf8'));
@@ -89,7 +91,7 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 			shoot(`s27-i-w-${String(n).padStart(2, '0')}.png`);
 		}
 		await pause(20000);
-		// `/autocontinue` TYPED (no click), sent with Return: the button must read on, and the typed words stay in the conversation
+		// `/autocontinue` TYPED (no click), sent with Return: an ordinary message now, so the switch must NOT change, and the typed words stay in the conversation
 		click(475, 695);
 		execFileSync('xdotool', ['type', '--window', windowOfTheRun(), '/autocontinue']);
 		await pause(800);
@@ -99,13 +101,13 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 		// a list entry taken by the first Return is sent by the second; an empty input sends nothing
 		execFileSync('xdotool', ['key', '--window', windowOfTheRun(), 'Return']);
 		await pause(15000);
-		shoot('s27-m-6-autocontinue-on.png');
-		// now a typed `Fix` while the autonomy is still on: it must end it
+		shoot('s27-m-6-after-typed-autocontinue.png');
+		// now a typed `Fix`: an ordinary message; the switch holds as it was (no mode change is expected)
 		click(475, 695);
 		execFileSync('xdotool', ['type', '--window', windowOfTheRun(), 'Fix']);
 		execFileSync('xdotool', ['key', '--window', windowOfTheRun(), 'Return']);
 		await pause(2000);
-		shoot('s27-m-7-fix-typed-while-on.png');
+		shoot('s27-m-7-fix-typed.png');
 		await pause(25000);
 		shoot('s27-m-8-after-the-typed-fix.png');
 	});

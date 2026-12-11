@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { AUTONOMY_OPTION, autonomyOf, type ChatController } from '@jawata/chat-core';
+import { MODE_OPTION, modeOf, type ChatController } from '@jawata/chat-core';
 import { getOutputChannel, getTrafficChannel, lastRecordingPath } from './utils/Logger';
 
 interface Parts {
@@ -64,12 +64,13 @@ export function chatCommands(parts: Parts): Record<string, Command> {
     setModel: askAndApply({ title: 'Set the agent model', placeHolder: 'The model id' }, modelId => ({ type: 'setModel', modelId }), parts),
 
     /**
-     * Arm or end the session's autocontinue grant, the same intent the chat's button sends (CR1). Given 'on' or 'off' it sets that; given
-     * nothing it sets the opposite of what the agent reports. It is the agent that says whether the grant is armed: this only asks.
+     * Switch the session between Team and Single: sends the other value of the engine's mode option, as the agent last reported it. A
+     * session with no engine mode option sends nothing. It is the agent that applies the change: this only asks.
      */
-    setAutonomy: async (value?: unknown) => {
-      const next = value === 'on' || value === 'off' ? value : autonomyOf(chat.snapshot().session)?.armed ? 'off' : 'on';
-      await chat.handle({ type: 'setConfigOption', configId: AUTONOMY_OPTION, value: next });
+    setTeamSingle: async () => {
+      const team = modeOf(chat.snapshot().session);
+      if (!team) { return; }
+      await chat.handle({ type: 'setConfigOption', configId: MODE_OPTION, value: team.team ? 'single' : 'team' });
     },
 
     /**

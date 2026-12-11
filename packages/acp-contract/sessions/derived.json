@@ -4,11 +4,6 @@
     "overlay": "overlays/R10.json",
     "overlaySha256": "5b03379cabcc75a9319583c311aab14f870f10aa15330836406cc5abf97ef17f"
   },
-  "R11.jsonl": {
-    "source": "bases/model.jsonl",
-    "overlay": "overlays/R11.json",
-    "overlaySha256": "ca1d249d077ab8ff213f7b6bbc626fcb6e6fe861c88c72238f31f4a4145dbe31"
-  },
   "R12.jsonl": {
     "source": "bases/hires.jsonl",
     "overlay": "overlays/R12.json",

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AUTONOMY_OPTION, autonomyOf, type ViewIntent, type ViewState } from '@jawata/chat-core/view';
-import { AutonomyButton, PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
+import { MODE_OPTION, modeOf, type ViewIntent, type ViewState } from '@jawata/chat-core/view';
+import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 
@@ -245,7 +245,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     return true;
   };
 
-  const autonomy = session ? autonomyOf(session) : null;
+  const mode = session ? modeOf(session) : null;
   const brain = principalBrainOf(session);
 
   /** A picture pasted into the field is attached; anything else is pasted as usual. */
@@ -314,7 +314,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       ) : null}
       <div className="input-toolbar">
         <div className="picker-row">
-          {autonomy ? <AutonomyButton armed={autonomy.armed} onPress={value => send({ type: 'setConfigOption', configId: AUTONOMY_OPTION, value })} /> : null}
+          {mode ? <ModeSwitch team={mode.team} onPress={value => send({ type: 'setConfigOption', configId: MODE_OPTION, value })} /> : null}
           <button className="tool-btn" disabled={disabled} title="Attach a file or picture to your next message. You can also paste a screenshot into the field." onClick={() => send({ type: 'chooseFiles' })}>+</button>
           <button className="tool-btn" disabled={disabled} title="Lists the seats and skills you can start. Typing / does the same." onClick={openList}>/</button>
           <button className="tool-btn" disabled={disabled} title="Opens the btw panel on the right, a separate conversation with its own agent. This one goes on and is not told. Ctrl+Alt+S."

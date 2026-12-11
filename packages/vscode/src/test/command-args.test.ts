@@ -1,4 +1,6 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ChatController } from '@jawata/chat-core';
 import { chatCommands } from '../commands';
@@ -34,15 +36,30 @@ suite('Commands take their arguments', () => {
 		assert.deepStrictEqual(did, [['open', 's-42']]);
 	});
 
-	test('setAutonomy takes on or off, and with nothing asks for the opposite of what the agent reports', async () => {
+	test('setTeamSingle sends the other value of the engine mode option: single when it reads team, team when it reads single', async () => {
 		const { chat, did } = fakeChat();
-		const reporting = (value: string) => ({ ...chat, snapshot: () => ({ session: { configOptions: [{ id: 'autonomy', type: 'select', currentValue: value, options: [] }] } }) }) as unknown as ChatController;
-		await commands(chat).setAutonomy('on');
-		await commands(chat).setAutonomy('off');
-		await commands(reporting('off')).setAutonomy();
-		await commands(reporting('on')).setAutonomy();
-		const intent = (value: string) => ['handle', { type: 'setConfigOption', configId: 'autonomy', value }];
-		assert.deepStrictEqual(did, [intent('on'), intent('off'), intent('on'), intent('off')]);
+		const reporting = (value: string) => ({ ...chat, snapshot: () => ({ session: { configOptions: [{ id: 'mode', type: 'select', currentValue: value, options: [{ value: 'team' }, { value: 'single' }] }] } }) }) as unknown as ChatController;
+		await commands(reporting('team')).setTeamSingle();
+		await commands(reporting('single')).setTeamSingle();
+		const intent = (value: string) => ['handle', { type: 'setConfigOption', configId: 'mode', value }];
+		assert.deepStrictEqual(did, [intent('single'), intent('team')]);
+	});
+
+	test('setTeamSingle sends nothing when the session has no engine mode option', async () => {
+		const { chat, did } = fakeChat();
+		const bare = { ...chat, snapshot: () => ({ session: { configOptions: [{ id: 'autonomy', type: 'select', currentValue: 'on', options: [] }] } }) } as unknown as ChatController;
+		await commands(bare).setTeamSingle();
+		assert.deepStrictEqual(did, []);
+	});
+
+	test('package.json holds jawataChat.setTeamSingle on ctrl+alt+a, with no setAutonomy left and jawataChat.setMode untouched', () => {
+		const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'));
+		const key = pkg.contributes.keybindings.find((k: { command: string }) => k.command === 'jawataChat.setTeamSingle');
+		assert.ok(key, 'a keybinding for jawataChat.setTeamSingle');
+		assert.strictEqual(key.key, 'ctrl+alt+a');
+		assert.ok(pkg.contributes.commands.some((c: { command: string; title: string }) => c.command === 'jawataChat.setTeamSingle' && c.title === 'jawata chat: Team or Single'));
+		assert.ok(!JSON.stringify(pkg).includes('setAutonomy'), 'no setAutonomy left in package.json');
+		assert.ok(pkg.contributes.commands.some((c: { command: string; title: string }) => c.command === 'jawataChat.setMode' && c.title === 'jawata chat: Set Agent Mode'));
 	});
 
 	test('askSide takes the question and sends it to the side panel; the chat is left where it is, and nothing is asked', async () => {

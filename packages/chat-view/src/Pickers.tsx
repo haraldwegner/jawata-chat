@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEscape } from './escape.js';
-import { AUTONOMY_OPTION, type ViewIntent, type ViewSession } from '@jawata/chat-core/view';
+import { MODE_OPTION, type ViewIntent, type ViewSession } from '@jawata/chat-core/view';
 
 /** The option that holds the principal's brain, sent by the agent with the session. */
 const PRINCIPAL_BRAIN = 'principal-brain';
@@ -89,17 +89,21 @@ export function PrincipalBrainPicker({ brain, open, onToggle, send, className }:
   );
 }
 
-/** The autocontinue switch: pressed means the agent reports the grant armed; pressing sends the opposite value and waits for the agent's word. */
-export function AutonomyButton({ armed, onPress }: { armed: boolean; onPress: (next: 'on' | 'off') => void }) {
-  return (
-    <button className={'autonomy-btn' + (armed ? ' armed' : '')} data-config-id={AUTONOMY_OPTION} aria-pressed={armed}
-      title={armed
-        ? 'Autocontinue is on: the agent goes on from one checkpoint to the next by itself. Press to end it.'
-        : 'Autocontinue is off: the agent stops at each checkpoint. Press to let it go on by itself.'}
-      onClick={e => { e.stopPropagation(); onPress(armed ? 'off' : 'on'); }}>
-      <span className="picker-icon">{armed ? '⏵⏵' : '⏸'}</span>
-      <span className="picker-label">{armed ? 'Autocontinue on' : 'Autocontinue off'}</span>
-    </button>
-  );
+/** What the switch says on hover: the mock-up's words, copied (28i-S27-ux-workflow-control-mockup-v2.html, the `switch` element). */
+const MODE_TITLE = 'Team: jawata hands the work to its agents (project manager, chief engineers, developers, testers). Single: main does the work alone and hires nobody. Holds until you change it. A marked range runs in both.';
+
+/**
+ * The Team / Single switch: two parts, the one in use marked. Pressing the unmarked part sends its value, once; the mark moves only when the
+ * agent answers with the new value, so a press alone shows nothing changed.
+ */
+export function ModeSwitch({ team, onPress }: { team: boolean; onPress: (value: 'team' | 'single') => void }) {
+  const part = (value: 'team' | 'single', label: string) => {
+    const on = team === (value === 'team');
+    return (
+      <button type="button" className={'switch-part' + (on ? ' on' : '')} aria-pressed={on}
+        onClick={e => { e.stopPropagation(); if (!on) { onPress(value); } }}>{label}</button>
+    );
+  };
+  return <span className="switch" title={MODE_TITLE} data-config-id={MODE_OPTION}>{part('team', 'Team')}{part('single', 'Single')}</span>;
 }
 

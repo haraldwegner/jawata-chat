@@ -20,12 +20,12 @@ test('R1: the page is told a prompt and a streamed answer', async () => check('R
 test('R2: the page is told a tool call and its outcome', async () => check('R2', await played('R2')));
 test('R3: the page is told the grouped command list', async () => check('R3', await played('R3')));
 test('R7: the page is told two proposals, one allowed and one failed', async () => check('R7', await played('R7')));
-test('R11: the page is told the autocontinue option armed and ended, as the agent answered', async () => {
+test('R11: the page is told the mode option set to team and back to single, as the agent answered', async () => {
   const c = chatOn('R11');
   try {
     await c.sessions.connectToAgent('agent');
-    await c.port.deliver({ type: 'setConfigOption', configId: 'autonomy', value: 'on' });
-    await c.port.deliver({ type: 'setConfigOption', configId: 'autonomy', value: 'off' });
+    await c.port.deliver({ type: 'setConfigOption', configId: 'mode', value: 'team' });
+    await c.port.deliver({ type: 'setConfigOption', configId: 'mode', value: 'single' });
     await new Promise(r => setTimeout(r, 100));
     check('R11', c.port.toView);
   } finally { c.dispose(); }

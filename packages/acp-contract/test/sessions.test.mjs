@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { checkLevel1, promoteRecording, readSession } from '../dist/index.js';
+import { checkLevel1, isEngineModeOption, promoteRecording, readSession } from '../dist/index.js';
 
 const path = (rel) => new URL(rel, import.meta.url);
 const session = (name) => readSession(path(`../sessions/${name}.jsonl`));
@@ -76,14 +76,22 @@ test('R5 (shape only): one option for the principal\'s brain, and the change nam
   assert.equal(s.find((l) => l.msg.method === 'session/set_config_option').msg.params.configId, 'principal-brain');
 });
 
-test('R11 (shape only): the mode option is set to team by a change, the answer shows team, then it is set back to single and the answer shows single', () => {
+test('R11 (live, the engine\'s own traffic): a new session reads single, the mode option is set to team by a change, the answer shows team, then it is set back to single and the answer shows single', () => {
   const s = session('R11');
+  assert.deepEqual(checkLevel1(s), [], 'the engine\'s own traffic passes the Level-1 check');
+  // live: the first answer is the jawata engine's own, and its new session already carries the mode option, reading single
+  const hello = s.find((l) => l.dir === 'recv' && l.msg.result?.agentInfo);
+  assert.equal(hello?.msg.result.agentInfo.name, 'jawata', 'the recording is the engine\'s, not a derived one');
+  const created = s.find((l) => l.dir === 'recv' && l.msg.result?.sessionId);
+  assert.equal(created.msg.result.configOptions.find(isEngineModeOption)?.currentValue, 'single', 'a new session reads single');
   const changes = s.filter((l) => l.dir === 'send' && l.msg.method === 'session/set_config_option');
   assert.deepEqual(changes.map((l) => [l.msg.params.configId, l.msg.params.value]), [['mode', 'team'], ['mode', 'single']]);
   for (const change of changes) {
     const answer = s.find((l) => l.dir === 'recv' && l.msg.id === change.msg.id);
     assert.ok(answer, `change ${change.msg.id} is answered`);
-    assert.equal(answer.msg.result.configOptions.find((o) => o.id === 'mode')?.currentValue, change.msg.params.value, 'the answer carries the mode option with the value just set');
+    const mode = answer.msg.result.configOptions.find((o) => o.id === 'mode');
+    assert.ok(isEngineModeOption(mode), 'the answer\'s mode entry is the engine\'s Team/Single option');
+    assert.equal(mode.currentValue, change.msg.params.value, 'the answer carries the mode option with the value just set');
   }
 });
 

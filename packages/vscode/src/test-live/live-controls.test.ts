@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { JawataChatApi } from '../extension';
+import { modeOf } from '@jawata/chat-core/view';
 
 /**
  * Sprint 28h S17, rows R4, R5, R12 and R13 against a real agent: after one real turn in which the agent hires a seat, the chat's own controls
@@ -63,13 +64,14 @@ suite('Live agent controls', () => {
 		found.principalBrain = options.find(o => o.id === 'principal-brain');
 		assert.ok(found.principalBrain, 'the session offers the principal brain option');
 
-		// the arm switch of plan-execution mode (CR1): the select option `autonomy`, set on and off by the person's channel
-		found.autonomyBefore = chat.snapshot().session?.configOptions?.find(o => o.id === 'autonomy');
-		assert.ok(found.autonomyBefore, 'the session offers the autonomy option');
-		await chat.handle({ type: 'setConfigOption', configId: 'autonomy', value: 'on' });
-		found.autonomyOn = await waitFor('autonomy on', () => chat.snapshot().session?.configOptions?.find(o => o.id === 'autonomy' && o.currentValue === 'on'));
-		await chat.handle({ type: 'setConfigOption', configId: 'autonomy', value: 'off' });
-		found.autonomyOff = await waitFor('autonomy off', () => chat.snapshot().session?.configOptions?.find(o => o.id === 'autonomy' && o.currentValue === 'off'));
+		// the Team / Single switch of plan-execution mode (D1d): the select option `mode` (values team, then single), set by the person's channel
+		found.modeBefore = modeOf(chat.snapshot().session);
+		assert.ok(found.modeBefore, 'the session offers the mode option');
+		assert.strictEqual((found.modeBefore as { team: boolean }).team, false, 'a new session reads single');
+		await chat.handle({ type: 'setConfigOption', configId: 'mode', value: 'team' });
+		found.modeTeam = await waitFor('mode team', () => modeOf(chat.snapshot().session)?.team === true);
+		await chat.handle({ type: 'setConfigOption', configId: 'mode', value: 'single' });
+		found.modeSingle = await waitFor('mode single', () => modeOf(chat.snapshot().session)?.team === false);
 
 		// the agent's list of its sessions (R6): this conversation is among them
 		await chat.handle({ type: 'listSessions' });

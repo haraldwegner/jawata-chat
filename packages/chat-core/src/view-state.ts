@@ -160,7 +160,8 @@ export interface TranscriptTurn {
   text: string;
 }
 
-/** The hire states that still work (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). The one declaration of the working rule. */
+/** The hire states that still work (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). The one declaration of the working rule.
+ * @public the hire-states test imports it from the compiled module to pin the list against the contract's states; it is not part of the view surface. */
 export const WORKING_HIRE_STATES: readonly string[] = ['running', 'compacting', 'stalled'];
 
 /** Whether a hire still works: its state is one of {@link WORKING_HIRE_STATES}. */

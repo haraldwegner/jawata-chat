@@ -76,16 +76,14 @@ test('R5 (shape only): one option for the principal\'s brain, and the change nam
   assert.equal(s.find((l) => l.msg.method === 'session/set_config_option').msg.params.configId, 'principal-brain');
 });
 
-test('R11 (shape only): the autonomy option is armed by a change, the answer shows on, then it is ended and the answer shows off', () => {
+test('R11 (shape only): the mode option is set to team by a change, the answer shows team, then it is set back to single and the answer shows single', () => {
   const s = session('R11');
   const changes = s.filter((l) => l.dir === 'send' && l.msg.method === 'session/set_config_option');
-  assert.deepEqual(changes.map((l) => [l.msg.params.configId, l.msg.params.value]), [['autonomy', 'on'], ['autonomy', 'off']]);
-  const states = s.filter((l) => l.dir === 'recv' && l.msg.result?.configOptions).map((l) => l.msg.result.configOptions.find((o) => o.id === 'autonomy').currentValue);
-  assert.deepEqual(states, ['off', 'on', 'off'], 'off at the start, on after the first change, off after the second');
+  assert.deepEqual(changes.map((l) => [l.msg.params.configId, l.msg.params.value]), [['mode', 'team'], ['mode', 'single']]);
   for (const change of changes) {
     const answer = s.find((l) => l.dir === 'recv' && l.msg.id === change.msg.id);
     assert.ok(answer, `change ${change.msg.id} is answered`);
-    assert.equal(answer.msg.result.configOptions.find((o) => o.id === 'autonomy').currentValue, change.msg.params.value, 'the answer echoes the value set');
+    assert.equal(answer.msg.result.configOptions.find((o) => o.id === 'mode')?.currentValue, change.msg.params.value, 'the answer carries the mode option with the value just set');
   }
 });
 

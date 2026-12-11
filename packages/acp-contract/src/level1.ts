@@ -66,11 +66,23 @@ export const BRAIN_LIST_METHOD = '_jawata/brains';
 export const PRINCIPAL_BRAIN_OPTION_ID = 'principal-brain';
 
 /**
- * CR1 (provisional until 28h's D19 names the field): whether the session's autocontinue grant is armed is one select option, `autonomy`,
- * with the values `off` and `on`. A plain ACP config option, so a host that knows nothing of jawata shows it as it shows any selector.
+ * The engine's `mode` option (28i step 1.5, no longer provisional): whether the person has main lead and hire (`team`) or main
+ * works alone with its own shell and editors (`single`). A plain ACP select, so a host that knows nothing of jawata shows it as it
+ * shows any selector. The values are in the engine's order.
  */
-export const AUTONOMY_OPTION_ID = 'autonomy';
-export const AUTONOMY_VALUES = ['off', 'on'] as const;
+export const MODE_OPTION_ID = 'mode';
+export const MODE_VALUES = ['team', 'single'] as const;
+
+/**
+ * Whether an option is the engine's Team/Single `mode` option, told apart by its values: a select with id `mode`
+ * whose values are exactly team then single. Claude's permission `mode` (default, acceptEdits, plan, auto,
+ * bypassPermissions) carries the same id and is not this option.
+ */
+export function isEngineModeOption(option: unknown): boolean {
+  const o = option as { id?: unknown; type?: unknown; options?: unknown } | null | undefined;
+  if (!o || o.id !== MODE_OPTION_ID || o.type !== 'select' || !Array.isArray(o.options)) { return false; }
+  return o.options.map((c: { value?: unknown }) => c?.value).join(',') === MODE_VALUES.join(',');
+}
 
 const HIRE_FIELDS: Record<keyof HireMeta, 'string' | 'number'> = {
   planId: 'string', seat: 'string', name: 'string', brain: 'string', model: 'string', state: 'string',
@@ -179,14 +191,16 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
         if (o.category !== 'model') { out.push(`${at}: option ${o.id}: category is ${JSON.stringify(o.category)}, not "model"`); }
         if (o.type !== 'select') { out.push(`${at}: option ${o.id}: type is ${JSON.stringify(o.type)}, not "select"`); }
       }
-      if (o?.id === AUTONOMY_OPTION_ID) {
-        if (o.type !== 'select') { out.push(`${at}: option ${AUTONOMY_OPTION_ID}: type is ${JSON.stringify(o.type)}, not "select"`); }
+      // Claude's permission `mode` carries the same id but none of team or single: it is not checked here.
+      const isEngine = Array.isArray(o?.options) && o.options.some((c: { value?: unknown }) => c?.value === 'team' || c?.value === 'single');
+      if (o?.id === MODE_OPTION_ID && isEngine) {
+        if (o.type !== 'select') { out.push(`${at}: option ${MODE_OPTION_ID}: type is ${JSON.stringify(o.type)}, not "select"`); }
         const values = (Array.isArray(o.options) ? o.options : []).map((c: { value?: unknown }) => c?.value);
-        if (values.join(',') !== AUTONOMY_VALUES.join(',')) {
-          out.push(`${at}: option ${AUTONOMY_OPTION_ID}: values are ${JSON.stringify(values)}, not ${JSON.stringify(AUTONOMY_VALUES)}`);
+        if (values.join(',') !== MODE_VALUES.join(',')) {
+          out.push(`${at}: option ${MODE_OPTION_ID}: values are ${JSON.stringify(values)}, not ${JSON.stringify(MODE_VALUES)}`);
         }
-        if (!(AUTONOMY_VALUES as readonly unknown[]).includes(o.currentValue)) {
-          out.push(`${at}: option ${AUTONOMY_OPTION_ID}: currentValue ${JSON.stringify(o.currentValue)} is not one of ${AUTONOMY_VALUES.join(', ')}`);
+        if (!(MODE_VALUES as readonly unknown[]).includes(o.currentValue)) {
+          out.push(`${at}: option ${MODE_OPTION_ID}: currentValue ${JSON.stringify(o.currentValue)} is not one of ${MODE_VALUES.join(', ')}`);
         }
       }
     }

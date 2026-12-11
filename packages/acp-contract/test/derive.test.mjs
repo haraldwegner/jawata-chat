@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkLevel1, hireViolations, deriveSession, formatSession, parseSession, readSession } from '../dist/index.js';
+import { checkLevel1, hireViolations, deriveSession, formatSession, parseSession, readSession, isEngineModeOption } from '../dist/index.js';
 
 const sessions = (p) => fileURLToPath(new URL(`../sessions/${p}`, import.meta.url));
 const R1 = () => readSession(sessions('R1.jsonl'));
@@ -98,30 +98,71 @@ test('seatModels makes one model option per seat and points a recorded change at
   assert.equal(out[1].msg.params.configId, 'principal-brain');
 });
 
-test('autonomy adds the off/on option, points the recorded change at it and shows the new value in the answer', () => {
+test('mode adds the single/team option, points the recorded change at it and shows the new value in the answer', () => {
   const opts = () => [{ id: 'model', category: 'model', type: 'select', currentValue: 'a', options: [] }];
   const base = parseSession([
     JSON.stringify({ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { sessionId: 's', configOptions: opts() } } }),
     JSON.stringify({ dir: 'send', msg: { jsonrpc: '2.0', id: 2, method: 'session/set_config_option', params: { sessionId: 's', configId: 'model', value: 'b' } } }),
     JSON.stringify({ dir: 'recv', msg: { jsonrpc: '2.0', id: 2, result: { configOptions: opts() } } }),
   ].join('\n'));
-  const out = deriveSession(base, [{ op: 'autonomy', select: 'on' }]);
-  const before = out[0].msg.result.configOptions.find((o) => o.id === 'autonomy');
+  const out = deriveSession(base, [{ op: 'mode', select: 'team' }]);
+  const before = out[0].msg.result.configOptions.find((o) => o.id === 'mode');
   assert.equal(before.type, 'select');
-  assert.equal(before.currentValue, 'off');
-  assert.deepEqual(before.options.map((c) => c.value), ['off', 'on']);
-  assert.equal(out[1].msg.params.configId, 'autonomy');
-  assert.equal(out[1].msg.params.value, 'on');
-  assert.equal(out[2].msg.result.configOptions.find((o) => o.id === 'autonomy').currentValue, 'on', 'the answer to the change shows the new value');
+  assert.equal(before.currentValue, 'single');
+  assert.deepEqual(before.options.map((c) => c.value), ['team', 'single']);
+  assert.equal(out[1].msg.params.configId, 'mode');
+  assert.equal(out[1].msg.params.value, 'team');
+  assert.equal(out[2].msg.result.configOptions.find((o) => o.id === 'mode').currentValue, 'team', 'the answer to the change shows the new value');
 });
 
-test('Level 1 refuses an autonomy option that is not an off/on select holding one of its own values', () => {
+test('Level 1 refuses a mode option that is not a team/single select holding one of its own values', () => {
   const line = (o) => ({ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { configOptions: [o] } } });
-  const good = { id: 'autonomy', name: 'Autocontinue', type: 'select', currentValue: 'off', options: [{ value: 'off', name: 'Off' }, { value: 'on', name: 'On' }] };
+  const good = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'single', options: [{ value: 'team', name: 'Team' }, { value: 'single', name: 'Single' }] };
   assert.deepEqual(checkLevel1([line(good)]), []);
-  assert.match(checkLevel1([line({ ...good, type: 'boolean' })])[0], /autonomy.*type/);
-  assert.match(checkLevel1([line({ ...good, currentValue: 'maybe' })])[0], /autonomy.*currentValue/);
-  assert.match(checkLevel1([line({ ...good, options: [{ value: 'off', name: 'Off' }] })])[0], /autonomy.*values/);
+  assert.match(checkLevel1([line({ ...good, type: 'boolean' })])[0], /mode.*type/);
+  assert.match(checkLevel1([line({ ...good, currentValue: 'maybe' })])[0], /mode.*currentValue/);
+  assert.match(checkLevel1([line({ ...good, options: [{ value: 'team', name: 'Team' }] })])[0], /mode.*values/, 'values missing single are refused');
+  assert.match(checkLevel1([line({ ...good, options: [{ value: 'single', name: 'Single' }, { value: 'team', name: 'Team' }] })])[0], /mode.*values/, 'values in the wrong order are refused');
+});
+
+test('a recording whose answer carries both an autonomy row and a mode row passes Level 1, and one with no mode option passes', () => {
+  const autonomy = { id: 'autonomy', name: 'Autocontinue', type: 'select', currentValue: 'off', options: [{ value: 'off', name: 'Off' }, { value: 'on', name: 'On' }] };
+  const mode = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'single', options: [{ value: 'team', name: 'Team' }, { value: 'single', name: 'Single' }] };
+  const answer = (...options) => ({ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { configOptions: options } } });
+  assert.deepEqual(checkLevel1([answer(autonomy, mode)]), []);
+  assert.deepEqual(checkLevel1([answer({ id: 'model', category: 'model', type: 'select', currentValue: 'a', options: [] })]), []);
+});
+
+test("Claude's permission mode alone passes Level 1: a mode option offering default, acceptEdits, plan, auto and bypassPermissions is not the engine's and is not checked", () => {
+  const permission = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'default', options: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((v) => ({ value: v, name: v })) };
+  assert.deepEqual(checkLevel1([{ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { configOptions: [permission] } } }]), []);
+});
+
+test("a derived mode op replaces a base mode option that Claude carries: the derived answer holds one mode option, the engine's, single before and team after", () => {
+  const permission = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'default', options: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((v) => ({ value: v, name: v })) };
+  const opts = () => [{ id: 'model', category: 'model', type: 'select', currentValue: 'a', options: [] }, permission];
+  const base = parseSession([
+    JSON.stringify({ dir: 'recv', msg: { jsonrpc: '2.0', id: 1, result: { sessionId: 's', configOptions: opts() } } }),
+    JSON.stringify({ dir: 'send', msg: { jsonrpc: '2.0', id: 2, method: 'session/set_config_option', params: { sessionId: 's', configId: 'model', value: 'b' } } }),
+    JSON.stringify({ dir: 'recv', msg: { jsonrpc: '2.0', id: 2, result: { configOptions: opts() } } }),
+  ].join('\n'));
+  const out = deriveSession(base, [{ op: 'mode', select: 'team' }]);
+  const first = out[0].msg.result.configOptions.filter((o) => o.id === 'mode');
+  assert.equal(first.length, 1, 'one mode option, not two');
+  assert.deepEqual(first[0].options.map((c) => c.value), ['team', 'single'], 'the engine\'s values');
+  assert.equal(first[0].currentValue, 'single', 'single before the change');
+  assert.equal(out[2].msg.result.configOptions.find((o) => o.id === 'mode').currentValue, 'team', 'team after the change');
+});
+
+test('isEngineModeOption is true for the engine\'s mode entry and false for Claude\'s permission mode, an autonomy select, a boolean mode, and null or undefined', () => {
+  const engine = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'single', options: [{ value: 'team', name: 'Team' }, { value: 'single', name: 'Single' }] };
+  const permission = { id: 'mode', name: 'Mode', type: 'select', currentValue: 'default', options: ['default', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'].map((v) => ({ value: v, name: v })) };
+  assert.equal(isEngineModeOption(engine), true);
+  assert.equal(isEngineModeOption(permission), false);
+  assert.equal(isEngineModeOption({ id: 'autonomy', type: 'select', currentValue: 'off', options: [{ value: 'off', name: 'Off' }, { value: 'on', name: 'On' }] }), false);
+  assert.equal(isEngineModeOption({ ...engine, type: 'boolean' }), false);
+  assert.equal(isEngineModeOption(null), false);
+  assert.equal(isEngineModeOption(undefined), false);
 });
 
 test('insertAfter adds lines after a base line, by base index', () => {

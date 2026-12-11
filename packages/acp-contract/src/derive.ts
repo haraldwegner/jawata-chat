@@ -1,4 +1,4 @@
-import { AUTONOMY_OPTION_ID, AUTONOMY_VALUES, checkLevel1, COMMAND_GROUPS, META_GROUP, PRINCIPAL_BRAIN_OPTION_ID, type CommandGroup } from './level1.js';
+import { MODE_OPTION_ID, checkLevel1, COMMAND_GROUPS, META_GROUP, PRINCIPAL_BRAIN_OPTION_ID, type CommandGroup } from './level1.js';
 import type { RecordedLine } from './recording.js';
 
 /**
@@ -14,8 +14,8 @@ export type Op =
   | { op: 'commandGroups'; seat: string[]; utility: string[]; default: CommandGroup }
   /** Replace the model option with the option that says which brain the principal runs on (D53 (c)). */
   | { op: 'principalBrain' }
-  /** Add the `autonomy` option (off at first), and make the recorded model change the person setting it to `select`; the answer shows the new value (CR1). */
-  | { op: 'autonomy'; select: 'on' | 'off'; /** Add a second exchange after the answer: the person sets it back to off. */ ends?: boolean }
+  /** Add the `mode` option (single at first, as a new session reads it), and make the recorded model change the person setting it to `select`; the answer shows the new value. */
+  | { op: 'mode'; select: 'team' | 'single'; /** Add a second exchange after the answer: the person sets it back to single. */ ends?: boolean }
   /** After the last line, open a second session with the same agent and ask it `question`; it answers `answer` (the side thread, CR3). */
   | { op: 'side'; question: string; answer: string };
 
@@ -44,12 +44,23 @@ function setAt(line: RecordedLine, path: (string | number)[], value: unknown): v
 /** The id of the second session a `side` op opens; fixed so that the derived file is the same each time. */
 const SIDE_SESSION_ID = 'side-session-0001';
 
-function autonomyOption(current: string): unknown {
+function modeOption(current: string): unknown {
   return {
-    id: AUTONOMY_OPTION_ID, name: 'Autocontinue', type: 'select', currentValue: current,
-    description: 'Whether the agent goes on from one checkpoint to the next by itself.',
-    options: [{ value: 'off', name: 'Off' }, { value: 'on', name: 'On' }],
+    id: MODE_OPTION_ID, name: 'Mode', type: 'select', currentValue: current,
+    description: 'team: main leads and hires; single: main works with its own shell and editors. Only you change it, and it holds until you do. Messages you type do not change it.',
+    options: [{ value: 'team', name: 'Team' }, { value: 'single', name: 'Single' }],
   };
+}
+
+/**
+ * The engine's mode entry replaces any base option with id `mode`: real Claude recordings carry Claude's permission
+ * mode under that id, and the derived recording models the engine, whose mode is Team/Single. The entry takes the
+ * base option's place; with none, it is added at the end.
+ */
+function withEngineMode(options: any[], entry: unknown): any[] {
+  const at = options.findIndex((o) => o?.id === MODE_OPTION_ID);
+  if (at < 0) { return [...options, entry]; }
+  return options.flatMap((o, i) => (o?.id !== MODE_OPTION_ID ? [o] : i === at ? [entry] : []));
 }
 
 function mapOptions(line: RecordedLine, f: (options: any[]) => any[]): void {
@@ -89,13 +100,13 @@ export function deriveSession(base: RecordedLine[], ops: Op[]): RecordedLine[] {
           l.msg.params.configId = PRINCIPAL_BRAIN_OPTION_ID;
         }
       }
-    } else if (op.op === 'autonomy') {
-      let value: string = AUTONOMY_VALUES[0];
+    } else if (op.op === 'mode') {
+      let value: string = 'single';
       let asked: RecordedLine | undefined;
       for (const l of lines) {
-        mapOptions(l, (options) => (options.some((o) => o.id === AUTONOMY_OPTION_ID) ? options : [...options, autonomyOption(value)]));
+        mapOptions(l, (options) => withEngineMode(options, modeOption(value)));
         if (l.dir === 'send' && l.msg.method === 'session/set_config_option' && l.msg.params?.configId === 'model') {
-          l.msg.params.configId = AUTONOMY_OPTION_ID;
+          l.msg.params.configId = MODE_OPTION_ID;
           l.msg.params.value = op.select;
           value = op.select;
           asked = l;
@@ -103,13 +114,13 @@ export function deriveSession(base: RecordedLine[], ops: Op[]): RecordedLine[] {
       }
       if (op.ends && asked) {
         const answerAt = lines.findIndex((l) => l.dir === 'recv' && l.msg.id === asked!.msg.id && Array.isArray(l.msg.result?.configOptions));
-        if (answerAt < 0) { throw new Error('derive: autonomy: the change has no answer carrying the options'); }
+        if (answerAt < 0) { throw new Error('derive: mode: the change has no answer carrying the options'); }
         const again = clone(asked);
         again.msg.id = 90;
-        again.msg.params.value = 'off';
+        again.msg.params.value = 'single';
         const answer = clone(lines[answerAt]!);
         answer.msg.id = 90;
-        answer.msg.result.configOptions.find((o: { id: string }) => o.id === AUTONOMY_OPTION_ID).currentValue = 'off';
+        answer.msg.result.configOptions.find((o: { id: string }) => o.id === MODE_OPTION_ID).currentValue = 'single';
         inserts.set(answerAt, [...(inserts.get(answerAt) ?? []), again, answer]);
       }
     }

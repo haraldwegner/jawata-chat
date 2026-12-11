@@ -2,8 +2,8 @@
   "base": "bases/model.jsonl",
   "ops": [
     {
-      "op": "autonomy",
-      "select": "on",
+      "op": "mode",
+      "select": "team",
       "ends": true
     }
   ]

@@ -4,7 +4,7 @@ import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, View
 import { Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
-import { doneGroups, splitObservers, unhandledFailed } from './team-sections.js';
+import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
 import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
@@ -349,7 +349,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
             </summary>
             {observers.map(o => (
               <div className="hire-observer" key={o.planId} title="One check an observer made of this agent's work, with its state and what it cost">
-                {[o.name || o.seat, STATE_LABELS[o.state] ?? o.state, ...(o.costUsd !== undefined ? [costOf(o.costUsd)] : [])].join(' · ')}
+                {[`check on ${hire.name || hire.seat}`, STATE_LABELS[o.state] ?? o.state, ...(o.costUsd !== undefined ? [costOf(o.costUsd)] : [])].join(' · ')}
               </div>
             ))}
           </details>
@@ -687,6 +687,11 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
           ))}
         </details>
       ) : null}
+      {unshownChecks(agents, others).map(o => (
+        <div className="hire-observer-alone" key={o.planId} title="A check on an agent that is not shown in this panel: one check an observer made, with its state and what it cost">
+          {['observer check', STATE_LABELS[o.state] ?? o.state, ...(o.costUsd !== undefined ? [costOf(o.costUsd)] : [])].join(' · ')}
+        </div>
+      ))}
       {done.length > 0 ? (
         <div className="agents-done">
           <div className="agents-done-title" title={`${done.length === 1 ? 'One lead' : `${done.length} leads`} listed. The ended agents of the latest team, grouped by the agent that hired them; a folded line gives its count, its failed hires and what they cost.`}>Done (this run)</div>

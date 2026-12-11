@@ -34,6 +34,15 @@ export function splitObservers(agents: readonly HireView[]): { others: HireView[
 }
 
 /**
+ * The observers whose agent is not among the shown hires, or that name no agent: each is drawn alone as `observer check`, never under a
+ * blank name and never dropped (28hb-227).
+ */
+export function unshownChecks(agents: readonly HireView[], shown: readonly HireView[]): HireView[] {
+  const ids = new Set(shown.map(h => h.planId));
+  return agents.filter(h => h.seat === 'observer' && (h.parentPlanId === undefined || !ids.has(h.parentPlanId)));
+}
+
+/**
  * The failed hires of the latest team that nothing has handled yet: a failed hire stays shown until the same lead hires the same seat again
  * after it (a hire later in `ran`, the list of hires that ever ran in arrival order).
  */

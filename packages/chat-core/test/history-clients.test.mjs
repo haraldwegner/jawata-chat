@@ -37,7 +37,8 @@ test('the page is told the client each listed session was had in', async () => {
     await c.port.deliver({ type: 'listSessions' });
     const listed = c.port.toView.find(m => m.type === 'sessionList');
     assert.deepEqual(listed.sessions.map(s => [s.sessionId, s.client]), [['cc-1', 'claude-code'], ['j-1', 'jawata-agent']]);
-    assert.equal(listed.nextCursor, '2026-11-16T19:51:00Z');
+    // 28hb-228: the cursor is the core's own position (this window's workspace first); the agent's cursor travels inside it
+    assert.equal(JSON.parse(listed.nextCursor).agentCursor, '2026-11-16T19:51:00Z');
   } finally { c.dispose(); }
 });
 

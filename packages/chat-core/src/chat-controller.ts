@@ -9,6 +9,26 @@ import { VIEW_CONTRACT_VERSION, isViewIntent, type Disposable, type ViewIntent, 
 import type { PromptImage } from './session-manager.js';
 import { hireFromEntry, initialViewState, reduce, reduceAll, type ViewState } from './view-state.js';
 
+/** One session as the agent lists it. */
+type ListedSession = Awaited<ReturnType<ChatSessions['listSessions']>>['sessions'][number];
+
+/**
+ * Where a History list stands. `own`: the agent's list filtered to this window's workspace; `rest`: the agent's whole list. Each
+ * phase has its own agent cursor, and `shown` holds the sessions already told to the page, so a session is never told twice.
+ */
+interface ListPosition { phase: 'own' | 'rest'; agentCursor?: string; shown: string[] }
+
+/** The cursor the page holds, read back; a cursor that is not one of ours starts the list again. */
+function readPosition(cursor?: string): ListPosition {
+  if (cursor) {
+    try {
+      const p = JSON.parse(cursor) as Partial<ListPosition>;
+      if (p.phase === 'own' || p.phase === 'rest') { return { phase: p.phase, agentCursor: p.agentCursor, shown: Array.isArray(p.shown) ? p.shown : [] }; }
+    } catch { /* not ours: the list starts again */ }
+  }
+  return { phase: 'own', shown: [] };
+}
+
 /** What the person does to the conversation shown: it waits while that conversation is being reopened. */
 const ACTS_ON_THE_CONVERSATION: ReadonlySet<ViewIntent['type']> = new Set(['sendPrompt', 'sendNow', 'setMode', 'setModel', 'setConfigOption', 'chooseBrain']);
 
@@ -68,7 +88,7 @@ export class ChatController {
   constructor(
     private readonly sessions: ChatSessions,
     private readonly updates: AgentUpdates,
-    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier'>,
+    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier' | 'settings'>,
     readonly flow: ConversationFlow,
   ) {
     this.historyRead = this.readInputHistory();
@@ -696,6 +716,10 @@ export class ChatController {
     }
   }
 
+  /**
+   * Cancel the turn of the active session. Declared deviation (4; pinned by test/deviations.test.mjs): it acts on the
+   * active session only, never on a session a request names, and with no active session it sends nothing to the agent.
+   */
   private async cancelTurn(): Promise<void> {
     const sessionId = this.sessions.getActiveSessionId();
     if (!sessionId) { return; }
@@ -719,6 +743,11 @@ export class ChatController {
    * The agent asks for a decision. A proposal (a request that carries a diff) is put to the person in
    * the chat, with the choices the agent offered, and waits for the answer. Nothing else asks: the
    * first choice that allows is taken, since no per-edit permission is the rule.
+   *
+   * Declared deviations (28i-C14-9; pinned by test/deviations.test.mjs):
+   * (1) A proposal is put to the active chat whichever session the request names: request.sessionId is not read.
+   * (2) With no page attached, a proposal waits unanswered until a page is seated and is shown it, or until the turn
+   *     is cancelled or the chat cleared, which answers it 'cancelled'.
    */
   private askPermission(request: RequestPermissionRequest): Promise<RequestPermissionResponse> {
     const diffs = (request.toolCall?.content ?? []).flatMap(c => (c.type === 'diff' ? [{ path: c.path, oldText: c.oldText, newText: c.newText }] : []));
@@ -786,12 +815,15 @@ export class ChatController {
     return this.port !== undefined && this.portIsPage;
   }
 
-  /** Ask the agent which sessions it has and tell the page; the chat keeps no list of its own. */
+  /**
+   * Ask the agent which sessions it has and tell the page; the chat keeps no list of its own. This window's workspace comes first: the
+   * agent's list is asked with the workspace as its filter until that is exhausted, then without a filter, leaving out what was shown.
+   */
   private async listSessions(cursor?: string, show = false): Promise<void> {
     try {
-      const page = await this.sessions.listSessions(AGENT_KEY, cursor ? { cursor } : {});
+      const page = await this.orderedPage(readPosition(cursor));
       this.post({
-        type: 'sessionList', append: cursor !== undefined, nextCursor: page.nextCursor ?? null,
+        type: 'sessionList', append: cursor !== undefined, nextCursor: page.next ? JSON.stringify(page.next) : null,
         sessions: page.sessions.map(s => ({ sessionId: s.sessionId, title: s.title, updatedAt: s.updatedAt, client: metaOf(s, 'jawata/client'), clientName: metaOf(s, 'jawata/clientName') })),
         ...(show ? { show: true } : {}),
       });
@@ -801,7 +833,35 @@ export class ChatController {
     }
   }
 
-  /** Ask the agent for a hired agent's transcript and tell the page; if it cannot be had, that agent's row is told (a turn of role 'missing'), not the person in the chat. */
+  /**
+   * The next sessions in order: the agent's pages in the phase the position is in, leaving out sessions already shown. A phase that
+   * gives nothing new moves on within the same call, so a page is never empty while more is to come.
+   */
+  private async orderedPage(start: ListPosition): Promise<{ sessions: ListedSession[]; next: ListPosition | null }> {
+    const workspace = this.host.settings.workspaceCwd();
+    let at = start;
+    for (;;) {
+      const current = at;
+      const own = current.phase === 'own';
+      const answer = await this.sessions.listSessions(AGENT_KEY, {
+        ...(own ? { cwd: workspace } : {}),
+        ...(current.agentCursor ? { cursor: current.agentCursor } : {}),
+      });
+      const fresh = answer.sessions.filter(s => !current.shown.includes(s.sessionId));
+      const shown = [...current.shown, ...fresh.map(s => s.sessionId)];
+      const next: ListPosition | null = answer.nextCursor ? { phase: current.phase, agentCursor: answer.nextCursor, shown }
+        : own ? { phase: 'rest', shown }
+        : null;
+      if (fresh.length > 0 || next === null) { return { sessions: fresh, next }; }
+      at = next;
+    }
+  }
+
+  /**
+   * Ask the agent for a hired agent's transcript and tell the page; if it cannot be had, that agent's row is told (a turn of role 'missing'), not the person in the chat.
+   * Declared deviation (4; pinned by test/deviations.test.mjs): it reads the active session's transcript only, and with no active session it sends nothing to the agent.
+   * Deviation (3), addressed: a transcript that cannot be had is told on the agent's row, so the pane does not stay at Loading.
+   */
   private async openTranscript(planId: string): Promise<void> {
     const sessionId = this.sessions.getActiveSessionId();
     if (!sessionId) { return; }

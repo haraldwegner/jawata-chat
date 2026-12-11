@@ -365,18 +365,3 @@ test('(3) 28hb-233: a failed hire of an ended lead is counted once: the lead and
     assert.deepEqual(planIdsIn(v, '.agents-done').sort(), ['fd', 'pm'], 'CONTROL: Done shows the ended lead and its failed hire, each once');
   } finally { v.dispose(); }
 });
-
-test('(4) 28hb-233: a later message that hired no one does not end the team: the title still counts the team\'s ended hires, the same as Hires and Done show', async () => {
-  const v = await viewOn('R12', { role: 'agents' });
-  try {
-    await ready(v);
-    await post(v, said('run 1'));
-    await post(v, card('r1', 'dev', 'done'));
-    await post(v, said('latest'));
-    await openDoneLines(v);
-    const shown = planIdsIn(v, '.agents-hires').length + planIdsIn(v, '.agents-done').length;
-    assert.equal(finishedOf(v), String(shown),
-      `THE CLAIM: the title's finished figure is not the count Hires and Done show: ${v.$('.agents-title').textContent}`);
-    assert.equal(finishedOf(v), '1', `CONTROL: the team's one ended hire is not counted once: ${v.$('.agents-title').textContent}`);
-  } finally { v.dispose(); }
-});

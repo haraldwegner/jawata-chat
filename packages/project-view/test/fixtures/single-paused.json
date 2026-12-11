@@ -1,0 +1,220 @@
+{
+  "closed" : [
+    {
+      "sprint" : "28j",
+      "stage" : "1"
+    }
+  ],
+  "fileState" : "plans folder",
+  "format" : 1,
+  "history" : [
+    {
+      "arguments" : {
+        "sprint" : "28j",
+        "stage" : "1"
+      },
+      "at" : "2026-12-11T09:01:00Z",
+      "channel" : "HOST",
+      "hash" : "bf4a961f7688bf0bbaf58765a52f917ed89c24f434fd4007a829cfb1a39a458d",
+      "name" : "mark"
+    },
+    {
+      "arguments" : {
+        "sprint" : "28j",
+        "stage" : "4"
+      },
+      "at" : "2026-12-11T09:02:00Z",
+      "channel" : "HOST",
+      "hash" : "7311741cf891a093f37a7a383b3f85afba47ff84f9b490e1db74c207d8946c89",
+      "name" : "mark"
+    },
+    {
+      "arguments" : { },
+      "at" : "2026-12-11T09:03:00Z",
+      "channel" : "HOST",
+      "hash" : "6cf114ea4238b98cc25fd943a858857705e6305f2a27b0ced0ced69f96101cca",
+      "name" : "run"
+    }
+  ],
+  "notInTheRecordYet" : {
+    "count" : 0,
+    "plans" : [ ]
+  },
+  "plansFolder" : "/home/me/fixture/single-paused/plans",
+  "pushState" : {
+    "commit" : "",
+    "reason" : "no plans repository handed over",
+    "state" : "not published"
+  },
+  "releases" : [
+    {
+      "sprint" : "28j",
+      "stage" : "3",
+      "state" : "waiting"
+    },
+    {
+      "sprint" : "28j",
+      "stage" : "5",
+      "state" : "waiting"
+    }
+  ],
+  "run" : {
+    "chat" : "chat-1",
+    "mode" : "single",
+    "paused" : true
+  },
+  "sprints" : [
+    {
+      "name" : "28j",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SIGN_OFF",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "DESIGN",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "PLAN",
+          "state" : "NOT_STARTED"
+        }
+      ],
+      "stages" : [
+        {
+          "bar" : {
+            "entered" : 4,
+            "passed" : 4
+          },
+          "checkpoint" : "",
+          "id" : "1",
+          "mark" : true,
+          "order" : 0,
+          "origin" : "from the plan",
+          "plans" : [
+            {
+              "entered" : 4,
+              "id" : "plan-fixture-01",
+              "name" : "the record of the stages",
+              "passed" : 4
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The record of the stages"
+        },
+        {
+          "bar" : {
+            "entered" : 6,
+            "passed" : 2
+          },
+          "checkpoint" : "",
+          "id" : "2",
+          "mark" : false,
+          "order" : 1,
+          "origin" : "his words: \"I see how far each stage is\"",
+          "plans" : [
+            {
+              "entered" : 6,
+              "id" : "plan-fixture-02",
+              "name" : "the page shows the bar",
+              "passed" : 2
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : true,
+          "title" : "The page shows the bar"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 1",
+          "id" : "3",
+          "mark" : false,
+          "order" : 2,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person marks stages on the page",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The mark of a stage"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "4",
+          "mark" : true,
+          "order" : 3,
+          "origin" : "finding 28j-007",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The to-do list of the sprint"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 2",
+          "id" : "5",
+          "mark" : false,
+          "order" : 4,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person releases it",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The release of the sprint"
+        }
+      ]
+    }
+  ],
+  "waitingForYou" : [ ]
+}

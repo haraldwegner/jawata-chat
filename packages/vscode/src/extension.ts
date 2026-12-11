@@ -11,6 +11,7 @@ import { createVscodeHost } from './host/vscodeHost';
 import { version as extensionVersion } from '../package.json';
 import { StatusBar } from './ui/StatusBar';
 import { ChatPanel } from './ui/ChatPanel';
+import { AgentsPanel } from './ui/AgentsPanel';
 import { ChatWebviewProvider } from './ui/ChatWebviewProvider';
 import { PageSwitch } from './ui/PageSwitch';
 import { WebviewViewPort } from './ui/ViewPort';
@@ -106,6 +107,13 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     host.onDidShow?.(shown);
   };
 
+  /** Agent Control's page, the same in the side panel and in the editor tab: one mount, one chat connection. */
+  const mountAgents = (host: PageHost): void => {
+    host.webview.onDidReceiveMessage((message: EditorTheme) => { if (message?.type === 'editorTheme') { void saveEditorTheme(message); } });
+    chat.attachPanel(new WebviewViewPort(host));
+  };
+  const agentsPanel = new AgentsPanel(context.extensionUri, mountAgents);
+
   // the project page's source: the window's one connection to the engine, through the chat's own sessions; a prompt goes to the chat, shown first
   const projectSource = createProjectSource({
     request: (method, params) => sessionManager.request(method, params),
@@ -134,10 +142,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     }),
     ...(['left', 'right', 'bottom'] as const).map(place => vscode.window.registerWebviewViewProvider(
       VIEW_OF[place], new ChatWebviewProvider(context.extensionUri, host => (place === 'left' ? mountLeft(host) : pages.mount(place, host))), { webviewOptions: { retainContextWhenHidden: true } })),
-    vscode.window.registerWebviewViewProvider('jawata-agents-view', new ChatWebviewProvider(context.extensionUri, host => {
-      host.webview.onDidReceiveMessage((message: EditorTheme) => { if (message?.type === 'editorTheme') { void saveEditorTheme(message); } });
-      chat.attachPanel(new WebviewViewPort(host));
-    }, 'agents'), { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewViewProvider('jawata-agents-view', new ChatWebviewProvider(context.extensionUri, mountAgents, 'agents'), { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand('jawataChat.openAgentControl', () => agentsPanel.open()),
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),

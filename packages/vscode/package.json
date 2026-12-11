@@ -191,6 +191,10 @@
       {
         "command": "jawataChat.openRecording",
         "title": "jawata chat: Open Session Recording"
+      },
+      {
+        "command": "jawataChat.openAgentControl",
+        "title": "jawata chat: Open Agent Control in Editor"
       }
     ],
     "menus": {

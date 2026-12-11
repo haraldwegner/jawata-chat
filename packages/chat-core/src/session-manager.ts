@@ -640,7 +640,11 @@ function snapshotOf(session: SessionInfo | undefined): SessionInfo | undefined {
 /** A file as the prompt carries it: a link the agent can read, which every agent accepts. */
 function fileLink(path: string): ContentBlock {
   const slashed = path.replace(/\\/g, '/');
-  const uri = 'file://' + encodeURI(slashed.startsWith('/') ? slashed : '/' + slashed);
+  // each segment is escaped on its own, so '#', '?' and '%' in a name stay part of the name; a drive letter keeps its colon
+  const uri = 'file://' + (slashed.startsWith('/') ? slashed : '/' + slashed)
+    .split('/')
+    .map(segment => (/^[A-Za-z]:$/.test(segment) ? segment : encodeURIComponent(segment)))
+    .join('/');
   return { type: 'resource_link', uri, name: slashed.split('/').pop() || path };
 }
 

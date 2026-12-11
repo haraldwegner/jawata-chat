@@ -160,8 +160,11 @@ export interface TranscriptTurn {
   text: string;
 }
 
-/** Whether a hire still works: it is running, compacting, or stalled (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). */
-export const isWorking = (hire: HireView): boolean => hire.state === 'running' || hire.state === 'compacting' || hire.state === 'stalled';
+/** The hire states that still work (the engine says stalled when it has shown no sign of life for five minutes and stops it at the second ceiling). The one declaration of the working rule. */
+export const WORKING_HIRE_STATES: readonly string[] = ['running', 'compacting', 'stalled'];
+
+/** Whether a hire still works: its state is one of {@link WORKING_HIRE_STATES}. */
+export const isWorking = (hire: HireView): boolean => WORKING_HIRE_STATES.includes(hire.state);
 
 /** Whether the hire ran at all: a hire the engine refused before a brain started is an attempt, not an agent (28h z42). */
 export const everRan = (hire: HireView): boolean => hire.state !== 'refused' && hire.state !== 'unnamed';

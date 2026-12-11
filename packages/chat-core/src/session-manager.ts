@@ -502,6 +502,24 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
 
   // --- reading ---
 
+  /**
+   * Send a request on the window's one connection, through the link of the active session's agent. Used by the project plug of
+   * packages/vscode (its production caller arrives in D2a). Rejects, sending nothing, when no session is active or no link is up.
+   */
+  async request<Response = unknown>(method: string, params?: unknown): Promise<Response> {
+    const active = this.table.active;
+    if (!active) { throw new Error('The chat is not connected yet: no session is active.'); }
+    const link = this.supply.linkOf(active.agentId);
+    if (!link) { throw new Error(`No connection for agent: ${active.agentId}`); }
+    return link.request<Response>(method, params);
+  }
+
+  /** True when there is an active session whose agent link is up. Used by the project plug of packages/vscode (production caller in D2a). */
+  isConnected(): boolean {
+    const active = this.table.active;
+    return !!active && !!this.supply.linkOf(active.agentId);
+  }
+
   getSession(sessionId: string): SessionInfo | undefined { return snapshotOf(this.table.get(sessionId)); }
   getActiveSession(): SessionInfo | undefined { return snapshotOf(this.table.active); }
   getActiveSessionId(): string | null { return this.table.activeSessionId; }

@@ -4,7 +4,7 @@ import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, View
 import { StatusMark, Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
-import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
+import { doneGroups, endedOutcome, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
 import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
@@ -362,7 +362,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
         {/* 28hb-96: the figures after the control are cut with an ellipsis in a span of their own, so the line itself hides nothing and the control's open menu is seen */}
         <span className="hire-figures-rest">
-        {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{STATE_LABELS[hire.state] ?? hire.state}</span>
+        {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{endedOutcome(hire) ?? STATE_LABELS[hire.state] ?? hire.state}</span>
         {!everRan(hire) ? null : <>{dot}<span className="hire-time" title="How long this agent has been at it">{elapsed(workingMs)}</span></>}
         {hire.tokens > 0 ? <>{dot}<span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span></> : null}
         {hire.costUsd !== undefined
@@ -604,7 +604,11 @@ function doneLine(group: DoneGroup): string {
   const cost = group.unreported === 0 ? costOf(group.cost)
     : group.unreported === hires ? 'cost not reported'
     : `${costOf(group.cost)} and ${group.unreported} not reported`;
-  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${group.failed} failed · ${cost}`;
+  // 28hb-235: a hire whose check did not pass and that left work is counted as not proven, not failed; the rest of the failed keep the word
+  const notProven = group.hires.filter(h => endedOutcome(h) !== undefined).length;
+  const failedWord = notProven === 0 ? `${group.failed} failed`
+    : [`${notProven} not proven`, ...(group.failed > notProven ? [`${group.failed - notProven} failed`] : [])].join(' · ');
+  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${failedWord} · ${cost}`;
 }
 
 /**

@@ -2,6 +2,19 @@
 import { isWorking } from '@jawata/chat-core/view';
 import type { HireView } from '@jawata/chat-core/view';
 
+/** The engine's reason when a check did not pass: `checks: N of M passed` (HireReport.endedBecause). */
+const CHECK_REASON = /checks: \d+ of \d+ passed/;
+
+/**
+ * The outcome word of an ended hire the chat can tell from the fields it reads (28hb-235): a failed hire whose engine check did not pass and
+ * that changed files is `not proven, work kept`. Any other hire keeps its own word (undefined): the engine gives no context-limit reason, so
+ * the chat cannot tell a limit end from a failed check, and a hire that changed nothing is not called `nothing done` on that basis.
+ */
+export function endedOutcome(hire: HireView): string | undefined {
+  if (hire.state !== 'failed') { return undefined; }
+  return (hire.changedFileCount ?? 0) > 0 && CHECK_REASON.test(hire.endedBecause ?? '') ? 'not proven, work kept' : undefined;
+}
+
 /** One lead's ended hires of the latest team, as the Done (this run) section lists them. */
 export interface DoneGroup {
   /** The planId of the lead the hires were hired under; undefined for the principal. */

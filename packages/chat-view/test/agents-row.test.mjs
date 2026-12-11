@@ -229,7 +229,7 @@ test('28h Stage 27 (i), the ux look: a hire that has reported no tokens shows no
   } finally { v.dispose(); }
 });
 
-test('z97 an opened hire that still works is asked again for its calls while its card does not change, and one that has ended is not', async () => {
+test('z97 an opened hire that still works is asked again when a call of it arrives, not on a clock', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
@@ -246,11 +246,16 @@ test('z97 an opened hire that still works is asked again for its calls while its
     assert.equal(asked('p-run'), 1);
     assert.equal(asked('p-done'), 1);
     await act(async () => { await sleep(3000); });
-    assert.equal(asked('p-run'), 2, 'asked again with no change of the card');
+    assert.equal(asked('p-run'), 1, 'CLAIM: no clock: a working hire whose card and calls did not change is not asked again');
     assert.equal(asked('p-done'), 1, 'control: an ended hire is not asked again');
     await act(async () => { v.port.post({ type: 'hireTranscript', planId: 'p-run', turns: [{ role: 'tool', text: 'Read Foo.java' }] }); });
     assert.deepEqual(lines('p-run'), ['Read Foo.java'], 'its call shows while it is still running');
     assert.doesNotMatch(v.$('.hire[data-plan-id="p-run"]').textContent, /No calls recorded/);
+    // the engine's list of running hires brings a new call for the opened hire: its card changes, so it is asked again
+    await act(async () => { v.port.post({ type: 'teamTruth', running: [{ planId: 'p-run', name: 'Greta', seat: 'developer', task: 'Edit Foo', brief: 'Edit Foo', brain: 'claude', model: '',
+      parentPlanId: '', elapsedMs: 1000, facts: { state: 'working', sinceSeconds: 3 }, calls: ['run_tests FirstTest'], answers: [] }] }); });
+    assert.equal(asked('p-run'), 2, 'CLAIM: asked again when a call of it arrives on the engine\'s list');
+    assert.equal(asked('p-done'), 1, 'control: the ended hire is still not asked again');
   } finally { v.dispose(); }
 });
 

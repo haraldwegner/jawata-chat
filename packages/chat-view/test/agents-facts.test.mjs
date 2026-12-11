@@ -80,12 +80,46 @@ test('unfolded, a running agent lists the calls the engine keeps, each jawata ca
     await v.settle(() => v.$('.hire[data-plan-id="plan-dev"] .hire-call-answered'));
     const dev = v.$('.hire[data-plan-id="plan-dev"]');
     assert.deepEqual([...dev.querySelectorAll('.hire-turn.tool')].map(e => e.querySelector('summary')?.textContent ?? e.textContent),
-      ['run_tests FirstTest → 13 tests, 1 failed', 'search_symbols HireRegistry', 'run_tests LeadLoopTest'],
+      ['✓run_tests FirstTest → 13 tests, 1 failed', 'search_symbols HireRegistry', 'run_tests LeadLoopTest'],
       'THE CLAIM: the answer stands under the call the engine tied it to, and the run_tests call still running shows none');
     assert.equal(dev.querySelector('.hire-call-answered .hire-answer-input').textContent, 'Input: {"scope":"LeadLoopTest"}');
     assert.equal(dev.querySelector('.hire-call-answered .hire-answer').textContent, 'Answer: {"summary":{"total":13,"failed":1}}');
     assert.equal(dev.querySelector('[data-section="answers"]'), null, 'C1b U2: the answers are no separate list');
   } finally { v.dispose(); }
+});
+
+// 28hb-2c I1: an answered engine call carries the status mark the principal's calls carry, first in its summary
+const answeredCall = async (answers) => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('pm', 'pm', { name: 'Ines', enginePlan: 'plan-pm' }));
+    await team(v, [row('plan-dev', 'Greta', 'developer', { state: 'working', sinceSeconds: 5 },
+      { parentPlanId: 'plan-pm', calls: ['run_tests FirstTest', 'search_symbols HireRegistry'], answers })]);
+    await v.click(v.$('.hire[data-plan-id="plan-dev"] .hire-fold'));
+    await v.settle(() => v.$('.hire[data-plan-id="plan-dev"] .hire-turn.tool'));
+    return v.$('.hire[data-plan-id="plan-dev"]');
+  } finally { v.dispose(); }
+};
+
+test('I1 (a): an answered engine call in an unfolded running agent shows one completed mark, first in its summary', async () => {
+  const dev = await answeredCall([{ tool: 'run_tests', answer: '{"summary":{"total":13,"failed":0}}', callIndex: 0 }]);
+  const summary = dev.querySelector('.hire-call-answered summary');
+  assert.equal(summary.firstElementChild?.className, 'tc-icon completed', 'THE CLAIM: the answered call has no status mark first in its summary');
+  assert.equal(summary.firstElementChild.textContent, '✓');
+  assert.equal(dev.querySelectorAll('.tc-icon').length, 1, 'exactly one mark: the search with no answer draws none');
+});
+
+test('I1 (b): an engine call whose answer starts with failed: shows one failed mark, first in its summary', async () => {
+  const dev = await answeredCall([{ tool: 'run_tests', answer: 'failed: the engine refused the call', callIndex: 0 }]);
+  const summary = dev.querySelector('.hire-call-answered summary');
+  assert.equal(summary.firstElementChild?.className, 'tc-icon failed', 'THE CLAIM: a failed answer does not draw the failed mark');
+  assert.equal(summary.firstElementChild.textContent, '✗');
+});
+
+test('I1 (c): a call with no answer draws no status mark', async () => {
+  const dev = await answeredCall([]);
+  assert.equal(dev.querySelectorAll('.tc-icon').length, 0, 'CONTROL: a call the engine has no answer for drew a mark, but its state is unknown');
 });
 
 test('C1b A9: while an agent works, the principal\'s row offers Ask the team, which sends the principal the ask', async () => {

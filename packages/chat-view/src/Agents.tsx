@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
+import { callSignal, everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
 import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
-import { Tool } from './Calls.js';
+import { StatusMark, Tool } from './Calls.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
 import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
@@ -146,9 +146,6 @@ function stopWords(hire: HireView, hires: readonly HireView[]): string {
   return under === 0 ? `Ends ${who}. The other agents go on.`
     : `Ends ${who} and the ${under} agent${under === 1 ? '' : 's'} working under it. Agents outside it go on.`;
 }
-
-/** How often an opened agent that still works is asked again for its calls: the engine sends its card only when it starts, stalls and ends (28h z97). */
-const TRANSCRIPT_POLL_SECONDS = 2;
 
 /** One tree level of the panel: the fold column (14px) and the gap after it (4px), as in the agreed mockup (28h-bugfixes D4). */
 const FOLD_COLUMN_PX = 18;
@@ -298,7 +295,7 @@ function EngineCalls({ calls, answers }: { calls: readonly string[]; answers: re
         const a = paired[i];
         return a ? (
           <details className="hire-turn tool hire-call-answered" key={i}>
-            <summary title="A jawata call: open it to see its input and the whole answer jawata gave">{c}<span className="hire-answer-short">{` → ${readableAnswer(a)}`}</span></summary>
+            <summary title="A jawata call: open it to see its input and the whole answer jawata gave"><StatusMark status={a.answer.startsWith('failed:') ? 'failed' : 'completed'} />{c}<span className="hire-answer-short">{` → ${readableAnswer(a)}`}</span></summary>
             {a.input ? <div className="hire-answer-input"><span className="hire-brief-label">Input:</span> <code>{a.input}</code></div> : null}
             <div className="hire-answer"><span className="hire-brief-label">Answer:</span> <code>{a.answer}</code></div>
           </details>
@@ -319,9 +316,9 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
   const engineCalls = hire.calls ?? [];
   // The agent's own figures arrive with its tool calls, so between them the clock runs here.
   const seconds = useRunningSeconds(isWorking(hire));
-  // An opened agent that works is asked again whenever its card changes, so the calls it has made so far show (28h D57 (i)); the first ask
-  // is the fold's own.
-  const card = `${hire.state}/${hire.elapsedMs}/${hire.tokens}/${isWorking(hire) ? Math.floor(seconds / TRANSCRIPT_POLL_SECONDS) : 'ended'}`;
+  // An opened agent is asked again when its card changes or a call of it arrives (the signal of callSignal), so the calls it has made so far
+  // show (28h D57 (i), z97); the first ask is the fold's own. Not on a clock.
+  const card = `${hire.state}/${hire.elapsedMs}/${hire.tokens}/${callSignal(hire)}`;
   const firstCard = useRef(card);
   useEffect(() => {
     if (!unfolded) { firstCard.current = card; return; }

@@ -41,13 +41,18 @@ function ToolBody({ tool }: { tool: ToolCallView }) {
   );
 }
 
+/** A call's state as a mark: its symbol, and the word for it as the mouseover. The principal's calls and a hire's answered calls both draw it. */
+export function StatusMark({ status }: { status: ToolCallView['status'] }) {
+  return <span className={'tc-icon ' + status} title={STATUS_WORDS[status] ?? status}>{STATUS_ICON[status] ?? '…'}</span>;
+}
+
 /** One tool call as one line: its kind, its state and its title; opened, what went in, what it changed and what came out. */
 export function Tool({ tool }: { tool: ToolCallView }) {
   return (
     <details className="tool-call-inline" id={'tc-' + tool.toolCallId}>
       <summary title="Click to see what went into this call and what came out">
         <span className="tc-kind" aria-hidden>{KIND_ICON[tool.kind] ?? KIND_ICON.other}</span>
-        <span className={'tc-icon ' + tool.status} title={STATUS_WORDS[tool.status] ?? tool.status}>{STATUS_ICON[tool.status] ?? '…'}</span>
+        <StatusMark status={tool.status} />
         <span className="tc-title">{tool.title || 'Tool Call'}</span>
         {targetOf(tool) ? <span className="tc-target">{targetOf(tool)}</span> : null}
       </summary>

@@ -167,6 +167,17 @@ export const WORKING_HIRE_STATES: readonly string[] = ['running', 'compacting', 
 /** Whether a hire still works: its state is one of {@link WORKING_HIRE_STATES}. */
 export const isWorking = (hire: HireView): boolean => WORKING_HIRE_STATES.includes(hire.state);
 
+/**
+ * What changes when a call of a hire arrives (28hb-2c I2): the number of its calls, the last of them, the number of its answers and its current
+ * call, as the engine's list lays them on the card. The seconds of the facts are left out, so the signal moves with a call and not with a clock.
+ * A hire with none of them gives the same text every time.
+ */
+export function callSignal(hire: HireView): string {
+  const calls = hire.calls ?? [];
+  const last = calls.length > 0 ? calls[calls.length - 1] : '';
+  return [calls.length, last, (hire.answers ?? []).length, hire.facts?.currentCall ?? ''].join('|');
+}
+
 /** Whether the hire ran at all: a hire the engine refused before a brain started is an attempt, not an agent (28h z42). */
 export const everRan = (hire: HireView): boolean => hire.state !== 'refused' && hire.state !== 'unnamed';
 

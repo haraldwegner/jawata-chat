@@ -1,0 +1,424 @@
+{
+  "closed" : [
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "1"
+    },
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "2a"
+    }
+  ],
+  "fileState" : "plans folder",
+  "format" : 1,
+  "history" : [
+    {
+      "arguments" : {
+        "sprint" : "28h-bugfixes",
+        "stage" : "2b"
+      },
+      "at" : "2026-12-11T09:01:00Z",
+      "channel" : "HOST",
+      "hash" : "bf4a961f7688bf0bbaf58765a52f917ed89c24f434fd4007a829cfb1a39a458d",
+      "name" : "mark"
+    }
+  ],
+  "notInTheRecordYet" : {
+    "count" : 0,
+    "plans" : [ ]
+  },
+  "plansFolder" : "/home/me/fixture/stages-28h-bugfixes/plans",
+  "pushState" : {
+    "commit" : "",
+    "reason" : "no plans repository handed over",
+    "state" : "not published"
+  },
+  "releases" : [
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "2a",
+      "state" : "ready"
+    },
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "2b",
+      "state" : "waiting"
+    },
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "3",
+      "state" : "waiting"
+    },
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "4",
+      "state" : "waiting"
+    }
+  ],
+  "run" : {
+    "chat" : null,
+    "mode" : "team",
+    "paused" : false
+  },
+  "sprints" : [
+    {
+      "name" : "28h-bugfixes",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SIGN_OFF",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "DESIGN",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "PLAN",
+          "state" : "NOT_STARTED"
+        }
+      ],
+      "stages" : [
+        {
+          "bar" : {
+            "entered" : 3,
+            "passed" : 3
+          },
+          "checkpoint" : "",
+          "id" : "1",
+          "mark" : false,
+          "order" : 0,
+          "origin" : "from the plan",
+          "plans" : [
+            {
+              "entered" : 3,
+              "id" : "plan-fixture-01",
+              "name" : "hires report back",
+              "passed" : 3
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "Hires report back to their lead"
+        },
+        {
+          "bar" : {
+            "entered" : 4,
+            "passed" : 2
+          },
+          "checkpoint" : "",
+          "id" : "1a",
+          "mark" : false,
+          "order" : 1,
+          "origin" : "his words: \"the card must say who is working\"",
+          "plans" : [
+            {
+              "entered" : 4,
+              "id" : "plan-fixture-02",
+              "name" : "the card names the hire",
+              "passed" : 2
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : true,
+          "title" : "The card names the hire that works"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 1",
+          "id" : "1b",
+          "mark" : false,
+          "order" : 2,
+          "origin" : "finding 28hb-041",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "A stopped hire leaves no card behind"
+        },
+        {
+          "bar" : {
+            "entered" : 5,
+            "passed" : 5
+          },
+          "checkpoint" : "",
+          "id" : "2a",
+          "mark" : false,
+          "order" : 3,
+          "origin" : "from the plan",
+          "plans" : [
+            {
+              "entered" : 5,
+              "id" : "plan-fixture-03",
+              "name" : "stop ends the tree",
+              "passed" : 5
+            }
+          ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person sees the stop at once",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "Stop ends the hire and its tree"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "2a_2",
+          "mark" : false,
+          "order" : 4,
+          "origin" : "finding 28hb-058",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "Stop answers each stopped agent by name"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "2b",
+          "mark" : true,
+          "order" : 5,
+          "origin" : "his words: \"I choose who answers me\"",
+          "plans" : [ ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person sees the choice",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The principal chooses its brain"
+        },
+        {
+          "bar" : {
+            "entered" : 5,
+            "passed" : 3
+          },
+          "checkpoint" : "",
+          "id" : "2b_0",
+          "mark" : false,
+          "order" : 6,
+          "origin" : "finding 28hb-072",
+          "plans" : [
+            {
+              "entered" : 5,
+              "id" : "plan-fixture-04",
+              "name" : "the choice survives",
+              "passed" : 3
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : true,
+          "title" : "The choice survives a restart"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "2b_1",
+          "mark" : false,
+          "order" : 7,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The choice shows in the list of brains"
+        },
+        {
+          "bar" : {
+            "entered" : 2,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 2",
+          "id" : "2b_2",
+          "mark" : false,
+          "order" : 8,
+          "origin" : "finding 28hb-079",
+          "plans" : [
+            {
+              "entered" : 2,
+              "id" : "plan-fixture-05",
+              "name" : "a brain that is gone",
+              "passed" : 0
+            }
+          ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : true,
+          "title" : "A brain that is gone is named"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "2c",
+          "mark" : false,
+          "order" : 9,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The models of a brain are listed"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "2d",
+          "mark" : false,
+          "order" : 10,
+          "origin" : "finding 28hb-091",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "A model pick is held to the seat's rule"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 3",
+          "id" : "2e",
+          "mark" : false,
+          "order" : 11,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The consult panel keeps its own rule"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "3",
+          "mark" : false,
+          "order" : 12,
+          "origin" : "his words: \"one place where I see the whole sprint\"",
+          "plans" : [ ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person sees the page",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The record of the project"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "checkpoint 4",
+          "id" : "4",
+          "mark" : false,
+          "order" : 13,
+          "origin" : "from the plan",
+          "plans" : [ ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person releases it",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The release of the sprint"
+        }
+      ]
+    }
+  ],
+  "waitingForYou" : [
+    {
+      "sprint" : "28h-bugfixes",
+      "stage" : "2a",
+      "state" : "ready"
+    }
+  ]
+}

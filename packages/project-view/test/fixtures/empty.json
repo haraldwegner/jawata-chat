@@ -1,0 +1,24 @@
+{
+  "closed" : [ ],
+  "fileState" : "plans folder",
+  "format" : 1,
+  "history" : [ ],
+  "notInTheRecordYet" : {
+    "count" : 0,
+    "plans" : [ ]
+  },
+  "plansFolder" : "/home/me/fixture/empty/plans",
+  "pushState" : {
+    "commit" : "",
+    "reason" : "no plans repository handed over",
+    "state" : "not published"
+  },
+  "releases" : [ ],
+  "run" : {
+    "chat" : null,
+    "mode" : "team",
+    "paused" : false
+  },
+  "sprints" : [ ],
+  "waitingForYou" : [ ]
+}

@@ -1,0 +1,169 @@
+{
+  "closed" : [
+    {
+      "sprint" : "28j",
+      "stage" : "1"
+    }
+  ],
+  "fileState" : "plans folder",
+  "format" : 1,
+  "history" : [
+    {
+      "arguments" : {
+        "sprint" : "28j",
+        "stage" : "1"
+      },
+      "at" : "2026-12-11T09:01:00Z",
+      "channel" : "HOST",
+      "hash" : "bf4a961f7688bf0bbaf58765a52f917ed89c24f434fd4007a829cfb1a39a458d",
+      "name" : "release_yes"
+    }
+  ],
+  "notInTheRecordYet" : {
+    "count" : 0,
+    "plans" : [ ]
+  },
+  "plansFolder" : "/home/me/fixture/release-waiting/plans",
+  "pushState" : {
+    "commit" : "",
+    "reason" : "no plans repository handed over",
+    "state" : "not published"
+  },
+  "releases" : [
+    {
+      "sprint" : "28j",
+      "stage" : "1",
+      "state" : "ready"
+    },
+    {
+      "sprint" : "28j",
+      "stage" : "2",
+      "state" : "waiting"
+    }
+  ],
+  "run" : {
+    "chat" : null,
+    "mode" : "team",
+    "paused" : false
+  },
+  "sprints" : [
+    {
+      "name" : "28j",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "SIGN_OFF",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "DESIGN",
+          "state" : "NOT_STARTED"
+        },
+        {
+          "document" : "",
+          "phase" : "PLAN",
+          "state" : "NOT_STARTED"
+        }
+      ],
+      "stages" : [
+        {
+          "bar" : {
+            "entered" : 3,
+            "passed" : 3
+          },
+          "checkpoint" : "",
+          "id" : "1",
+          "mark" : false,
+          "order" : 0,
+          "origin" : "from the plan",
+          "plans" : [
+            {
+              "entered" : 3,
+              "id" : "plan-fixture-01",
+              "name" : "the release of the page",
+              "passed" : 3
+            }
+          ],
+          "release" : {
+            "advice" : true,
+            "choice" : "yes",
+            "reason" : "the person sees the page",
+            "row" : true
+          },
+          "running" : false,
+          "title" : "The release of the page"
+        },
+        {
+          "bar" : {
+            "entered" : 4,
+            "passed" : 1
+          },
+          "checkpoint" : "",
+          "id" : "2",
+          "mark" : false,
+          "order" : 1,
+          "origin" : "from the plan",
+          "plans" : [
+            {
+              "entered" : 4,
+              "id" : "plan-fixture-02",
+              "name" : "the bar of the page",
+              "passed" : 1
+            }
+          ],
+          "release" : {
+            "advice" : true,
+            "choice" : null,
+            "reason" : "the person sees the bar",
+            "row" : true
+          },
+          "running" : true,
+          "title" : "The bar of the page"
+        },
+        {
+          "bar" : {
+            "entered" : 0,
+            "passed" : 0
+          },
+          "checkpoint" : "",
+          "id" : "3",
+          "mark" : false,
+          "order" : 2,
+          "origin" : "finding 28j-012",
+          "plans" : [ ],
+          "release" : {
+            "advice" : false,
+            "choice" : null,
+            "reason" : "",
+            "row" : false
+          },
+          "running" : false,
+          "title" : "The notes of the page"
+        }
+      ]
+    }
+  ],
+  "waitingForYou" : [
+    {
+      "sprint" : "28j",
+      "stage" : "1",
+      "state" : "ready"
+    }
+  ]
+}

@@ -44,5 +44,5 @@ smoke_verdict() {
   echo "== verdict"
   REC=$(ls "$OUT"/*.jsonl 2>/dev/null | head -1)
   [ -z "$REC" ] && { echo "RESULT: no recording was written"; exit 1; }
-  node "$CONTRACT/dist/bin/compare.js" "$REC" "$CONTRACT/sessions/R1.jsonl"
+  node "$(dirname "${BASH_SOURCE[0]}")/smoke-verdict.mjs" "$REC" "$CONTRACT/sessions/R1.jsonl" "$CONTRACT"
 }

@@ -7,6 +7,7 @@
 # Usage: host-smoke.sh <editor-command> <out-dir> <vsix> <contract-dir>
 set -u
 EDITOR_CMD=$1; OUT=$2; VSIX=$3; CONTRACT=$4
+CONTRACT=$(cd "$CONTRACT" && pwd) || exit 1
 X=$OUT/profile
 mkdir -p "$X/data/User" "$X/ext" "$OUT/jawata-host-smoke"
 NODE=$(command -v node)

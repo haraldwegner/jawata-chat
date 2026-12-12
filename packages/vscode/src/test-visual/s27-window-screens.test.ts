@@ -1,7 +1,9 @@
+import * as assert from 'assert';
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import type { JawataChatApi } from '../extension';
 
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
 const windowOfTheRun = () => execFileSync('xdotool', ['search', '--onlyvisible', '--name', 'Extension Development Host']).toString().trim().split('\n')[0];
@@ -19,6 +21,34 @@ async function connectToTheEngine(): Promise<void> {
 	await vscode.commands.executeCommand('jawataChat.openChat');
 	await vscode.commands.executeCommand('jawataChat.connectAgent', 'agent');
 	await pause(5000);
+}
+
+type BrainOption = { value: string; name: string; agent: string };
+type BrainRow = { id: string; currentValue?: string; options?: BrainOption[] };
+
+const principalBrain = (api: JawataChatApi): BrainRow | undefined =>
+	(api.chat.snapshot().session?.configOptions as BrainRow[] | null | undefined)?.find(o => o.id === 'principal-brain');
+
+/** Picks the claude-code model whose name contains `name` through the chat's own API, and waits until the row reads it back. */
+async function pickModel(api: JawataChatApi, name: string): Promise<void> {
+	const wanted = principalBrain(api)?.options?.find(o => o.value.startsWith('claude-code|') && o.name.includes(name));
+	if (!wanted) {
+		const seen = principalBrain(api)?.options?.map(o => `${o.name} [${o.agent}] = ${o.value}`) ?? 'no principal-brain row';
+		throw new Error(`no claude-code model named ${name} is in the principal-brain option list; the list holds: ${JSON.stringify(seen)}`);
+	}
+	await api.chat.handle({ type: 'setConfigOption', configId: 'principal-brain', value: wanted.value });
+	const deadline = Date.now() + 10000;
+	while (principalBrain(api)?.currentValue !== wanted.value && Date.now() < deadline) { await pause(200); }
+	const now = principalBrain(api)?.currentValue;
+	if (now !== wanted.value) { throw new Error(`picked ${name} (${wanted.value}), but the principal-brain row still says ${String(now)}`); }
+}
+
+/** The dropdown button shows the name of the option whose value is the current one: it must name the model picked. */
+function assertDropdownNames(api: JawataChatApi, name: string): void {
+	const row = principalBrain(api);
+	const shown = row?.options?.find(o => o.value === row.currentValue);
+	console.log(`window run 7 after picking ${name}: currentValue=${row?.currentValue} name=${shown?.name}`);
+	assert.ok(shown?.name.includes(name), `the dropdown names ${String(shown?.name)}, not ${name}`);
 }
 
 /**
@@ -249,6 +279,7 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 	test('window run 7: S19-4, the model picked in the dropdown is the one the next answer comes from, and the dropdown names it', async function () {
 		if (process.env.JAWATA_WINDOW_STEP !== '7') { this.skip(); }
 		await connectToTheEngine();
+		const api = (await vscode.extensions.getExtension<JawataChatApi | undefined>('jawata.jawata-chat')!.activate())!;
 		const ask = async (name: string) => {
 			click(475, 695);
 			execFileSync('xdotool', ['type', '--delay', '5', '--window', windowOfTheRun(), 'Which model are you? Answer with its name only, one line.']);
@@ -257,15 +288,13 @@ suite('Visual: Stage 27 screens against a live engine', function () {
 			shoot(name);
 		};
 		await ask('s19-4-1-first-answer-sonnet.png');
-		click(802, 651);
-		await pause(800);
-		click(703, 300); // claude-code · Opus 5.5
+		await pickModel(api, 'Opus 5.5');
+		assertDropdownNames(api, 'Opus 5.5');
 		await pause(1500);
 		shoot('s19-4-2-after-picking-opus.png');
 		await ask('s19-4-3-answer-after-opus.png');
-		click(802, 651);
-		await pause(800);
-		click(703, 375); // claude-code · Haiku 5.5
+		await pickModel(api, 'Haiku 5.5');
+		assertDropdownNames(api, 'Haiku 5.5');
 		await pause(1500);
 		shoot('s19-4-4-after-picking-haiku.png');
 		await ask('s19-4-5-answer-after-haiku.png');

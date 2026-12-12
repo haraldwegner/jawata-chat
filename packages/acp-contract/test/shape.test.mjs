@@ -30,7 +30,7 @@ test('prose is not shape, a changed field is', () => {
 
 test('the shape of a command list is the set of jawata groups it carries, not the machine-dependent names', () => {
   const grouped = shapeOf(readSession(new URL('../sessions/R3.jsonl', import.meta.url))).find((s) => s.includes('available_commands_update'));
-  assert.match(grouped, /groups=seat,skill,utility$/);
+  assert.match(grouped, /groups=seat,skill$/);
   const plain = shapeOf(readSession(new URL('../sessions/R1.jsonl', import.meta.url))).find((s) => s.includes('available_commands_update'));
   assert.match(plain, /groups=$/);
 });

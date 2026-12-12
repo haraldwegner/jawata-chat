@@ -29,16 +29,16 @@ test('one button per block, and a block that itself contains backticks and inden
   root.remove();
 });
 
-test('R5, its answer holding a block: the view shows the block\'s button, and a click copies the block\'s text', async () => {
+test('R1, its answer holding a block: the view shows the block\'s button, and a click copies the block\'s text', async () => {
   const copied = clipboard();
-  // the recorded answer's words are replaced by an answer that holds one block, because no recording of an answer holds one
+  // R1 is a real Claude turn with a prompt and a streamed answer; its recorded answer is replaced by one that holds one block
   const withABlock = lines => lines.map(l => {
     const update = l.msg?.params?.update;
     return update?.sessionUpdate === 'agent_message_chunk'
       ? { ...l, msg: { ...l.msg, params: { ...l.msg.params, update: { ...update, content: { type: 'text', text: 'Take this:\n\n```\nfirst line\nsecond line\n```\n' } } } } }
       : l;
   });
-  const v = await viewOn('R5', { reshape: withABlock });
+  const v = await viewOn('R1', { reshape: withABlock });
   try {
     await v.connect();
     await v.settle();

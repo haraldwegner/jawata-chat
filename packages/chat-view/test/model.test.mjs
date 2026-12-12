@@ -36,24 +36,24 @@ async function pick(role, button, name) {
 }
 
 test('R5: the brain at the right of the chat\'s input row is a picker that offers the models Agent Control offers for the principal', async () => {
-  const chat = await pick('chat', '.input-toolbar .principal-brain', 'Default (recommended)');
-  const control = await pick('agents', '.hire.principal .brain-btn', 'Default (recommended)');
+  const chat = await pick('chat', '.input-toolbar .principal-brain', 'Auto');
+  const control = await pick('agents', '.hire.principal .brain-btn', 'Auto');
   assert.ok(chat.offered.length > 1, chat.offered.join(', '));
   assert.deepEqual(chat.offered, control.offered, 'the same models in both places');
 });
 
 test('R5: a model chosen in the chat sends the request Agent Control sends, and the chat then shows the model the agent answered with', async () => {
-  const chat = await pick('chat', '.input-toolbar .principal-brain', 'Default (recommended)');
-  const control = await pick('agents', '.hire.principal .brain-btn', 'Default (recommended)');
-  assert.deepEqual(chat.intents, [{ type: 'setConfigOption', configId: 'principal-brain', value: 'default' }]);
+  const chat = await pick('chat', '.input-toolbar .principal-brain', 'Auto');
+  const control = await pick('agents', '.hire.principal .brain-btn', 'Auto');
+  assert.deepEqual(chat.intents, [{ type: 'setConfigOption', configId: 'principal-brain', value: 'cursor|default[]' }]);
   assert.deepEqual(chat.intents, control.intents, 'one request, whichever place it was chosen in');
-  assert.deepEqual(chat.sent, [['principal-brain', 'default']]);
-  assert.match(chat.label, /^Default \(recommended\)/, 'the label shows the model now in use');
+  assert.deepEqual(chat.sent, [['principal-brain', 'cursor|default[]']]);
+  assert.match(chat.label, /^cursor · Auto/, 'the label shows the model now in use');
   assert.equal(chat.menuAfter, null, 'the menu closes on a choice');
 });
 
 test('R5: the model in use is marked in the chat\'s menu, and choosing it again sends nothing', async () => {
-  const chat = await pick('chat', '.input-toolbar .principal-brain', 'Sonnet 5.5');
+  const chat = await pick('chat', '.input-toolbar .principal-brain', 'gpt-5.3-codex');
   assert.deepEqual(chat.intents, []);
   assert.deepEqual(chat.sent, []);
 });
@@ -65,7 +65,7 @@ test('R5: the chat\'s model menu closes with Escape and sends nothing', async ()
     await v.settle();
     const intents = intentsOf(v);
     await v.click(v.$('.input-toolbar .principal-brain'));
-    assert.deepEqual(v.$$('.brain-menu [aria-selected="true"]').map(o => o.textContent), ['✓Sonnet 5.5'], 'the model in use is marked');
+    assert.deepEqual(v.$$('.brain-menu [aria-selected="true"]').map(o => o.textContent), ['✓cursor · gpt-5.3-codex'], 'the model in use is marked');
     await act(async () => { v.$('.brain-menu').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     assert.equal(v.$('.brain-menu'), null);
     assert.deepEqual(intents, []);
@@ -84,12 +84,12 @@ test('R5: with Agent Control open beside the chat, a model chosen in the chat sh
     await act(async () => { v.chat.attachPanel(panel); mounted = mountChatView(beside, panel.page, 'agents'); });
     await v.connect();
     await v.settle(() => beside.querySelector('.hire.principal .brain-btn'));
-    assert.match(beside.querySelector('.hire.principal .brain-btn').textContent, /^Sonnet 5\.5/);
+    assert.match(beside.querySelector('.hire.principal .brain-btn').textContent, /^cursor · gpt-5\.3-codex/);
     await v.click(v.$('.input-toolbar .principal-brain'));
-    await v.click(v.$$('.brain-menu [role="option"]').find(o => o.textContent.includes('Default (recommended)')));
-    await v.settle(() => /^Default/.test(beside.querySelector('.hire.principal .brain-btn')?.textContent ?? ''));
-    assert.match(v.$('.input-toolbar .principal-brain').textContent, /^Default \(recommended\)/);
-    assert.match(beside.querySelector('.hire.principal .brain-btn').textContent, /^Default \(recommended\)/, 'Agent Control shows the model chosen in the chat');
+    await v.click(v.$$('.brain-menu [role="option"]').find(o => o.textContent.includes('Auto')));
+    await v.settle(() => /^cursor · Auto/.test(beside.querySelector('.hire.principal .brain-btn')?.textContent ?? ''));
+    assert.match(v.$('.input-toolbar .principal-brain').textContent, /^cursor · Auto/);
+    assert.match(beside.querySelector('.hire.principal .brain-btn').textContent, /^cursor · Auto/, 'Agent Control shows the model chosen in the chat');
   } finally { act(() => { mounted?.dispose(); }); beside.parentNode?.removeChild(beside); v.dispose(); }
 });
 

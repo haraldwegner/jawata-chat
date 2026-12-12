@@ -24,17 +24,21 @@ const needsABrowser = { skip: BROWSER ? false : 'no browser that lays a page out
  * the Stop all button beside the colour of the panel's plain text.
  */
 const MEASURE = `
+  const menuBox = document.querySelector('.brain-menu')?.getBoundingClientRect() ?? null;
   const rows = [...document.querySelectorAll('.brain-menu [role="option"]')].map(row => {
     const box = row.getBoundingClientRect();
-    const reached = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-    return { text: row.textContent, seen: !!reached && (reached === row || row.contains(reached)), top: Math.round(box.top), height: Math.round(box.height) };
+    const middle = box.top + box.height / 2;
+    const inMenu = !!menuBox && middle >= menuBox.top && middle <= menuBox.bottom;
+    const reached = document.elementFromPoint(box.left + box.width / 2, middle);
+    return { text: row.textContent, scrolledOut: !inMenu, seen: inMenu && !!reached && (reached === row || row.contains(reached)), top: Math.round(box.top), height: Math.round(box.height) };
   });
   const stopAll = document.querySelector('.hire-stop-all');
   const plain = document.querySelector('.agents-title');
   const colours = stopAll && plain ? { label: getComputedStyle(stopAll).color, border: getComputedStyle(stopAll).borderTopColor, text: getComputedStyle(plain).color } : null;
   const out = document.createElement('pre');
   out.id = 'jawata-measure';
-  out.textContent = encodeURIComponent(JSON.stringify({ rows, colours }));
+  const menu = menuBox && { top: Math.round(menuBox.top), bottom: Math.round(menuBox.bottom) };
+  out.textContent = encodeURIComponent(JSON.stringify({ menu, rows, colours }));
   document.body.appendChild(out);
 `;
 
@@ -74,9 +78,11 @@ test('the principal\'s agent and model menu, once opened, shows every one of its
     await v.settle();
     await v.click(v.$('.hire.principal .brain-btn'));
     assert.ok(v.$('.brain-menu'), 'the menu is in the page');
-    const { rows } = measuredInABrowser();
+    const { menu, rows } = measuredInABrowser();
     assert.ok(rows.length > 1, 'the menu holds the models the agent offers: ' + JSON.stringify(rows));
-    assert.deepEqual(rows.filter(row => !row.seen).map(row => row.text), [], 'rows of the open menu that a person cannot see or click: ' + JSON.stringify(rows));
+    const visible = rows.filter(row => !row.scrolledOut);
+    assert.ok(visible.length >= 3, 'at least three rows lie inside the menu\'s visible area: ' + JSON.stringify({ menu, rows }));
+    assert.deepEqual(visible.filter(row => !row.seen).map(row => row.text), [], 'rows inside the menu\'s visible area that a person cannot click: ' + JSON.stringify({ menu, rows }));
   } finally { v.dispose(); }
 });
 

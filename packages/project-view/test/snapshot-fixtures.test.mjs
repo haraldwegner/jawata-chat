@@ -35,6 +35,26 @@ test('a stage whose bar.entered is not a number is refused', () => {
   assert.equal(isProjectSnapshot(value), false);
 });
 
+test('a snapshot with releaseWordBindsTo null is accepted', () => {
+  const value = { ...fixture('empty.json'), releaseWordBindsTo: null };
+  assert.equal(isProjectSnapshot(value), true);
+});
+
+test('a snapshot with releaseWordBindsTo naming a sprint and a stage is accepted', () => {
+  const value = { ...fixture('empty.json'), releaseWordBindsTo: { sprint: '28j', stage: '1' } };
+  assert.equal(isProjectSnapshot(value), true);
+});
+
+test('a releaseWordBindsTo whose sprint is a number is refused', () => {
+  const value = { ...fixture('empty.json'), releaseWordBindsTo: { sprint: 1, stage: '1' } };
+  assert.equal(isProjectSnapshot(value), false);
+});
+
+test('a releaseWordBindsTo that is text is refused', () => {
+  const value = { ...fixture('empty.json'), releaseWordBindsTo: 'x' };
+  assert.equal(isProjectSnapshot(value), false);
+});
+
 test('a value that is no object has no format', () => {
   assert.equal(formatOf(null), null);
   assert.equal(formatOf('format 1'), null);

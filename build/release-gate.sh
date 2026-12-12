@@ -11,7 +11,7 @@
 #   1. the two package versions are one version   seconds   (the same check the workflow runs first)
 #   2. the one server reaches every workspace      minutes   (jawata-studio/build/one-server-gate.sh)
 #
-# Usage:  scripts/release-gate.sh [vX.Y.Z]
+# Usage:  build/release-gate.sh [vX.Y.Z]
 # Exit:   0 = every step passed; otherwise the step that stopped it is the last line (2 = it could not run).
 set -uo pipefail
 

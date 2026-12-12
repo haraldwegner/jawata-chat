@@ -19,7 +19,7 @@ for (const key of Object.getOwnPropertyNames(window)) {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 after(() => window.close());
 
-const { ProjectPage } = await import('../dist/index.js');
+const { ProjectPage, RELEASE_WORD } = await import('../dist/index.js');
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
@@ -91,15 +91,111 @@ test('Gets a release sends release_yes and No release sends release_no, with tha
   } finally { v.unmount(); }
 });
 
-test('Release… on a Waiting for you row sends release_order for that row', async () => {
-  const { source, state } = stubSource(fixture('release-waiting.json'));
+// The release-waiting fixture with the engine's releaseWordBindsTo set as given (undefined deletes the field).
+const withReleaseWord = (binds) => {
+  const snapshot = structuredClone(fixture('release-waiting.json'));
+  if (binds === undefined) { delete snapshot.releaseWordBindsTo; } else { snapshot.releaseWordBindsTo = binds; }
+  return snapshot;
+};
+const questionText = (v) => v.$('[data-role="release-question"]')?.textContent ?? null;
+
+test('Release… on a waiting row asks Release 28j 1? and sends nothing until Confirm', async () => {
+  const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
     const waiting = v.$('[data-role="waiting-row"]');
     assert.ok(waiting, 'the fixture has one waiting row');
-    await v.click(waiting.querySelector('button'));
-    assert.deepEqual(state.commands, [{ name: 'release_order', arguments: { sprint: '28j', stage: '1' } }]);
+    const release = waiting.querySelector('button');
+    assert.equal(release.textContent, 'Release…');
+    await v.click(release);
+    assert.deepEqual(state.commands, [], 'the click sends no command');
+    assert.deepEqual(state.prompts, [], 'the click sends no prompt');
+    assert.equal(questionText(v).includes('Release 28j 1?'), true);
+    assert.equal(v.$('[data-role="confirm-release"]').textContent, 'Confirm');
+    assert.equal(v.$('[data-role="cancel-release"]').textContent, 'Cancel');
   } finally { v.unmount(); }
+});
+
+test('Confirm sends the release word once as a prompt, no command, and the question disappears', async () => {
+  const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="waiting-row"] button'));
+    await v.click(v.$('[data-role="confirm-release"]'));
+    assert.deepEqual(state.prompts, ['release']);
+    assert.deepEqual(state.commands, []);
+    assert.equal(questionText(v), null);
+  } finally { v.unmount(); }
+});
+
+test('Cancel sends nothing and the question disappears', async () => {
+  const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="waiting-row"] button'));
+    await v.click(v.$('[data-role="cancel-release"]'));
+    assert.deepEqual(state.commands, []);
+    assert.deepEqual(state.prompts, []);
+    assert.equal(questionText(v), null);
+  } finally { v.unmount(); }
+});
+
+test('the header menu holds Release… for the bound stage, asks the same question, and Confirm sends the word', async () => {
+  const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
+  const v = await mount(source);
+  try {
+    const menu = v.$('[data-role="header"] details[data-role="header-menu"]');
+    assert.ok(menu, 'the header holds the menu');
+    assert.equal(menu.querySelector('summary').textContent, '⋯');
+    await v.click(menu.querySelector('[data-role="menu-release"]'));
+    assert.deepEqual(state.commands, []);
+    assert.deepEqual(state.prompts, []);
+    assert.equal(questionText(v).includes('Release 28j 1?'), true);
+    await v.click(v.$('[data-role="confirm-release"]'));
+    assert.deepEqual(state.prompts, ['release']);
+    assert.deepEqual(state.commands, []);
+  } finally { v.unmount(); }
+});
+
+test('with releaseWordBindsTo missing or null there is no header Release… and no waiting-row Release…, the row still drawn', async () => {
+  for (const binds of [undefined, null]) {
+    const { source } = stubSource(withReleaseWord(binds));
+    const v = await mount(source);
+    try {
+      assert.equal(v.$('[data-role="menu-release"]'), null);
+      const waiting = v.$('[data-role="waiting-row"]');
+      assert.ok(waiting, 'the waiting row is still drawn');
+      assert.equal([...waiting.querySelectorAll('button')].some(b => b.textContent === 'Release…'), false);
+    } finally { v.unmount(); }
+  }
+});
+
+test('when the bound stage is 28j 2 the waiting row 28j 1 holds no Release…, and the header asks Release 28j 2?', async () => {
+  const { source } = stubSource(withReleaseWord({ sprint: '28j', stage: '2' }));
+  const v = await mount(source);
+  try {
+    const waiting = v.$('[data-role="waiting-row"]');
+    assert.equal([...waiting.querySelectorAll('button')].some(b => b.textContent === 'Release…'), false);
+    await v.click(v.$('[data-role="menu-release"]'));
+    assert.equal(questionText(v).includes('Release 28j 2?'), true);
+  } finally { v.unmount(); }
+});
+
+test('a new snapshot ends an open release question', async () => {
+  const { source, state, notify } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="waiting-row"] button'));
+    assert.notEqual(questionText(v), null);
+    state.snapshot = withReleaseWord({ sprint: '28j', stage: '1' });
+    await act(async () => { notify(); });
+    await flush();
+    assert.equal(questionText(v), null);
+  } finally { v.unmount(); }
+});
+
+test('the release word exported by the view is the text release', () => {
+  assert.equal(RELEASE_WORD, 'release');
 });
 
 test('Run the marked stages (3) sends the run command once from the top entry and once from the row menu, and no prompt', async () => {

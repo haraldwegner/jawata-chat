@@ -33,5 +33,10 @@ export function isProjectSnapshot(value: unknown): value is ProjectSnapshot {
   return isText(value.fileState) && isRecord(value.pushState) && (value.plansFolder === null || isText(value.plansFolder))
     && Array.isArray(value.sprints) && value.sprints.every(isSprint)
     && Array.isArray(value.releases) && Array.isArray(value.waitingForYou) && Array.isArray(value.closed)
-    && isRecord(value.notInTheRecordYet) && isRecord(value.run) && Array.isArray(value.history);
+    && isRecord(value.notInTheRecordYet) && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo);
+}
+
+/** The engine's releaseWordBindsTo: absent or null, or a record whose sprint and stage are both text; anything else is refused. */
+function isReleaseWordBinding(v: unknown): boolean {
+  return v === undefined || v === null || (isRecord(v) && isText(v.sprint) && isText(v.stage));
 }

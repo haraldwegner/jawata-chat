@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PersonCommand, ProjectSnapshot, Stage } from './types.js';
+import { RELEASE_WORD } from './releaseWord.js';
 
 const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
@@ -17,12 +18,28 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
   const empty = snapshot.sprints.length === 0;
   // The stage whose Remove stage was pressed and waits for its confirm, as `sprint/stage`; a new snapshot ends the question.
   const [asking, setAsking] = useState<string | null>(null);
-  useEffect(() => { setAsking(null); }, [snapshot]);
+  // The release word's question: opened by Release…, ended by Confirm or Cancel, and by a new snapshot like `asking`.
+  const [askingRelease, setAskingRelease] = useState(false);
+  useEffect(() => { setAsking(null); setAskingRelease(false); }, [snapshot]);
+  const binds = snapshot.releaseWordBindsTo ?? null;
 
   return (
     <div className="project-view">
       <div data-role="header">
         {`File: ${snapshot.fileState}. Push: ${snapshot.pushState.state}, ${snapshot.pushState.reason}`}
+        {binds && (
+          <details data-role="header-menu">
+            <summary>⋯</summary>
+            <button type="button" data-role="menu-release" onClick={() => setAskingRelease(true)}>Release…</button>
+          </details>
+        )}
+        {askingRelease && binds && (
+          <span data-role="release-question">
+            {`Release ${binds.sprint} ${binds.stage}?`}{' '}
+            <button type="button" data-role="confirm-release" onClick={() => { onPrompt(RELEASE_WORD); setAskingRelease(false); }}>Confirm</button>{' '}
+            <button type="button" data-role="cancel-release" onClick={() => setAskingRelease(false)}>Cancel</button>
+          </span>
+        )}
       </div>
 
       {marked >= 1 && (
@@ -72,7 +89,9 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen }: {
             {snapshot.waitingForYou.map(w => (
               <li key={`${w.sprint}/${w.stage}`} data-role="waiting-row">
                 {`${w.sprint} ${w.stage} ready to release `}
-                <button type="button" onClick={() => onCommand({ name: 'release_order', arguments: { sprint: w.sprint, stage: w.stage } })}>Release…</button>
+                {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
+                  <button type="button" onClick={() => setAskingRelease(true)}>Release…</button>
+                )}
               </li>
             ))}
           </ul>

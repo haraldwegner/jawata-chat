@@ -13,6 +13,8 @@ export interface ProjectSnapshot {
   notInTheRecordYet: { count: number; plans: PlanRow[] };
   run: { chat: string | null; paused: boolean; mode: string };
   history: CommandEntry[];
+  /** The stage the release word binds to, as the engine reports it; missing counts as null. */
+  releaseWordBindsTo?: { sprint: string; stage: string } | null;
 }
 
 export interface PushState {
@@ -74,7 +76,7 @@ export interface CommandEntry {
 
 /** The person's commands, as the engine's record names them (ProjectRecord#route). */
 export type PersonCommand =
-  | { name: 'mark' | 'unmark' | 'release_yes' | 'release_no' | 'remove_stage' | 'release_order'; arguments: { sprint: string; stage: string } }
+  | { name: 'mark' | 'unmark' | 'release_yes' | 'release_no' | 'remove_stage'; arguments: { sprint: string; stage: string } }
   | { name: 'approve_plan'; arguments: { sprint: string } }
   | { name: 'sign_off'; arguments: { sprint: string; phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } }
   | { name: 'close_plan'; arguments: { plan: string } }

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 
-import { debugLaunchOf, type ServerSetting } from './launch';
+import { debugConfigurationOf, debugLaunchOf, type ServerSetting } from './launch';
 import { stagingOf, type Asking } from './refactorPrompt';
 import type { EngineAnswer } from './studio';
 import { outcomeOf, treeOf, type ListedClass, type RunResult, type TestNode } from './testing';
@@ -18,7 +18,8 @@ export function currentSession(): string | undefined {
 
 /**
  * The person's debugger: the editor's debug adapter is the launcher with `--dap`, the engine's own face, so a breakpoint stops a program the
- * engine started and no second Java debugger is involved. A launch configuration without a main class or a classpath is refused in words, not
+ * engine started and no second Java debugger is involved. A launch configuration without a main class or a classpath is given the open folder,
+ * and the engine takes the main class and the classpath from the project model; a launch the engine cannot place is refused in words, not
  * started blind.
  */
 export function debuggerOf(server: () => ServerSetting | undefined, engine: () => EngineAnswer | undefined): vscode.Disposable {
@@ -31,14 +32,12 @@ export function debuggerOf(server: () => ServerSetting | undefined, engine: () =
   };
   const configurations: vscode.DebugConfigurationProvider = {
     resolveDebugConfiguration(_folder, config): vscode.DebugConfiguration | undefined {
-      const resolved: vscode.DebugConfiguration = { ...config, type: DEBUG_TYPE, request: 'launch', name: config.name || 'jawata Java' };
-      for (const required of ['mainClass', 'classpath']) {
-        if (typeof resolved[required] !== 'string' || resolved[required].trim() === '') {
-          void vscode.window.showErrorMessage(`jawata Java: the launch configuration needs "${required}" (the program's main class and the classpath it runs with).`);
-          return undefined;
-        }
+      const answer = debugConfigurationOf(config, vscode.workspace.workspaceFolders?.[0]?.uri.fsPath);
+      if (!answer.ok) {
+        void vscode.window.showErrorMessage(answer.why);
+        return undefined;
       }
-      return resolved;
+      return answer.config as vscode.DebugConfiguration;
     },
   };
   return vscode.Disposable.from(
@@ -147,8 +146,9 @@ export function testingOf(clientOf: () => LanguageClient | undefined): vscode.Di
  * The one command behind every refactoring that needs the person's answers: the engine's code action says what to ask, this asks it and sends
  * the answers back to be staged, and the staged change is applied as one edit the editor can undo. Nothing here names a refactoring.
  */
-export function refactoringOf(clientOf: () => LanguageClient | undefined): vscode.Disposable {
-  return vscode.commands.registerCommand('jawata.refactor', async (asking: Asking) => {
+export function refactoringOf(clientOf: () => LanguageClient | undefined): (asking: Asking) => Promise<void> {
+  // not registered as a command here: the language client registers every command the server lists; a second registration of the same name fails
+  return async (asking: Asking) => {
     const client = clientOf();
     if (!client) { return; }
     const staged = await stagingOf(asking, {
@@ -165,5 +165,5 @@ export function refactoringOf(clientOf: () => LanguageClient | undefined): vscod
     } catch (e) {
       void vscode.window.showErrorMessage(`jawata Java: ${String(e)}`);
     }
-  });
+  };
 }

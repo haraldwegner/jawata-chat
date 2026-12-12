@@ -1,0 +1,21 @@
+{
+  "sessionId": "54ddf791",
+  "state": "FINISHED",
+  "summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "skipped": 0,
+    "timeMs": 408,
+    "evidenceFinalized": true
+  },
+  "failures": [
+    {
+      "testClass": "com.example.RecordRedTest",
+      "testMethod": "fails",
+      "status": "FAILED",
+      "message": "org.opentest4j.AssertionFailedError: expected 1 but was 2 ==> expected: <1> but was: <2>",
+      "line": 10
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+jar: <jawata-mcp repository>/build/dist/target/dist/jawata.jar
+jarModified: 2026-12-12T18:12:19.462Z
+gitHead: 4a8a27eb4a29850f3364d5e6bcf1036e27c5c911
+recorded: 2026-12-12T18:12:38.039Z
+command: timeout 300 java -jar <jawata-mcp repository>/build/dist/target/dist/jawata.jar --lsp --url http://127.0.0.1:18801
+redaction: the two lines that held the home folder (the jar path, and the command that names it) are replaced by <jawata-mcp repository> here; the search for the name and the home folder found 2 lines before this replacement and 0 after, and the search for the key found 0.
+project: /tmp/jawata-5-scratch
+progress notifications: 4
+child exit: 0

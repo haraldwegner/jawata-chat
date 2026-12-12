@@ -147,18 +147,14 @@
         ],
         "configurationAttributes": {
           "launch": {
-            "required": [
-              "mainClass",
-              "classpath"
-            ],
             "properties": {
               "mainClass": {
                 "type": "string",
-                "description": "The main class to run, fully qualified (for example com.example.App)."
+                "description": "The main class to run, fully qualified (for example com.example.App). Leave it out and the engine takes it from the project the open folder belongs to (it must be the one class of that project with a main method)."
               },
               "classpath": {
                 "type": "string",
-                "description": "The classpath the program runs with: the project output folders and its libraries, separated as the operating system separates classpaths."
+                "description": "The classpath the program runs with: the project output folders and its libraries, separated as the operating system separates classpaths. Leave it out and the engine takes it from the project model."
               },
               "args": {
                 "type": "array",
@@ -176,7 +172,11 @@
               },
               "cwd": {
                 "type": "string",
-                "description": "Working folder of the program."
+                "description": "Working folder of the program. Left out, the folder the window has open is used, which is also how the engine finds the project to run."
+              },
+              "program": {
+                "type": "string",
+                "description": "A source file whose class to run; the engine finds the project that holds it."
               }
             }
           }
@@ -185,9 +185,7 @@
           {
             "type": "jawata",
             "request": "launch",
-            "name": "jawata Java: run a main class",
-            "mainClass": "",
-            "classpath": ""
+            "name": "jawata Java: run a main class"
           }
         ],
         "configurationSnippets": [
@@ -197,9 +195,7 @@
             "body": {
               "type": "jawata",
               "request": "launch",
-              "name": "jawata Java",
-              "mainClass": "${1:com.example.App}",
-              "classpath": "${2:target/classes}"
+              "name": "jawata Java"
             }
           }
         ]

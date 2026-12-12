@@ -104,3 +104,32 @@ export function uninstallOrder(removal: RivalRemoval): string[] {
   }
   return [...order, ...removal.rivals.map(e => e.id)];
 }
+
+/** The launch configuration as sent to the engine, or the reason it cannot be sent. */
+export type DebugConfigAnswer = { readonly ok: true; readonly config: Record<string, unknown> } | { readonly ok: false; readonly why: string };
+
+const NO_FOLDER_WHY = 'jawata Java: open a folder so the engine can find the project to run, or give mainClass and classpath in the launch configuration.';
+
+/**
+ * The configuration the engine receives. The engine takes a launch that carries `mainClass` or `classpath`, even blank, as typed, so a blank
+ * one is removed and the engine's project model is asked instead. A working folder is added only when the person named no program, no
+ * folder and no class with its classpath, and the folder the window has open is then the one the engine finds the project by.
+ */
+export function debugConfigurationOf(config: Record<string, unknown>, folder: string | undefined): DebugConfigAnswer {
+  const filled = (key: string): boolean => typeof config[key] === 'string' && (config[key] as string).trim() !== '';
+  const sent: Record<string, unknown> = {
+    ...config,
+    type: 'jawata',
+    request: 'launch',
+    name: filled('name') ? config.name : 'jawata Java',
+  };
+  for (const key of ['mainClass', 'classpath']) {
+    if (filled(key)) { sent[key] = (config[key] as string).trim(); } else { delete sent[key]; }
+  }
+  const namesAClass = filled('mainClass') || filled('classpath');
+  if (!namesAClass && !filled('program') && !filled('cwd')) {
+    if (folder === undefined) { return { ok: false, why: NO_FOLDER_WHY }; }
+    sent.cwd = folder;
+  }
+  return { ok: true, config: sent };
+}

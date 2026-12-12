@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-const { debugLaunchOf } = createRequire(import.meta.url)('../out/launch.js');
+import { readFileSync } from 'node:fs';
+
+const { debugLaunchOf, debugConfigurationOf } = createRequire(import.meta.url)('../out/launch.js');
+
+const NO_FOLDER_WHY = 'jawata Java: open a folder so the engine can find the project to run, or give mainClass and classpath in the launch configuration.';
 
 test('the debugger runs the language server\'s launcher with --dap where --lsp was, and the same environment', () => {
   const launch = debugLaunchOf({ command: 'java', args: ['-jar', 'jawata.jar', '--lsp', '--url', 'http://127.0.0.1:9'], env: { JAWATA_KEY: 'k' } });
@@ -21,5 +25,47 @@ test('a setting the language server would refuse is refused for the debugger in 
     const launch = debugLaunchOf(setting);
     assert.equal(launch.ok, false);
     assert.match(launch.why, /jawataJava\.server|--lsp/);
+  }
+});
+
+test('a blank mainClass and classpath are not sent, and the folder the window has open becomes the working folder', () => {
+  const answer = debugConfigurationOf({ mainClass: '', classpath: '' }, '/w');
+  assert.deepEqual(answer, { ok: true, config: { type: 'jawata', request: 'launch', name: 'jawata Java', cwd: '/w' } });
+});
+
+test('a non-blank mainClass and classpath are kept, trimmed, and no working folder is added', () => {
+  const answer = debugConfigurationOf({ mainClass: ' com.A ', classpath: ' target/classes ' }, '/w');
+  assert.deepEqual(answer, { ok: true, config: { type: 'jawata', request: 'launch', name: 'jawata Java', mainClass: 'com.A', classpath: 'target/classes' } });
+});
+
+test('a program the person gave is kept and the engine finds the project by it, so no working folder is added', () => {
+  const answer = debugConfigurationOf({ program: '/w/A.java' }, '/w');
+  assert.deepEqual(answer, { ok: true, config: { type: 'jawata', request: 'launch', name: 'jawata Java', program: '/w/A.java' } });
+});
+
+test('a working folder the person gave is kept', () => {
+  const answer = debugConfigurationOf({ cwd: '/x' }, '/w');
+  assert.equal(answer.ok, true);
+  assert.equal(answer.config.cwd, '/x');
+});
+
+test('with no folder open and nothing to find the project by, the person is told what to do, in words', () => {
+  assert.deepEqual(debugConfigurationOf({}, undefined), { ok: false, why: NO_FOLDER_WHY });
+});
+
+test('the answer carries type jawata, request launch, and the default name unless the person named it', () => {
+  assert.deepEqual(debugConfigurationOf({}, '/w'), { ok: true, config: { type: 'jawata', request: 'launch', name: 'jawata Java', cwd: '/w' } });
+  assert.equal(debugConfigurationOf({ name: 'mine' }, '/w').config.name, 'mine');
+});
+
+test('the manifest no longer requires a class or a classpath, offers program, and its starting configurations name neither', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const debuggers = pkg.contributes.debuggers[0];
+  assert.equal(debuggers.configurationAttributes.launch.required, undefined);
+  assert.ok(debuggers.configurationAttributes.launch.properties.program, 'program is a property');
+  const starts = [debuggers.initialConfigurations?.[0] ?? {}, ...(debuggers.configurationSnippets ?? []).map(s => s.body ?? {})];
+  for (const start of starts) {
+    assert.equal('mainClass' in start, false);
+    assert.equal('classpath' in start, false);
   }
 });

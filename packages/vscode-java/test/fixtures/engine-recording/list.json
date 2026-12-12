@@ -1,0 +1,108 @@
+[
+  {
+    "name": "RecordGreenTest",
+    "uri": "file:///tmp/jawata-5-scratch/src/test/java/com/example/RecordGreenTest.java",
+    "line": 6,
+    "framework": "",
+    "scope": {
+      "typeName": "com.example.RecordGreenTest",
+      "kind": "class"
+    },
+    "tests": [
+      {
+        "name": "adds",
+        "label": "adds",
+        "line": 9,
+        "scope": {
+          "typeName": "com.example.RecordGreenTest",
+          "kind": "method",
+          "methodName": "adds"
+        }
+      }
+    ]
+  },
+  {
+    "name": "RecordRedTest",
+    "uri": "file:///tmp/jawata-5-scratch/src/test/java/com/example/RecordRedTest.java",
+    "line": 6,
+    "framework": "",
+    "scope": {
+      "typeName": "com.example.RecordRedTest",
+      "kind": "class"
+    },
+    "tests": [
+      {
+        "name": "fails",
+        "label": "fails",
+        "line": 9,
+        "scope": {
+          "typeName": "com.example.RecordRedTest",
+          "kind": "method",
+          "methodName": "fails"
+        }
+      }
+    ]
+  },
+  {
+    "name": "SampleTest",
+    "uri": "file:///tmp/jawata-5-scratch/src/test/java/com/example/SampleTest.java",
+    "line": 12,
+    "framework": "JUnit5",
+    "scope": {
+      "typeName": "com.example.SampleTest",
+      "kind": "class"
+    },
+    "tests": [
+      {
+        "name": "testAddition",
+        "label": "testAddition",
+        "line": 27,
+        "scope": {
+          "typeName": "com.example.SampleTest",
+          "kind": "method",
+          "methodName": "testAddition"
+        }
+      },
+      {
+        "name": "testSubtraction",
+        "label": "testSubtraction",
+        "line": 33,
+        "scope": {
+          "typeName": "com.example.SampleTest",
+          "kind": "method",
+          "methodName": "testSubtraction"
+        }
+      },
+      {
+        "name": "testMultiplication",
+        "label": "Test multiplication of two numbers",
+        "line": 40,
+        "scope": {
+          "typeName": "com.example.SampleTest",
+          "kind": "method",
+          "methodName": "testMultiplication"
+        }
+      },
+      {
+        "name": "testWithCustomDisplayName",
+        "label": "Custom display name for this test",
+        "line": 59,
+        "scope": {
+          "typeName": "com.example.SampleTest",
+          "kind": "method",
+          "methodName": "testWithCustomDisplayName"
+        }
+      },
+      {
+        "name": "testThatAlwaysFails",
+        "label": "Deliberately fails — used by run_tests classScope test",
+        "line": 68,
+        "scope": {
+          "typeName": "com.example.SampleTest",
+          "kind": "method",
+          "methodName": "testThatAlwaysFails"
+        }
+      }
+    ]
+  }
+]

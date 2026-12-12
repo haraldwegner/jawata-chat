@@ -1,0 +1,13 @@
+{
+  "sessionId": "5cbc3406",
+  "state": "FINISHED",
+  "summary": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "timeMs": 438,
+    "evidenceFinalized": true
+  },
+  "failures": []
+}

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { LanguageClient, type LanguageClientOptions, type ServerOptions, TransportKind } from 'vscode-languageclient/node';
 
 import { debuggerOf, refactoringOf, testingOf } from './features';
+import { refactorMiddleware } from './refactorPrompt';
 import { launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
@@ -119,6 +120,8 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
     documentSelector: [{ scheme: 'file', language: 'java' }],
     // the engine asks the editor to watch the sources through client/registerCapability; the client library answers that on its own
     outputChannel: log,
+    // the refactor command the engine lists is answered by the extension's own asking flow; every other command goes to the library's default
+    middleware: { executeCommand: refactorMiddleware(refactoringOf(() => client)) },
   };
   client = new LanguageClient('jawataJava', NAME, server, options);
   context.subscriptions.push({ dispose: () => { void client?.stop(); } });
@@ -169,7 +172,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
     libraryContent(),
     debuggerOf(() => vscode.workspace.getConfiguration('jawataJava').get<ServerSetting>('server'), () => engine),
     testingOf(() => client),
-    refactoringOf(() => client),
     profilePageOf(context.extensionUri, () => client),
     vscode.commands.registerCommand('jawataJava.showLog', () => { channel?.show(); }),
     vscode.commands.registerCommand('jawataJava.restartServer', async () => { await stop(); await start(context); }),

@@ -29,6 +29,10 @@
     "reason" : "no plans repository handed over",
     "state" : "not published"
   },
+  "releaseWordBindsTo" : {
+    "sprint" : "28j",
+    "stage" : "1"
+  },
   "releases" : [
     {
       "sprint" : "28j",

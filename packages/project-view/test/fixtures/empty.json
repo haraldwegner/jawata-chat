@@ -13,6 +13,7 @@
     "reason" : "no plans repository handed over",
     "state" : "not published"
   },
+  "releaseWordBindsTo" : null,
   "releases" : [ ],
   "run" : {
     "chat" : null,

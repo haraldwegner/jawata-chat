@@ -33,6 +33,10 @@
     "reason" : "no plans repository handed over",
     "state" : "not published"
   },
+  "releaseWordBindsTo" : {
+    "sprint" : "28h-bugfixes",
+    "stage" : "2a"
+  },
   "releases" : [
     {
       "sprint" : "28h-bugfixes",

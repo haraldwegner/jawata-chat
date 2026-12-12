@@ -35,6 +35,10 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
   const clients = [];
   const subscriptions = [];
   const commandNames = [];
+  const commandHandlers = [];
+  const requests = [];
+  const libraryDefault = [];
+  const defaultNext = (command, args) => { libraryDefault.push({ command, args }); return undefined; };
   const debugFactories = {};
   const controllers = [];
   const folderListeners = [];
@@ -55,7 +59,7 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
     },
     extensions: { all: installed },
     env: { sessionId: 'window-session-1' },
-    commands: { registerCommand: (name) => { commandNames.push(name); return { dispose() {} }; }, executeCommand: (...args) => { executed.push(args); return Promise.resolve(undefined); } },
+    commands: { registerCommand: (name, handler) => { commandNames.push(name); commandHandlers.push({ name, handler }); return { dispose() {} }; }, executeCommand: (...args) => { executed.push(args); return Promise.resolve(undefined); } },
     ProgressLocation: { Notification: 15 },
     EventEmitter: class { event = () => ({ dispose() {} }); fire() {} },
     Uri: { parse: (s) => s },
@@ -78,9 +82,17 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
   };
   class LanguageClient {
     constructor(id, name, server, options) { this.server = server; this.options = options; clients.push(this); }
-    async start() {}
+    protocol2CodeConverter = { asWorkspaceEdit: () => undefined };
+    // as the library does (executeCommand.js lines 45-52): each command the server lists is registered, and a call goes through the middleware's executeCommand when it has one
+    async start() {
+      for (const command of ['jawata.refactor']) {
+        vscode.commands.registerCommand(command, (...args) => (this.options.middleware?.executeCommand
+          ? this.options.middleware.executeCommand(command, args, defaultNext)
+          : defaultNext(command, args)));
+      }
+    }
     async stop() {}
-    sendRequest() { return Promise.resolve(null); }
+    sendRequest(method, params) { requests.push({ method, params }); return Promise.resolve(null); }
   }
   const load = Module._load;
   Module._load = function (request, ...rest) {
@@ -96,7 +108,7 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
     vscode.workspace.workspaceFolders = now.map(fsPath => ({ uri: { scheme: 'file', fsPath } }));
     for (const listener of folderListeners) { listener({ added: [], removed: [] }); }
   };
-  return { extension, log, warnings, warningButtons, executed, infos, clients, commandNames, debugFactories, controllers, changeFolders, context: { subscriptions } };
+  return { extension, log, warnings, warningButtons, executed, infos, clients, commandNames, commandHandlers, requests, libraryDefault, debugFactories, controllers, changeFolders, context: { subscriptions } };
 }
 
 function setup(steps, withHandoff = true) {
@@ -157,6 +169,14 @@ test('the extension contributes the debugger, the Testing view and the refactor 
   await e.extension.activate(e.context);
   assert.deepEqual(e.controllers, ['jawataJava'], 'one Testing controller');
   assert.ok(e.commandNames.includes('jawata.refactor'), 'the command the engine\'s code actions carry is registered');
+  assert.equal(e.commandNames.filter(name => name === 'jawata.refactor').length, 1, 'the name jawata.refactor is registered exactly once: the extension adds no second registration');
+  const refactor = e.commandHandlers.find(h => h.name === 'jawata.refactor');
+  await refactor.handler({ id: 'r1', uri: 'file:///x.java', line: 1, column: 2, inputs: [] });
+  const staged = e.requests.filter(r => r.method === 'jawata/refactor/stage');
+  assert.equal(staged.length, 1, 'running jawata.refactor did not reach the extension\'s asking flow: ' + JSON.stringify(e.requests));
+  assert.equal(staged[0].params.id, 'r1');
+  assert.deepEqual(staged[0].params.inputs, {});
+  assert.deepEqual(e.libraryDefault, [], 'the library default next was reached instead of the extension\'s middleware');
   assert.ok(e.debugFactories.jawata, 'the debugger type the package contributes has an adapter');
   const adapter = e.debugFactories.jawata.createDebugAdapterDescriptor({});
   assert.deepEqual(adapter.args, ['-jar', 'jawata.jar', '--dap']);

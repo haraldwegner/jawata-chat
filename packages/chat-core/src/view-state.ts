@@ -772,6 +772,24 @@ export function reduceAll(state: ViewState, messages: ViewMessage[]): ViewState 
   } finally { owned = outer; }
 }
 
+/** The sentence a replayed message gets when a picture the chat sent did not come back with it (the cursor agent does not keep pictures). */
+const PICTURE_NOT_KEPT = 'Cursor does not keep pictures; this one was not kept';
+
+/**
+ * A replayed session whose agent lost a picture: each user message that shows fewer pictures than the chat recorded for it (`sent`, the
+ * count of each user message in order, 0 for none) gets the sentence on a line of its own, once however many were lost. Pure: a new state.
+ */
+export function withPicturesNotKept(state: ViewState, sent: readonly number[]): ViewState {
+  let index = -1;
+  const entries = state.entries.map((entry): EntryView => {
+    if (entry.kind !== 'user') { return entry; }
+    index += 1;
+    if ((entry.images?.length ?? 0) >= (sent[index] ?? 0)) { return entry; }
+    return { ...entry, text: entry.text === '' ? PICTURE_NOT_KEPT : `${entry.text}\n${PICTURE_NOT_KEPT}` };
+  });
+  return { ...state, entries };
+}
+
 /** Fold one message into the state. */
 export function reduce(state: ViewState, message: ViewMessage): ViewState {
   if (state.mismatch !== undefined) { return state; }

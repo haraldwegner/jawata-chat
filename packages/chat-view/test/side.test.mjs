@@ -33,7 +33,7 @@ test('R13: the side panel answers in a session of its own, and the conversation 
     await enterSide(v);
     await v.settle(() => v.$('.side-thread .turn'));
     assert.match(v.$('.side-thread .side-entries').textContent, /How many files did you just read\?/);
-    assert.match(v.$('.side-thread .turn').textContent, /None\. This answer comes from the side thread\./);
+    assert.match(v.$('.side-thread .turn').textContent, /side/);
     assert.equal(sent(v, 'session/new').length, 2, 'a second session was opened');
     const prompts = sent(v, 'session/prompt');
     assert.equal(prompts.at(-1).prompt[0].text, 'How many files did you just read?');

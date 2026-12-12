@@ -9,25 +9,10 @@
     "overlay": "overlays/R12.json",
     "overlaySha256": "d908efe2f14b709ed82694b1bd077a9f99f82b92ee2f44955603df6459bf2858"
   },
-  "R13.jsonl": {
-    "source": "R1.jsonl",
-    "overlay": "overlays/R13.json",
-    "overlaySha256": "60cac5afbb0abb18f354066266d64b17e3b2a73835d4bcb822ebcfb9e787c11f"
-  },
-  "R3.jsonl": {
-    "source": "R1.jsonl",
-    "overlay": "overlays/R3.json",
-    "overlaySha256": "0c99b37916e523ad31df3f08f64fd6d09ebb10baf7c0ef9a0595ab698dc3a4dd"
-  },
   "R4.jsonl": {
     "source": "bases/hires.jsonl",
     "overlay": "overlays/R4.json",
     "overlaySha256": "c9261cf483e0c93ebf48db803fc150deb327689ef17a22e1a668561a78aa2051"
-  },
-  "R5.jsonl": {
-    "source": "bases/model.jsonl",
-    "overlay": "overlays/R5.json",
-    "overlaySha256": "144c68b23e2fc03370784c0d21fcaaee66550a3deddddd2bd1db6a4c8de94339"
   },
   "R9.jsonl": {
     "source": "R1.jsonl",

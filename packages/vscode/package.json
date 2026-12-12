@@ -322,6 +322,19 @@
           "default": false,
           "description": "Write every ACP message, in both directions, to the 'jawata chat traffic' output channel. The editor keeps an output channel in a log file in its own log folder, so with this on the conversation is on disk there; it is off as shipped."
         },
+        "jawataChat.toolRequests": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "allow"
+          ],
+          "enumDescriptions": [
+            "A tool request without a diff is put to you in the chat, with Accept and Reject; the chat sends \"allow once\" only when you accept.",
+            "A tool request without a diff is allowed at once, once; the chat sends \"allow once\" and the chat does not show it."
+          ],
+          "default": "ask",
+          "description": "What happens when the agent asks permission to run a tool that makes no diff. ask: the request is shown in the chat and waits for you; the chat sends \"allow once\" when you accept, never \"always\". allow: the chat sends \"allow once\" at once and shows nothing."
+        },
         "jawataChat.recordSessions": {
           "type": "boolean",
           "default": false,

@@ -46,11 +46,16 @@ test('R2: a tool call shown and its permission request answered', () => {
   assert.ok(s.some((l) => l.dir === 'recv' && update(l) === 'agent_message_chunk'));
 });
 
-test('R3 (shape only): every command carries a jawata group, and all three occur', () => {
-  // The groups are assigned by name from jawata's deployed seats (derive overlay R3); R3 is re-recorded from 28h's agent.
-  const cmds = session('R3').find((l) => update(l) === 'available_commands_update').msg.params.update.availableCommands;
+test('R3 (real, a Cursor principal): every command carries a jawata group, and the groups seat and skill occur', () => {
+  // A real engine run: the engine tags each command itself. Cursor's agent offers no built-in command, so `utility` does not occur here;
+  // the group is still one of the three the chat knows. The list arrives inside the first turn.
+  const s = session('R3');
+  const cmds = s.find((l) => update(l) === 'available_commands_update').msg.params.update.availableCommands;
+  assert.ok(cmds.length > 0);
   for (const c of cmds) { assert.ok(['seat', 'skill', 'utility'].includes(c._meta?.['jawata/group']), c.name); }
-  assert.deepEqual([...new Set(cmds.map((c) => c._meta['jawata/group']))].sort(), ['seat', 'skill', 'utility']);
+  assert.deepEqual([...new Set(cmds.map((c) => c._meta['jawata/group']))].sort(), ['seat', 'skill']);
+  const asked = s.findIndex((l) => l.dir === 'send' && l.msg.method === 'session/prompt');
+  assert.ok(s.findIndex((l) => update(l) === 'available_commands_update') > asked, 'the list arrives inside the turn');
 });
 
 // R1 and R2 were promoted from claude-s2-pong and claude-a1 of the phase A probes and compared with them byte for byte; those originals moved to
@@ -69,11 +74,16 @@ test('R4 (shape only): two hires overlap, one compacts, both end done; a stop an
   assert.deepEqual(asked, ['_jawata/hire/stop', '_jawata/hire/transcript']);
 });
 
-test('R5 (shape only): one option for the principal\'s brain, and the change names it', () => {
+test('R5 (real, a Cursor principal): one option for the principal\'s brain, and the change names it and is answered with it set', () => {
   const s = session('R5');
   const ids = s.find((l) => l.msg.result?.configOptions).msg.result.configOptions.filter((o) => o.category === 'model').map((o) => o.id);
   assert.deepEqual(ids, ['principal-brain']);
-  assert.equal(s.find((l) => l.msg.method === 'session/set_config_option').msg.params.configId, 'principal-brain');
+  const change = s.find((l) => l.msg.method === 'session/set_config_option');
+  assert.equal(change.msg.params.configId, 'principal-brain');
+  const answer = s.find((l) => l.dir === 'recv' && l.msg.id === change.msg.id);
+  const brain = answer.msg.result.configOptions.find((o) => o.id === 'principal-brain');
+  assert.equal(brain.currentValue, change.msg.params.value, 'the answer carries the option with the value just set');
+  assert.ok(brain.options.some((o) => o.value === change.msg.params.value), 'the value is one of the option\'s choices');
 });
 
 test('R11 (live, the engine\'s own traffic): a new session reads single, the mode option is set to team by a change, the answer shows team, then it is set back to single and the answer shows single', () => {
@@ -115,7 +125,7 @@ test('R12 (shape only): a pm, a chief engineer under it and a dev under that, a 
   assert.equal(answer.msg.result.planId, 'p-pm');
 });
 
-test('R13 (shape only): a second session is opened beside the first and asked a question; its answer streams to that session, not the first', () => {
+test('R13 (real, a Cursor principal): a second session is opened beside the first and asked a question; its answer streams to that session, not the first', () => {
   const s = session('R13');
   const opened = s.filter((l) => l.dir === 'send' && l.msg.method === 'session/new');
   assert.equal(opened.length, 2, 'the main session and the side session');

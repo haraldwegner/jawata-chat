@@ -35,7 +35,7 @@ test('R13: the page is told the side question and its answer apart from the firs
   const types = messages.map(m => m.type);
   assert.ok(types.indexOf('sideAsked') > types.indexOf('promptEnd'), types.join(','));
   assert.deepEqual(types.filter(t => t.startsWith('side')), ['sideAsked', 'sideUpdate', 'sideEnd']);
-  assert.equal(state.side.entries.at(-1).turn.parts[0].text, 'None. This answer comes from the side thread.');
+  assert.equal(state.side.entries.at(-1).turn.parts[0].text, 'side', 'the answer is the real recording\'s own: the one word the side session streamed');
   check('R13', messages);
 });
 test('R6: the page is told a loaded session replayed, between its load start and its load end', async () => {

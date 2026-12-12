@@ -1,13 +1,13 @@
 import type { RequestPermissionRequest, RequestPermissionResponse, SessionConfigOption, SessionNotification } from '@agentclientprotocol/sdk';
 
 import type { ConversationFlow } from './conversation-flow.js';
-import { PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
+import { agentOf, PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
 import { AGENT_KEY, type HostPorts } from './ports.js';
 import type { ChatSessions, SessionEvents, SessionInfo } from './session-types.js';
 import type { AgentUpdates, UpdateListener } from './agent-updates.js';
 import { VIEW_CONTRACT_VERSION, isViewIntent, type Disposable, type ViewIntent, type ViewMessage, type ViewPort } from './view.js';
 import type { PromptImage } from './session-manager.js';
-import { hireFromEntry, initialViewState, reduce, reduceAll, type ViewState } from './view-state.js';
+import { hireFromEntry, initialViewState, reduce, reduceAll, withPicturesNotKept, type ViewState } from './view-state.js';
 
 /** One session as the agent lists it. */
 type ListedSession = Awaited<ReturnType<ChatSessions['listSessions']>>['sessions'][number];
@@ -92,7 +92,7 @@ export class ChatController {
   constructor(
     private readonly sessions: ChatSessions,
     private readonly updates: AgentUpdates,
-    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier' | 'settings'>,
+    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier' | 'settings' | 'sentPictures'>,
     readonly flow: ConversationFlow,
   ) {
     this.historyRead = this.readInputHistory();
@@ -119,8 +119,8 @@ export class ChatController {
     this.listen('agent-opening', () => { this.replay = null; this.post({ type: 'loadSessionStart' }); });
     this.listen('agent-opened', (_agentName, ok) => this.post({ type: 'loadSessionEnd', ok }));
     this.listen('session-load-start', () => { this.pending = []; this.dropSides(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
-    this.listen('session-load-end', (_sessionId, _agentName, ok) => {
-      this.endReplay();
+    this.listen('session-load-end', (sessionId, _agentName, ok) => {
+      this.endReplay(this.picturesToNote(sessionId));
       this.post({ type: 'loadSessionEnd', ok });
       // the answer to a load carries modes, models and options of the restored session: tell the page
       // again, because the `active-session-changed` before it came while those were still unknown
@@ -573,11 +573,12 @@ export class ChatController {
    * The replay of a loaded session is folded in one pass, and the page is given the result as one snapshot:
    * a long history costs what its length costs, not its square, and the page does not fold it again.
    */
-  private endReplay(): void {
+  private endReplay(sent?: readonly number[]): void {
     const replay = this.replay;
     this.replay = null;
     if (!replay) { return; }
     this.view = reduceAll(this.view, replay);
+    if (sent) { this.view = withPicturesNotKept(this.view, sent); }
     try {
       this.port?.post({ type: 'snapshot', state: this.view });
       this.tellPanels({ type: 'snapshot', state: this.view });
@@ -615,6 +616,7 @@ export class ChatController {
     }
     // the sent message shows the pictures it carries (28h D57 (b)); they are let go of below, once the prompt has them
     const images = paths.flatMap(path => { const image = this.images.get(path); return image ? [dataUrl(image)] : []; });
+    this.rememberPictures(sessionId, this.view.entries.filter(e => e.kind === 'user').length, paths.filter(p => this.images.has(p)).length);
     this.post({ type: 'userPrompt', text, files: paths.map(baseName), ...(images.length > 0 ? { images } : {}) });
     this.post({ type: 'promptStart' });
     this.flow.typedIn();
@@ -638,6 +640,30 @@ export class ChatController {
   private dropSide(thread?: 'consult'): void {
     this.sessions.closeSide(thread);
     if ((thread ? this.view.consult : this.view.side) !== null) { this.post({ type: 'sideClosed', ...(thread ? { thread } : {}) }); }
+  }
+
+  /**
+   * Keep how many pictures this message carries, at its place among the session's user messages (`messagesBefore` of them are held
+   * already; earlier places keep what was kept). A prompt with no picture keeps nothing.
+   */
+  private rememberPictures(sessionId: string, messagesBefore: number, pictures: number): void {
+    const store = this.host.sentPictures;
+    if (!store || pictures === 0) { return; }
+    const held = store.load(sessionId);
+    store.save(sessionId, Array.from({ length: messagesBefore + 1 }, (_, i) => (i === messagesBefore ? pictures : (held[i] ?? 0))));
+  }
+
+  /**
+   * The counts a loaded session's replay is checked against: kept only on the cursor brain, which does not keep pictures; for any
+   * other agent, or a session the store knows nothing about, nothing is checked (undefined).
+   */
+  private picturesToNote(sessionId: string): readonly number[] | undefined {
+    const store = this.host.sentPictures;
+    if (!store) { return undefined; }
+    const session = this.sessions.getActiveSession();
+    if (session?.sessionId !== sessionId || !agentOf(session)?.startsWith('cursor')) { return undefined; }
+    const sent = store.load(sessionId);
+    return sent.length > 0 ? sent : undefined;
   }
 
   /** The pictures of these attachments, which are let go of here because the prompt carries them from now on. */
@@ -745,9 +771,10 @@ export class ChatController {
   }
 
   /**
-   * The agent asks for a decision. A proposal (a request that carries a diff) is put to the person in
-   * the chat, with the choices the agent offered, and waits for the answer. Nothing else asks: the
-   * first choice that allows is taken, since no per-edit permission is the rule.
+   * The agent asks for a decision. A proposal (a request that carries a diff) is put to the person in the chat, with the choices the
+   * agent offered, and waits for the answer. A request with no diff is put to the person too, with only its allow-once and reject-once
+   * choices, when the setting `toolRequests` reads 'ask' (or is absent); when it reads 'allow' the first allow-once choice is taken at
+   * once and the page is told nothing. The chat never answers with an allow-always choice.
    *
    * Declared deviations (28i-C14-9; pinned by test/deviations.test.mjs):
    * (1) A proposal is put to the active chat whichever session the request names: request.sessionId is not read.
@@ -756,20 +783,38 @@ export class ChatController {
    */
   private askPermission(request: RequestPermissionRequest): Promise<RequestPermissionResponse> {
     const diffs = (request.toolCall?.content ?? []).flatMap(c => (c.type === 'diff' ? [{ path: c.path, oldText: c.oldText, newText: c.newText }] : []));
+    const title = request.toolCall?.title ?? 'a request';
     if (diffs.length === 0) {
-      // this once, never a standing grant: whatever order the agent lists its choices in
       const allowing = request.options.find(o => o.kind === 'allow_once');
-      this.host.log.log(`permission: ${request.toolCall?.title ?? 'a request'} is not a proposal; ${allowing ? 'allowed this once' : 'it offers no choice that allows once, so it is cancelled'}`);
-      return Promise.resolve(allowing ? { outcome: { outcome: 'selected', optionId: allowing.optionId } } : { outcome: { outcome: 'cancelled' } });
+      if (this.host.settings.toolRequests?.() === 'allow') {
+        // this once, never a standing grant: whatever order the agent lists its choices in
+        this.host.log.log(`permission: ${title} is not a proposal; ${allowing ? 'allowed this once' : 'it offers no choice that allows once, so it is cancelled'}`);
+        return Promise.resolve(allowing ? { outcome: { outcome: 'selected', optionId: allowing.optionId } } : { outcome: { outcome: 'cancelled' } });
+      }
+      if (!allowing) {
+        this.host.log.log(`permission: ${title} is not a proposal; it offers no choice that allows once, so it is cancelled`);
+        return Promise.resolve({ outcome: { outcome: 'cancelled' } });
+      }
+      this.host.log.log(`permission: ${title} is not a proposal; it is put to the person in the chat`);
+      const choices = request.options.filter(o => o.kind === 'allow_once' || o.kind === 'reject_once');
+      return this.putToPerson(request, title, [], choices);
     }
+    return this.putToPerson(request, request.toolCall?.title ?? 'A proposed change', diffs, request.options);
+  }
+
+  /** Post a request to the page with the choices given and wait for the person's answer, which {@link answerPermission} or the cancel delivers. */
+  private putToPerson(
+    request: RequestPermissionRequest, title: string, diffs: { path: string; oldText?: string | null; newText: string }[],
+    choices: RequestPermissionRequest['options'],
+  ): Promise<RequestPermissionResponse> {
     const requestId = `proposal-${++this.proposals}`;
     const marker = ((request as { _meta?: Record<string, unknown> | null })._meta?.[PROPOSAL_META]) as { planId?: unknown; seat?: unknown } | undefined;
     const seat = typeof marker?.planId === 'string' && typeof marker?.seat === 'string' ? marker.seat : undefined;
     return new Promise(resolve => {
-      this.unanswered.set(requestId, { resolve, optionIds: request.options.map(o => o.optionId) });
+      this.unanswered.set(requestId, { resolve, optionIds: choices.map(o => o.optionId) });
       this.post({
-        type: 'permissionRequest', requestId, ...(seat === undefined ? {} : { seat }), title: request.toolCall?.title ?? 'A proposed change', diffs,
-        options: request.options.map(o => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
+        type: 'permissionRequest', requestId, ...(seat === undefined ? {} : { seat }), title, diffs,
+        options: choices.map(o => ({ optionId: o.optionId, name: o.name, kind: o.kind })),
       });
       this.port?.reveal?.();
     });

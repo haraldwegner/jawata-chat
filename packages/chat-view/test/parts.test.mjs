@@ -141,8 +141,10 @@ test('R3: / lists the commands in three groups, seats, skills and utilities, in 
     await v.settle(() => v.$('textarea').placeholder.includes('/') && !v.$('.send-stop-btn.stop'));
     const sent = notifications('R3', 'available_commands_update').at(-1).availableCommands;
     await v.type('/');
-    assert.deepEqual(v.$$('.slash-popup-group').map(e => e.textContent), ['Seats', 'Skills', 'Utilities']);
-    const byGroup = { Seats: [], Skills: [], Utilities: [] };
+    // the real engine's list (a Cursor principal) offers seats and skills and no utility, so the empty group is not drawn
+    assert.equal(sent.filter(c => c._meta?.['jawata/group'] === 'utility').length, 0, 'the recorded list holds no utility');
+    assert.deepEqual(v.$$('.slash-popup-group').map(e => e.textContent), ['Seats', 'Skills']);
+    const byGroup = { Seats: [], Skills: [] };
     let group = '';
     for (const el of v.$$('.slash-popup-group, .slash-popup-item')) {
       if (el.classList.contains('slash-popup-group')) { group = el.textContent; } else { byGroup[group].push(el.querySelector('.cmd-name').textContent.slice(1)); }
@@ -150,8 +152,7 @@ test('R3: / lists the commands in three groups, seats, skills and utilities, in 
     const expected = (key) => sent.filter(c => c._meta?.['jawata/group'] === key).map(c => c.name).sort();
     assert.deepEqual(byGroup.Seats.slice().sort(), expected('seat'));
     assert.deepEqual(byGroup.Skills.slice().sort(), expected('skill'));
-    assert.deepEqual(byGroup.Utilities.slice().sort(), expected('utility'));
-    assert.ok(byGroup.Seats.length > 0 && byGroup.Skills.length > 0 && byGroup.Utilities.length > 0, 'all three groups hold commands');
+    assert.ok(byGroup.Seats.length > 0 && byGroup.Skills.length > 0, 'both groups hold commands');
     assert.ok(v.$$('.slash-popup-item .cmd-desc').every(e => e.textContent.length > 0), 'each with its purpose');
     assert.ok(v.$$('.slash-popup-item').every(e => e.getAttribute('title') === e.querySelector('.cmd-desc').textContent), 'the whole purpose is in the mouseover, since the line cuts it short');
     assert.match(v.$('.slash-popup-group').getAttribute('title'), /roles/, 'a group says what it is');

@@ -75,11 +75,23 @@ test('the sources import only the SDK and their own files', () => {
 
 // The words the person reads carry no host (ledger C17-2): the host supplies where the agent is set up, and the rest is said without
 // naming an editor, a setting key or a window. Comments may name a host; the code and its strings may not.
+// Exemption (28h-bugfixes 2d, decision 8): the one sentence that names the agent program Cursor, not an editor, is exempt by its exact
+// words; every other use of the word stays refused.
+const EXEMPT_SENTENCE = 'Cursor does not keep pictures; this one was not kept';
+const HOST_WORDS = /jawataChat|VS ?Code|Theia|Eclipse|\bCursor\b|the editor|the extension|reload the window/;
+const withoutCommentsOrExempt = (text) => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(EXEMPT_SENTENCE, '');
+
 test('no string of the core or the view names a host or a host setting', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
-  const words = /jawataChat|VS ?Code|Theia|Eclipse|\bCursor\b|the editor|the extension|reload the window/;
   const files = ['chat-core', 'chat-view'].flatMap(pkg => readdirSync(new URL(`../../${pkg}/src/`, import.meta.url), { recursive: true })
     .filter(f => /\.(ts|tsx)$/.test(String(f)) && !String(f).endsWith('.d.ts') && String(f) !== 'test-support.ts')
-    .map(f => ({ name: `${pkg}/${f}`, text: readFileSync(new URL(`../../${pkg}/src/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '') })));
-  assert.deepEqual(files.filter(f => words.test(f.text)).map(f => f.name), []);
+    .map(f => ({ name: `${pkg}/${f}`, text: withoutCommentsOrExempt(readFileSync(new URL(`../../${pkg}/src/${f}`, import.meta.url), 'utf8')) })));
+  assert.deepEqual(files.filter(f => HOST_WORDS.test(f.text)).map(f => f.name), []);
+});
+
+test('the exemption is exactly that sentence: another string with the word Cursor is still found', () => {
+  const s = 'Cursor is open';
+  const t = 'Cursor does not keep pictures; this one was not kept';
+  assert.ok(HOST_WORDS.test(withoutCommentsOrExempt(s)), 'a string other than the exempt sentence was not found');
+  assert.ok(!HOST_WORDS.test(withoutCommentsOrExempt(t)), 'the exempt sentence was not stripped');
 });

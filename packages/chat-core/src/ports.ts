@@ -73,6 +73,11 @@ export interface Settings {
   workspaceCwd(): string;
   /** Where the person sets the agent up, in the host's own words, as a noun phrase: "the jawataChat.agent setting". */
   readonly agentSetup: string;
+  /**
+   * Whether a tool request without a diff asks the person in the chat ('ask') or is allowed once at once ('allow'). Absent means 'ask'.
+   * A host that does not offer the setting leaves it out.
+   */
+  toolRequests?(): 'ask' | 'allow';
 }
 
 /** The choices that need a person and are the host's to put: an authentication method, a yes to something that loses messages. A proposal is not one of them: it is shown in the chat. */
@@ -141,6 +146,17 @@ export interface InputHistoryStore {
   save(entries: readonly string[]): void;
 }
 
+/**
+ * How many pictures each user message of each session carried, kept by the host between runs. No picture bytes and no path: a count.
+ * @public implemented by hosts outside this repository
+ */
+export interface SentPictures {
+  /** The counts of a session, in order (0 for a message with none); empty when nothing is kept for it. */
+  load(sessionId: string): readonly number[];
+  /** Keep these counts for the session, in place of what was kept. */
+  save(sessionId: string, perMessage: readonly number[]): void;
+}
+
 /** A conversation a window can reopen: the session the agent has, and the agent it was held with (the principal's brain, `brain` or `brain|model`). */
 export interface LastConversation {
   sessionId: string;
@@ -196,6 +212,8 @@ export interface HostPorts {
   inputHistory?: InputHistoryStore;
   /** Where this window's last conversation is kept between runs; without it, every start opens a new one. */
   lastConversation?: LastConversationStore;
+  /** Where the number of pictures each message of a session carried is kept, so that a replay that lost one can say so; without it, nothing is said. */
+  sentPictures?: SentPictures;
 }
 
 /** How a host call crosses a line: answered at once, a promise, a listener told later, or a notice that needs no answer. */
@@ -212,10 +230,10 @@ export const HOST_CALLS: {
   readonly agents: KindsOf<AgentHost>; readonly settings: KindsOf<Settings>; readonly chooser: KindsOf<Chooser>;
   readonly fs: KindsOf<FsPort>; readonly terminal: KindsOf<TerminalPort>; readonly log: KindsOf<Log>; readonly notifier: KindsOf<Notifier>;
   readonly actions: KindsOf<HostActions>; readonly sinks: CallKind; readonly clientInfo: CallKind; readonly inputHistory: KindsOf<InputHistoryStore>;
-  readonly lastConversation: KindsOf<LastConversationStore>;
+  readonly lastConversation: KindsOf<LastConversationStore>; readonly sentPictures: KindsOf<SentPictures>;
 } = {
   agents: { ready: 'promise', spawnAgent: 'at-once', killAgent: 'at-once', onClosed: 'listener', onError: 'listener' },
-  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once' },
+  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once', toolRequests: 'at-once' },
   chooser: { confirm: 'promise', chooseAuthMethod: 'promise', confirmAuthMethod: 'promise' },
   fs: { readTextFile: 'promise', writeTextFile: 'promise' },
   terminal: { createTerminal: 'promise', terminalOutput: 'promise', waitForTerminalExit: 'promise', killTerminal: 'promise', releaseTerminal: 'promise' },
@@ -226,6 +244,7 @@ export const HOST_CALLS: {
   clientInfo: 'at-once',
   inputHistory: { load: 'promise', save: 'notice' },
   lastConversation: { load: 'at-once', save: 'notice' },
+  sentPictures: { load: 'at-once', save: 'notice' },
 };
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 // every member of HostPorts has its entry above

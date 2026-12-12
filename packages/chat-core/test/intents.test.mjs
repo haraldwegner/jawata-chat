@@ -96,7 +96,9 @@ test('cancelTurn: the agent is told to cancel the session', async () => {
 });
 
 test('setMode: the agent is asked to set the mode option', async () => {
-  const c = await connected('R5');
+  // R1 holds a session whose option of the category mode is Claude's permission mode; the real R5 is the engine's own session, whose
+  // Team / Single option has no category, so it is not the option this intent (the agent's mode) sets
+  const c = await connected('R1');
   try {
     await c.port.deliver({ type: 'setMode', modeId: 'plan' });
     assert.deepEqual(c.sent('session/set_config_option').map(p => [p.configId, p.value]), [['mode', 'plan']]);

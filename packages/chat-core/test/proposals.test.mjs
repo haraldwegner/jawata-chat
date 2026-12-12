@@ -33,9 +33,9 @@ function askingAgent(content, meta) {
 const tick = () => new Promise(r => setTimeout(r, 30));
 const ofType = (c, type) => c.port.toView.filter(m => m.type === type);
 
-async function asked(content = [diff], meta) {
+async function asked(content = [diff], meta, ports = {}) {
   const agent = askingAgent(content, meta);
-  const c = chatWith(agent.run);
+  const c = chatWith(agent.run, undefined, ports);
   await c.sessions.connectToAgent('agent');
   const turn = c.chat.sendPrompt('go');
   await tick();
@@ -95,8 +95,8 @@ test('cancelling the turn, or clearing the chat, answers a waiting proposal as c
   }
 });
 
-test('nothing else asks: a request with no diff is allowed at once with the first choice that allows, and the page is told nothing', async () => {
-  const { agent, c, turn } = await asked([]);
+test('nothing else asks with the setting at allow: a request with no diff is allowed at once with the first choice that allows, and the page is told nothing', async () => {
+  const { agent, c, turn } = await asked([], undefined, { toolRequests: 'allow' });
   try {
     await turn;
     assert.deepEqual(agent.answers, [{ outcome: { outcome: 'selected', optionId: 'allow-once' } }]);
@@ -109,8 +109,8 @@ test('with no chat to put a question to, an agent\'s request is answered as canc
   assert.deepEqual(answer, { outcome: { outcome: 'cancelled' } });
 });
 
-test('a request with no diff takes the first choice that allows, not the first choice', async () => {
-  const c = chatWith(() => undefined);
+test('a request with no diff takes the first choice that allows, not the first choice, with the setting at allow', async () => {
+  const c = chatWith(() => undefined, undefined, { toolRequests: 'allow' });
   const updates = c.updates;
   try {
     const answer = await updates.askPermission({
@@ -161,8 +161,8 @@ test('the proposal in the view state carries the seat that asks', async () => {
   } finally { c.dispose(); }
 });
 
-test('a request with no diff is allowed this once, never as a standing grant, whatever order the agent lists its choices in; with no choice that allows once it is cancelled', async () => {
-  const c = chatWith(() => undefined);
+test('a request with no diff is allowed this once with the setting at allow, never as a standing grant, whatever order the agent lists its choices in; with no choice that allows once it is cancelled', async () => {
+  const c = chatWith(() => undefined, undefined, { toolRequests: 'allow' });
   const updates = c.updates;
   try {
     const ask = (opts) => updates.askPermission({ sessionId: 's', toolCall: { toolCallId: 't', title: 'Run it' }, options: opts });

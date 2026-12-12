@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { extname } from 'node:path';
-import type { ChosenFile, HostActions, HostPorts, InputHistoryStore, LastConversationStore, Settings, TrafficSink } from '@jawata/chat-core';
+import type { ChosenFile, HostActions, HostPorts, InputHistoryStore, LastConversationStore, SentPictures, Settings, TrafficSink } from '@jawata/chat-core';
 import { AgentProcesses } from './AgentProcesses';
 import { agentMap } from '../config/AgentConfig';
 import { WorkspaceFiles } from './WorkspaceFiles';
@@ -10,6 +10,38 @@ import { VscodeChooser } from './VscodeChooser';
 import { VscodeNotifier } from './VscodeNotifier';
 
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+
+/** The global-state key of the picture counts, and how many sessions it keeps: the most recently saved. */
+const SENT_PICTURES_KEY = 'jawataChat.sentPictures';
+const SENT_PICTURES_KEPT = 200;
+
+/**
+ * How many pictures each user message of each session carried, in the extension's global state under {@link SENT_PICTURES_KEY}: at most
+ * the {@link SENT_PICTURES_KEPT} sessions saved last, and numbers only (no picture, no path).
+ */
+export class SentPicturesState implements SentPictures {
+  constructor(private readonly state: { get<T>(key: string, fallback: T): T; update(key: string, value: unknown): PromiseLike<void> }) {}
+
+  load(sessionId: string): readonly number[] {
+    return this.all()[sessionId] ?? [];
+  }
+
+  save(sessionId: string, perMessage: readonly number[]): void {
+    const others = Object.entries(this.all()).filter(([id]) => id !== sessionId);
+    const kept = [...others, [sessionId, perMessage.map(n => Math.max(0, Math.floor(n)))] as const].slice(-SENT_PICTURES_KEPT);
+    void this.state.update(SENT_PICTURES_KEY, Object.fromEntries(kept));
+  }
+
+  /** What is stored, read back as numbers only: anything else is dropped. */
+  private all(): Record<string, number[]> {
+    const raw = this.state.get<Record<string, unknown>>(SENT_PICTURES_KEY, {});
+    const sessions: Record<string, number[]> = {};
+    for (const [id, value] of Object.entries(raw)) {
+      if (Array.isArray(value)) { sessions[id] = value.filter((n): n is number => typeof n === 'number'); }
+    }
+    return sessions;
+  }
+}
 
 /** A picked file; a picture comes with its bytes, so the agent receives the picture and not a path. */
 async function chosenFile(uri: vscode.Uri): Promise<ChosenFile> {
@@ -23,11 +55,12 @@ async function chosenFile(uri: vscode.Uri): Promise<ChosenFile> {
  * The ports VS Code gives the chat core: settings, processes, quick picks, files, terminals, the output channels, and, when given, where
  * what the person typed and this window's last conversation are kept between runs.
  */
-export function createVscodeHost(extensionVersion: string, inputHistory?: InputHistoryStore, lastConversation?: LastConversationStore): HostPorts & { agents: AgentProcesses; terminal: TerminalHost } {
+export function createVscodeHost(extensionVersion: string, inputHistory?: InputHistoryStore, lastConversation?: LastConversationStore, sentPictures?: SentPictures): HostPorts & { agents: AgentProcesses; terminal: TerminalHost } {
   const settings: Settings = {
     agents: agentMap,
     agentSetup: 'the jawataChat.agent setting',
     workspaceCwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),
+    toolRequests: () => (vscode.workspace.getConfiguration('jawataChat').get<string>('toolRequests') === 'allow' ? 'allow' : 'ask'),
   };
   const actions: HostActions = {
     configureAgent: async () => { await vscode.commands.executeCommand('jawataChat.configureAgent'); },
@@ -63,5 +96,6 @@ export function createVscodeHost(extensionVersion: string, inputHistory?: InputH
     clientInfo: { name: 'vscode-jawata-chat', version: extensionVersion },
     ...(inputHistory ? { inputHistory } : {}),
     ...(lastConversation ? { lastConversation } : {}),
+    ...(sentPictures ? { sentPictures } : {}),
   };
 }

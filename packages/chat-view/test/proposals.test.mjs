@@ -67,3 +67,16 @@ test('a proposal without a seat shows no proposal-seat element', async () => {
     assert.equal(v.$('.proposal-title').textContent, 'Write a.txt');
   } finally { v.dispose(); }
 });
+
+test('a request with no diff draws its title with Accept and Reject and no diff', async () => {
+  const v = await viewOn('R7', { answering: false });
+  try {
+    await v.connect();
+    await v.settle();
+    await act(async () => { v.port.post(proposalRequest({ diffs: [] })); });
+    await v.settle(() => v.$('.proposal'));
+    assert.equal(v.$('.proposal-title').textContent, 'Write a.txt');
+    assert.deepEqual(v.$$('.proposal-choice').map(e => e.textContent), ['Accept', 'Reject']);
+    assert.equal(v.$$('.proposal .tc-diff').length, 0, 'no diff is drawn');
+  } finally { v.dispose(); }
+});

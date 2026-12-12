@@ -171,7 +171,7 @@ export interface FakeHost extends HostPorts {
   asked: string[];
 }
 
-export function fakeHost(run: AgentRunner, cwd = '/workspace'): FakeHost {
+export function fakeHost(run: AgentRunner, cwd = '/workspace', toolRequests?: 'ask' | 'allow'): FakeHost {
   const logged: string[] = [];
   const traffic: FakeHost['traffic'] = [];
   const asked: string[] = [];
@@ -179,7 +179,11 @@ export function fakeHost(run: AgentRunner, cwd = '/workspace'): FakeHost {
   const sink: TrafficSink = (direction, message) => { traffic.push({ direction, message }); };
   return {
     agents: new InMemoryAgents(run),
-    settings: { agents: () => ({ [AGENT_KEY]: agent }), workspaceCwd: () => cwd, agentSetup: 'the fake settings' },
+    // toolRequests is left out when not given, so the host reads as one that does not offer the setting
+    settings: {
+      agents: () => ({ [AGENT_KEY]: agent }), workspaceCwd: () => cwd, agentSetup: 'the fake settings',
+      ...(toolRequests === undefined ? {} : { toolRequests: () => toolRequests }),
+    },
     chooser: new FakeChooser(),
     notifier: new FakeNotifier(),
     log: { log: (m) => { logged.push(m); }, logError: (m, e) => { logged.push(`ERROR ${m} ${e instanceof Error ? e.message : String(e ?? '')}`); } },
@@ -206,8 +210,9 @@ export class LoopbackPort extends RecordingPort {
 }
 
 /** A whole chat on an in-memory host whose agent is `run`: the sessions, the controller, and the port attached to it. `ports` are the optional ports the in-memory host has none of. */
-export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation'> = {}) {
-  const host: FakeHost = { ...fakeHost(run), ...ports };
+export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'sentPictures'> & { toolRequests?: 'ask' | 'allow' } = {}) {
+  const { toolRequests, ...rest } = ports;
+  const host: FakeHost = { ...fakeHost(run, '/workspace', toolRequests), ...rest };
   const { chat: built, updates } = assembleChat(host);
   built.controller.attach(port);
   return { host, updates, sessions: built.sessions, chat: built.controller, port, dispose: () => built.dispose() };
@@ -283,14 +288,18 @@ export function syncReadFailures(host: HostPorts): string[] {
     agents: () => host.settings.agents(),
     workspaceCwd: () => host.settings.workspaceCwd(),
     agentSetup: () => host.settings.agentSetup,
+    toolRequests: () => host.settings.toolRequests?.(),
   };
   for (const name of Object.keys(settingsReads) as (keyof Settings)[]) {
-    if (HOST_CALLS.settings[name] === 'at-once') { probe(`settings.${name}`, settingsReads[name]); }
+    const read = settingsReads[name];
+    if (read && HOST_CALLS.settings[name] === 'at-once') { probe(`settings.${name}`, read); }
   }
   if (HOST_CALLS.sinks === 'at-once') { probe('sinks', () => host.sinks('conformance')); }
   if (HOST_CALLS.clientInfo === 'at-once') { probe('clientInfo', () => host.clientInfo); }
   const memory = host.lastConversation;
   if (memory && HOST_CALLS.lastConversation.load === 'at-once') { probe('lastConversation.load', () => memory.load()); }
+  const pictures = host.sentPictures;
+  if (pictures && HOST_CALLS.sentPictures.load === 'at-once') { probe('sentPictures.load', () => pictures.load('conformance')); }
   return failures;
 }
 

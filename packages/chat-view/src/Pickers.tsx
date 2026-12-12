@@ -90,7 +90,7 @@ export function PrincipalBrainPicker({ brain, open, onToggle, send, className }:
 }
 
 /** What the switch says on hover: the mock-up's words, copied (28i-S27-ux-workflow-control-mockup-v2.html, the `switch` element). */
-const MODE_TITLE = 'Team: jawata hands the work to its agents (project manager, chief engineers, developers, testers). Single: main does the work alone and hires nobody. Holds until you change it. A marked range runs in both.';
+const MODE_TITLE = 'Team: jawata hands the work to its agents (project manager, chief engineers, developers, testers). Single: main works alone and hires only reviewers and, on your release word, the release manager. Holds until you change it. A marked range runs in both.';
 
 /**
  * The Team / Single switch: two parts, the one in use marked. Pressing the unmarked part sends its value, once; the mark moves only when the
@@ -101,9 +101,10 @@ export function ModeSwitch({ team, onPress }: { team: boolean; onPress: (value: 
     const on = team === (value === 'team');
     return (
       <button type="button" className={'switch-part' + (on ? ' on' : '')} aria-pressed={on}
+        style={on ? { background: 'var(--jc-accent)', color: 'var(--jc-on-accent)', fontWeight: 'bold' } : undefined}
         onClick={e => { e.stopPropagation(); if (!on) { onPress(value); } }}>{label}</button>
     );
   };
-  return <span className="switch" title={MODE_TITLE} data-config-id={MODE_OPTION}>{part('team', 'Team')}{part('single', 'Single')}</span>;
+  return <span className="switch" title={MODE_TITLE} data-config-id={MODE_OPTION}>{part('single', 'Single')}{part('team', 'Team')}</span>;
 }
 

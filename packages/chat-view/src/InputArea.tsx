@@ -64,6 +64,8 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const [hint, setHint] = useState<string | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashClosed, setSlashClosed] = useState(false);
+  /** The / button opened the list: it shows the commands whatever the field holds, and typing into the field closes it. */
+  const [buttonOpen, setButtonOpen] = useState(false);
   const [brainMenuOpen, setBrainMenuOpen] = useState(false);
   /** Where the arrows stand in what the person sent before (the core's `inputHistory`, newest first): -1 is what they are typing now. */
   const [recalled, setRecalled] = useState(-1);
@@ -104,14 +106,18 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   }, [text]);
 
   const typingCommand = text.startsWith('/') && !text.includes(' ');
-  const matching = typingCommand && commands.length > 0 && !slashClosed
-    ? commands.filter(c => c.name.toLowerCase().startsWith(text.slice(1).toLowerCase()))
+  const byButton = buttonOpen && !slashClosed;
+  // the / button's list is filtered by the first word of a text that starts with "/", and is every command for any other text
+  const wordAfterSlash = (text.startsWith('/') ? text.slice(1).split(' ')[0] : '').toLowerCase();
+  const matching = commands.length === 0 || slashClosed ? []
+    : byButton ? commands.filter(c => c.name.toLowerCase().startsWith(wordAfterSlash))
+    : typingCommand ? commands.filter(c => c.name.toLowerCase().startsWith(text.slice(1).toLowerCase()))
     : [];
   // grouped, in the order of the groups; within a group, in the order the agent sent them
   const order = [...GROUPS.map(g => g.key), 'other'];
   const filtered = [...matching].sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)));
   // 28h D57 (h): / in a session the agent sent no commands for says so in one sentence, instead of showing nothing
-  const noCommands = text === '/' && commands.length === 0 && !slashClosed && !!session;
+  const noCommands = (text === '/' || byButton) && commands.length === 0 && !slashClosed && !!session;
   const slashOpen = filtered.length > 0 || noCommands;
   // Esc closes the list wherever the focus is, as the topmost open thing (his words, 2026-11-17 and 2026-11-18)
   useEscape(slashOpen, () => setSlashClosed(true));
@@ -181,8 +187,16 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
 
   const pick = (name: string) => {
     setSlashClosed(true);
+    setButtonOpen(false);
     const cmd = commands.find(c => c.name === name);
     if (!cmd) { return; }
+    // a sentence in the field stays after the command: for "/ref some words" the first word is replaced, what follows it is kept
+    const sentence = (text.startsWith('/') ? text.slice(1).replace(/^\S*/, '') : text).trim();
+    if (sentence) {
+      setText('/' + cmd.name + ' ' + sentence);
+      setHint(cmd.input ? (cmd.input as { hint?: string }).hint || 'Type input...' : null);
+      return;
+    }
     if (cmd.input) {
       setText('/' + cmd.name + ' ');
       setHint((cmd.input as { hint?: string }).hint || 'Type input...');
@@ -265,7 +279,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   /** Show the list of seats and skills, as typing `/` does. */
   const openList = () => {
     touched.current = true;
-    setText('/');
+    setButtonOpen(true);
     setSlashClosed(false);
     setSlashIndex(0);
     field.current?.focus();
@@ -331,7 +345,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setSlashIndex(0); if (!e.target.value.startsWith('/')) { setHint(null); } }}
+          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!e.target.value.startsWith('/')) { setHint(null); } }}
           onKeyDown={onKeyDown} onPaste={onPaste} />
       </div>
       <div className="input-send-row">

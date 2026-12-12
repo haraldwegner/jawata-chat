@@ -39,9 +39,25 @@ test('a click on the button opens the message, and it stays open when more is sa
     await send(v, lines(12));
     await v.click(v.$('.message.user button.user-more'));
     assert.equal(v.$$('.message.user .user-text.folded').length, 0, 'the message is still folded after the click');
-    assert.equal(v.$$('.message.user button.user-more').length, 0, 'the button is still there after the click');
+    assert.equal(v.$('.message.user button.user-more').textContent, 'Show less', 'the opened message has no Show less button');
     await send(v, 'and one more thing');
     assert.equal(v.$$('.message.user .user-text.folded').length, 0, 'the opened message was folded again by the next message');
+  } finally { v.dispose(); }
+});
+
+test('a click on Show less folds the message again, and the button reads Show all (12 lines) with the whole text still in the page', async () => {
+  const v = await viewOn('R5');
+  try {
+    await v.connect();
+    await v.settle();
+    await send(v, lines(12));
+    await v.click(v.$('.message.user button.user-more'));
+    assert.equal(v.$('.message.user button.user-more').getAttribute('title'), 'Folds the message back to its first lines. Its text is there to copy either way.', 'the Show less button has the wrong title');
+    await v.click(v.$('.message.user button.user-more'));
+    const message = v.$('.message.user');
+    assert.ok(message.querySelector('.user-text.folded'), 'the message is not folded again after Show less');
+    assert.equal(message.querySelector('button.user-more').textContent, 'Show all (12 lines)');
+    assert.ok(message.textContent.includes('line 12'), 'the whole text is not in the page after Show less');
   } finally { v.dispose(); }
 });
 

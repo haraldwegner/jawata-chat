@@ -42,6 +42,9 @@ const UserText = memo(function UserText({ text }: { text: string }) {
       {folded
         ? <button type="button" className="user-more" title="Shows the whole message. Its text is there to copy either way." onClick={() => setOpen(true)}>{`Show all (${count} lines)`}</button>
         : null}
+      {!folded && count > FOLD_AFTER
+        ? <button type="button" className="user-more" title="Folds the message back to its first lines. Its text is there to copy either way." onClick={() => setOpen(false)}>Show less</button>
+        : null}
     </>
   );
 });

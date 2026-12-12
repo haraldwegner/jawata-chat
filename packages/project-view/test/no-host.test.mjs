@@ -23,6 +23,13 @@ test('the project page imports nothing but React and its own files', () => {
   assert.deepEqual([...importsOf(sources)].filter(name => name !== 'react' && name !== 'react-dom/client'), []);
 });
 
+test('the port names the two choosers, each optional, and neither mentions a host', () => {
+  const port = sources.find(f => f.name === 'ProjectSource.ts').text;
+  assert.match(port, /choosePlansFolder\?\(\)\s*:\s*Promise<string \| null>/);
+  assert.match(port, /chooseFile\?\(title: string\)\s*:\s*Promise<string \| null>/);
+  assert.doesNotMatch(port, /\bvscode\b/i);
+});
+
 test('the package depends on React only, on no host', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(pkg.dependencies ?? {}).filter(d => d !== 'react'), []);

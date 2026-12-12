@@ -93,6 +93,34 @@ test('an empty record shows the empty start, and no top action and no stage row'
   } finally { v.dispose(); }
 });
 
+test('the empty page draws Start a sprint, Import existing sprints… and New start-up document', async () => {
+  const v = await shown(fixture('empty.json'));
+  try {
+    const labels = v.$$('[data-role="empty-start"] button').map(b => b.textContent);
+    assert.deepEqual(labels, ['Start a sprint', 'Import existing sprints…', 'New start-up document']);
+    assert.ok(v.$('[data-role="import-existing"]'));
+    assert.ok(v.$('[data-role="new-startup-document"]'));
+  } finally { v.dispose(); }
+});
+
+test('Choose plans folder… is drawn with a null plans folder and a chooser, not with a path, and not without a chooser', async () => {
+  const nullFolder = structuredClone(fixture('empty.json'));
+  nullFolder.plansFolder = null;
+  const chooser = async () => null;
+  const drawn = async (snapshot, onChoosePlansFolder) => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => { root.render(createElement(ProjectView, { snapshot, onChoosePlansFolder, onCommand() {}, onPrompt() {}, onOpen() {} })); });
+    const found = container.querySelector('[data-role="choose-plans-folder"]');
+    act(() => root.unmount()); container.remove();
+    return found !== null;
+  };
+  assert.equal(await drawn(nullFolder, chooser), true, 'null plans folder and a chooser: drawn');
+  assert.equal(await drawn(fixture('empty.json'), chooser), false, 'a plans folder path: not drawn');
+  assert.equal(await drawn(nullFolder, undefined), false, 'no chooser given: not drawn');
+});
+
 test('with a waiting release the Waiting for you list holds its row, and the stage row shows release: yes', async () => {
   const snapshot = fixture('release-waiting.json');
   assert.ok(snapshot.waitingForYou.length >= 1, 'the fixture holds a waiting row');
@@ -107,26 +135,70 @@ test('with a waiting release the Waiting for you list holds its row, and the sta
   } finally { v.dispose(); }
 });
 
-test('a not-in-the-record count of 2 with two plan ids folds as Not in the record yet (2) and holds both ids, and a count of 0 has no such line', async () => {
+test('a not-in-the-record snapshot of 58 plan rows draws the summary and no plan id and no not-in-record-plan element', async () => {
   const base = fixture('marked-two.json');
-  const withTwo = { ...base, notInTheRecordYet: { count: 2, plans: [
-    { id: 'plan-loose-1', name: 'a loose plan', passed: 0, entered: 0 },
-    { id: 'plan-loose-2', name: 'another loose plan', passed: 0, entered: 0 },
-  ] } };
-  const v = await shown(withTwo);
+  const plans = Array.from({ length: 58 }, (_, i) => ({ id: `plan-${String(i + 1).padStart(4, '0')}`, name: 'a loose plan', passed: 0, entered: 0 }));
+  const v = await shown({ ...base, notInTheRecordYet: { count: 58, plans } });
   try {
     const line = v.$('[data-role="not-in-record"]');
-    assert.equal(line.tagName, 'DETAILS', 'the line folds');
-    assert.equal(line.querySelector('summary').textContent, 'Not in the record yet (2)');
-    const body = line.textContent;
-    assert.match(body, /plan-loose-1/);
-    assert.match(body, /plan-loose-2/);
+    assert.equal(line.querySelector('summary').textContent, 'Not in the record yet (58)');
+    assert.equal(v.$$('[data-role="not-in-record-plan"]').length, 0);
+    assert.doesNotMatch(v.container.textContent, /plan-0001/);
+    assert.doesNotMatch(v.container.textContent, /plan-0058/);
   } finally { v.dispose(); }
+});
+
+test('the import-found fixture draws two found-sprint rows with their stage counts and progress, and 28l shows Could not read: raw.md', async () => {
+  const v = await shown(fixture('import-found.json'));
+  try {
+    const rows = v.$$('[data-role="found-sprint"]');
+    assert.equal(rows.length, 2);
+    assert.match(rows[0].textContent, /28k/);
+    assert.match(rows[0].textContent, /3 stages/);
+    assert.match(rows[0].textContent, /1 of 4/);
+    assert.match(rows[1].textContent, /28l/);
+    assert.equal(rows[1].querySelector('[data-role="unread"]').textContent, 'Could not read: raw.md');
+    assert.equal(v.$$('[data-role="not-in-record-plan"]').length, 0);
+  } finally { v.dispose(); }
+});
+
+test('a not-in-the-record count of 0 has no such line', async () => {
+  const base = fixture('marked-two.json');
   const none = await shown(base);
   try {
     assert.equal(base.notInTheRecordYet.count, 0, 'the fixture holds none');
     assert.equal(none.$('[data-role="not-in-record"]'), null);
   } finally { none.dispose(); }
+});
+
+test('the import-found sprints: the closed 28g is greyed and holds no button, 28h has Close sprint, Sign off import and Add audit from file…, 28i has Close sprint and Add audit from file… and no Sign off import', async () => {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => { root.render(createElement(ProjectView, { snapshot: fixture('import-found.json'), onCommand() {}, onPrompt() {}, onOpen() {}, onChooseFile: async () => null })); });
+  const v = { $: (s) => container.querySelector(s), dispose: () => { act(() => root.unmount()); container.remove(); } };
+  try {
+    const closed = v.$('[data-role="sprint"][data-sprint="28g"]');
+    assert.equal(closed.getAttribute('data-standing'), 'closed');
+    assert.ok(Number(closed.style.opacity) < 1, 'the closed sprint is greyed');
+    assert.equal(closed.querySelectorAll('button').length, 0, 'no button of any kind');
+    const imported = v.$('[data-role="sprint"][data-sprint="28h"]');
+    for (const role of ['close-sprint', 'sign-import-sprint', 'add-audit-from-file']) { assert.ok(imported.querySelector(`[data-role="${role}"]`), `28h has ${role}`); }
+    const open = v.$('[data-role="sprint"][data-sprint="28i"]');
+    assert.ok(open.querySelector('[data-role="close-sprint"]'));
+    assert.ok(open.querySelector('[data-role="add-audit-from-file"]'));
+    assert.equal(open.querySelector('[data-role="sign-import-sprint"]'), null);
+  } finally { v.dispose(); }
+});
+
+test('the audit rows show the imported file, the unsigned state and the hire audit', async () => {
+  const v = await shown(fixture('import-found.json'));
+  try {
+    const text = v.container.textContent;
+    assert.match(text, /imported from R1-spec-audit\.md, not run by the engine/);
+    assert.match(text, /imported, not yet signed/);
+    assert.match(text, /audited by a hire/);
+  } finally { v.dispose(); }
 });
 
 test('the same snapshot drawn twice gives the same text', async () => {

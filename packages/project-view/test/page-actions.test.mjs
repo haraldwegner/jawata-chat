@@ -230,6 +230,199 @@ test('Start a sprint on the empty start prompts the chat with the exact text', a
   } finally { v.unmount(); }
 });
 
+const { IMPORT_PROMPT, STARTUP_PROMPT } = await import('../dist/index.js');
+
+test('the exact text of IMPORT_PROMPT and STARTUP_PROMPT is pinned, and the three empty-page texts differ', () => {
+  assert.equal(IMPORT_PROMPT, 'Import the existing sprints of this project: list every sprint folder in the plans folder that holds a working document, and call the project tool (action sprint_found) once for each sprint. For 28h-bugfixes, 28i and 28k pass its stages, audits and sign-offs; for an older sprint pass its documents only. Name every document you could not read.');
+  assert.equal(STARTUP_PROMPT, 'Write a start-up document with me: ask me what the project is to do and which sprints it needs, write the document, then cut it into sprints with the project tool (action sprint_add, startupDocument = the path of the document), one call for each sprint it names.');
+  assert.notEqual(IMPORT_PROMPT, STARTUP_PROMPT);
+  assert.notEqual(IMPORT_PROMPT, 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).');
+  assert.notEqual(STARTUP_PROMPT, 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).');
+});
+
+test('Import existing sprints… sends IMPORT_PROMPT once as a prompt and no command', async () => {
+  const { source, state } = stubSource(fixture('empty.json'));
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="import-existing"]'));
+    assert.deepEqual(state.prompts, [IMPORT_PROMPT]);
+    assert.deepEqual(state.commands, []);
+  } finally { v.unmount(); }
+});
+
+test('New start-up document sends STARTUP_PROMPT once as a prompt and no command', async () => {
+  const { source, state } = stubSource(fixture('empty.json'));
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="new-startup-document"]'));
+    assert.deepEqual(state.prompts, [STARTUP_PROMPT]);
+    assert.deepEqual(state.commands, []);
+  } finally { v.unmount(); }
+});
+
+const withoutPlansFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = null; return s; };
+
+test('Choose plans folder… sends nothing; resolved with a path it shows the chosen line with the last segment', async () => {
+  const { source, state } = stubSource(withoutPlansFolder());
+  let asked = 0;
+  source.choosePlansFolder = async () => { asked++; return '/home/me/plans/jawata-plans'; };
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    assert.equal(asked, 1, 'the chooser is called once');
+    assert.deepEqual(state.commands, []);
+    assert.deepEqual(state.prompts, []);
+    assert.equal(v.$('[data-role="plans-folder-chosen"]').textContent, "Plans folder chosen: jawata-plans · used from jawata's next start");
+  } finally { v.unmount(); }
+});
+
+test('the chosen line takes the last segment of a path ending in "/" or of a backslash path', async () => {
+  for (const [path, name] of [['/home/me/plans/my-plans/', 'my-plans'], ['C:\\work\\my-plans', 'my-plans']]) {
+    const { source } = stubSource(withoutPlansFolder());
+    source.choosePlansFolder = async () => path;
+    const v = await mount(source);
+    try {
+      await v.click(v.$('[data-role="choose-plans-folder"]'));
+      assert.equal(v.$('[data-role="plans-folder-chosen"]').textContent, `Plans folder chosen: ${name} · used from jawata's next start`);
+    } finally { v.unmount(); }
+  }
+});
+
+test('a chooser resolved with null changes nothing: no chosen line', async () => {
+  const { source } = stubSource(withoutPlansFolder());
+  source.choosePlansFolder = async () => null;
+  const v = await mount(source);
+  try {
+    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    assert.equal(v.$('[data-role="plans-folder-chosen"]'), null);
+  } finally { v.unmount(); }
+});
+
+// One open question at a time: the question text is in data-role "question-text", Confirm and Cancel beside it.
+const questionOf = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
+const importFound = () => fixture('import-found.json');
+const sprintOf = (v, name) => v.$(`[data-role="sprint"][data-sprint="${name}"]`);
+const foundRow = (v, name) => [...v.$$('[data-role="found-sprint"]')].find(r => r.textContent.startsWith(name));
+
+test('Import on a found sprint opens Import 28k? and sends nothing; Cancel sends nothing and ends it', async () => {
+  const { source, state } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
+    assert.equal(questionOf(v), 'Import 28k?');
+    assert.deepEqual(state.commands, [], 'the click sends nothing');
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, [], 'Cancel sends nothing');
+    assert.equal(questionOf(v), null, 'Cancel ends the question');
+  } finally { v.unmount(); }
+});
+
+test('Confirm on Import 28k sends import_sprint once and ends the question', async () => {
+  const { source, state } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'import_sprint', arguments: { sprint: '28k' } }]);
+    assert.equal(questionOf(v), null);
+  } finally { v.unmount(); }
+});
+
+test('Close sprint on a found sprint opens Close 28k?, Cancel sends nothing, Confirm sends close_sprint once', async () => {
+  const { source, state } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="close-found-sprint"]'));
+    assert.equal(questionOf(v), 'Close 28k?');
+    assert.deepEqual(state.commands, []);
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, []);
+    await v.click(foundRow(v, '28k').querySelector('[data-role="close-found-sprint"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'close_sprint', arguments: { sprint: '28k' } }]);
+  } finally { v.unmount(); }
+});
+
+test('a new snapshot ends an open found-sprint question', async () => {
+  const { source, state, notify } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
+    assert.notEqual(questionOf(v), null);
+    state.snapshot = importFound();
+    await act(async () => { notify(); });
+    await flush();
+    assert.equal(questionOf(v), null);
+  } finally { v.unmount(); }
+});
+
+test('Close sprint on the open 28i: one click sends nothing, Confirm sends close_sprint once', async () => {
+  const { source, state } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(sprintOf(v, '28i').querySelector('[data-role="close-sprint"]'));
+    assert.deepEqual(state.commands, []);
+    assert.equal(questionOf(v), 'Close 28i?');
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'close_sprint', arguments: { sprint: '28i' } }]);
+  } finally { v.unmount(); }
+});
+
+test('Sign off import of 28h reads the exact question, Cancel sends nothing, Confirm sends sign_import once', async () => {
+  const { source, state } = stubSource(importFound());
+  const v = await mount(source);
+  try {
+    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
+    assert.equal(questionOf(v), 'Sign off the import of 28h? It signs: R1-spec-audit.md (round 1, SIGN-OFF), R2-spec-audit.md (round 2, REFUSE).');
+    assert.deepEqual(state.commands, []);
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, []);
+    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'sign_import', arguments: { sprint: '28h' } }]);
+  } finally { v.unmount(); }
+});
+
+test('the sign-off question of an imported sprint with no waiting audit reads No audit is waiting for it', async () => {
+  const snapshot = importFound();
+  snapshot.sprints.find(s => s.name === '28h').audits = [];
+  const { source } = stubSource(snapshot);
+  const v = await mount(source);
+  try {
+    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
+    assert.equal(questionOf(v), 'Sign off the import of 28h? No audit is waiting for it.');
+  } finally { v.unmount(); }
+});
+
+test('Add audit from file on 28h opens the question, the click sends nothing, Confirm sends round 3 once', async () => {
+  const snapshot = importFound();
+  const { source, state } = stubSource(snapshot);
+  const asked = [];
+  source.chooseFile = async (title) => { asked.push(title); return '/x/R3-audit.md'; };
+  const v = await mount(source);
+  try {
+    await v.click(sprintOf(v, '28h').querySelector('[data-role="add-audit-from-file"]'));
+    assert.deepEqual(asked, ['Choose the audit file']);
+    assert.deepEqual(state.commands, [], 'the click sends nothing');
+    assert.equal(questionOf(v), 'Add R3-audit.md as the audit of 28h, round 3? It counts after you sign off the import.');
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'add_audit_from_file', arguments: { sprint: '28h', gate: 'RAW_SPEC', checkpoint: '', file: '/x/R3-audit.md', round: 3 } }]);
+  } finally { v.unmount(); }
+});
+
+test('Add audit from file with a chooser that resolves null leaves the page as it was', async () => {
+  const { source, state } = stubSource(importFound());
+  source.chooseFile = async () => null;
+  const v = await mount(source);
+  try {
+    const before = v.container.textContent;
+    await v.click(sprintOf(v, '28h').querySelector('[data-role="add-audit-from-file"]'));
+    assert.equal(questionOf(v), null);
+    assert.deepEqual(state.commands, []);
+    assert.equal(v.container.textContent, before);
+  } finally { v.unmount(); }
+});
+
 test('a refused answer shows Refused with the reason, and a later accepted answer removes it', async () => {
   const { source } = stubSource(fixture('marked-two.json'), [{ ok: false, refused: 'only he may' }, { ok: true }]);
   const v = await mount(source);

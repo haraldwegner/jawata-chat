@@ -64,7 +64,17 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
     return (
       <>
         {notice !== null && <p role="status">{notice}</p>}
-        <ProjectView snapshot={state.snapshot} onCommand={onCommand} onPrompt={onPrompt} onOpen={(path) => { source.open(path); }} />
+        <ProjectView
+          snapshot={state.snapshot}
+          onCommand={onCommand}
+          onPrompt={onPrompt}
+          onOpen={(path) => { source.open(path); }}
+          onChoosePlansFolder={source.choosePlansFolder ? () => source.choosePlansFolder!().catch((error: unknown) => {
+            setNotice(`The plans folder could not be chosen: ${reasonOf(error)}`);
+            return null;
+          }) : undefined}
+          onChooseFile={source.chooseFile ? (title) => source.chooseFile!(title) : undefined}
+        />
       </>
     );
   }

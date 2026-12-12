@@ -1,0 +1,201 @@
+{
+  "closed" : [ ],
+  "fileState" : "plans kept on this machine only",
+  "format" : 1,
+  "history" : [ ],
+  "notInTheRecordYet" : {
+    "count" : 2,
+    "plans" : [ ],
+    "sprints" : [
+      {
+        "documents" : {
+          "brainstorm" : "",
+          "design" : "",
+          "plan" : "/home/me/fixture/import-found/28k/plan.md",
+          "raw" : "/home/me/fixture/import-found/28k/raw.md",
+          "spec" : "/home/me/fixture/import-found/28k/spec.md"
+        },
+        "name" : "28k",
+        "progress" : {
+          "entered" : 4,
+          "passed" : 1
+        },
+        "stageCount" : 3,
+        "unread" : [ ]
+      },
+      {
+        "documents" : {
+          "brainstorm" : "",
+          "design" : "",
+          "plan" : "",
+          "raw" : "/home/me/fixture/import-found/28l/raw.md",
+          "spec" : ""
+        },
+        "name" : "28l",
+        "progress" : {
+          "entered" : 0,
+          "passed" : 0
+        },
+        "stageCount" : 1,
+        "unread" : [
+          "raw.md"
+        ]
+      }
+    ]
+  },
+  "plansFolder" : null,
+  "pushState" : {
+    "commit" : "",
+    "reason" : "no plans repository handed over",
+    "state" : "not published"
+  },
+  "releases" : [ ],
+  "run" : {
+    "chat" : null,
+    "mode" : "team",
+    "paused" : false
+  },
+  "sprints" : [
+    {
+      "audits" : [
+        {
+          "audited" : "",
+          "baseline" : "",
+          "checkpoint" : "",
+          "counts" : true,
+          "file" : "/home/me/fixture/import-found/28i/R1-spec-audit.md",
+          "gate" : "RAW_SPEC",
+          "hireId" : null,
+          "id" : "aud-28i-01",
+          "kind" : "imported",
+          "round" : 1,
+          "signedAt" : "2026-12-10T10:00:00Z",
+          "verdict" : "SIGN_OFF"
+        },
+        {
+          "audited" : "",
+          "baseline" : "",
+          "checkpoint" : "",
+          "counts" : true,
+          "file" : null,
+          "gate" : "RAW_SPEC",
+          "hireId" : "hire-28i-07",
+          "id" : "aud-28i-02",
+          "kind" : "hire",
+          "round" : 2,
+          "signedAt" : null,
+          "verdict" : "SIGN_OFF"
+        }
+      ],
+      "cutFrom" : "",
+      "name" : "28i",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "DONE"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "DONE"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "DONE"
+        }
+      ],
+      "stages" : [ ],
+      "standing" : "open",
+      "unread" : [ ]
+    },
+    {
+      "audits" : [
+        {
+          "audited" : "",
+          "baseline" : "",
+          "checkpoint" : "",
+          "counts" : false,
+          "file" : "/home/me/fixture/import-found/28h/R1-spec-audit.md",
+          "gate" : "RAW_SPEC",
+          "hireId" : null,
+          "id" : "aud-28h-01",
+          "kind" : "imported",
+          "round" : 1,
+          "signedAt" : null,
+          "verdict" : "SIGN_OFF"
+        },
+        {
+          "audited" : "",
+          "baseline" : "",
+          "checkpoint" : "",
+          "counts" : false,
+          "file" : "/home/me/fixture/import-found/28h/R2-spec-audit.md",
+          "gate" : "RAW_SPEC",
+          "hireId" : null,
+          "id" : "aud-28h-02",
+          "kind" : "imported",
+          "round" : 2,
+          "signedAt" : null,
+          "verdict" : "REFUSE"
+        }
+      ],
+      "cutFrom" : "",
+      "name" : "28h",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "DONE"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "IN_PROGRESS"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "IN_PROGRESS"
+        }
+      ],
+      "stages" : [ ],
+      "standing" : "imported",
+      "unread" : [ ]
+    },
+    {
+      "cutFrom" : "/home/me/fixture/import-found/start-up.md",
+      "name" : "28g",
+      "phases" : [
+        {
+          "document" : "",
+          "phase" : "BRAINSTORM",
+          "state" : "DONE"
+        },
+        {
+          "document" : "",
+          "phase" : "SPEC",
+          "state" : "DONE"
+        },
+        {
+          "document" : "",
+          "phase" : "AUDIT",
+          "state" : "NOT_STARTED"
+        }
+      ],
+      "stages" : [ ],
+      "standing" : "closed",
+      "unread" : [
+        "old-notes.md"
+      ]
+    }
+  ],
+  "releases" : [ ],
+  "run" : {
+    "chat" : null,
+    "mode" : "team",
+    "paused" : false
+  },
+  "waitingForYou" : [ ]
+}

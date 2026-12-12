@@ -10,7 +10,7 @@ export interface ProjectSnapshot {
   releases: ReleaseRow[];
   waitingForYou: ReleaseRow[];
   closed: ClosedEntry[];
-  notInTheRecordYet: { count: number; plans: PlanRow[] };
+  notInTheRecordYet: { count: number; plans: PlanRow[]; sprints?: FoundSprint[] };
   run: { chat: string | null; paused: boolean; mode: string };
   history: CommandEntry[];
   /** The stage the release word binds to, as the engine reports it; missing counts as null. */
@@ -27,6 +27,50 @@ export interface Sprint {
   name: string;
   phases: PhaseRow[];
   stages: Stage[];
+  /** Missing counts as "open" (the page's reading; the engine always sends it from the new shape on). */
+  standing?: SprintStanding;
+  /** The start-up document the sprint was cut from; inferred text, empty when none. */
+  cutFrom?: string;
+  /** The document names the principal could not parse ("never skipped"). */
+  unread?: string[];
+  /** The audits of an open or imported sprint; a closed sprint carries none. */
+  audits?: AuditRow[];
+}
+
+/** The standing of a sprint in the record (Part 5 of the 28i R1.1 project-manager architecture). */
+export type SprintStanding = 'open' | 'imported' | 'closed';
+
+/** The gate an audit reads (Part 2: RAW_SPEC, SPEC_PLAN, CHECKPOINT). */
+export type AuditGate = 'RAW_SPEC' | 'SPEC_PLAN' | 'CHECKPOINT';
+
+/** The verdict an audit reads from its text (Part 2). */
+export type AuditVerdict = 'SIGN_OFF' | 'REFUSE' | 'NONE';
+
+/** One audit of a sprint: a hire's audit, or an audit imported from a file (Part 5 shape). */
+export interface AuditRow {
+  id: string;
+  gate: AuditGate;
+  checkpoint: string;
+  round: number;
+  verdict: AuditVerdict;
+  kind: 'hire' | 'imported';
+  /** Required when kind is "hire". */
+  hireId?: string | null;
+  /** Required when kind is "imported". */
+  file?: string | null;
+  baseline: string;
+  audited: string;
+  counts: boolean;
+  signedAt: string | null;
+}
+
+/** A sprint the plans folder holds but the record does not yet (notInTheRecordYet.sprints, Part 5). */
+export interface FoundSprint {
+  name: string;
+  documents: { raw: string; brainstorm: string; spec: string; plan: string; design: string };
+  stageCount: number;
+  progress: { passed: number; entered: number };
+  unread: string[];
 }
 
 export interface PhaseRow {
@@ -80,6 +124,8 @@ export type PersonCommand =
   | { name: 'approve_plan'; arguments: { sprint: string } }
   | { name: 'sign_off'; arguments: { sprint: string; phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } }
   | { name: 'close_plan'; arguments: { plan: string } }
+  | { name: 'import_sprint' | 'close_sprint' | 'sign_import'; arguments: { sprint: string } }
+  | { name: 'add_audit_from_file'; arguments: { sprint: string; gate: AuditGate; checkpoint: string; file: string; round: number } }
   | { name: 'run' };
 
 /** The engine's answer to a command: applied, or refused with the reason. */

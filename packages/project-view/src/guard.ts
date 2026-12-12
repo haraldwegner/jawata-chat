@@ -1,10 +1,21 @@
 // The wire check of the engine's project snapshot (format 1, '## Snapshot format 1' of 1.4-evidence.md). A value that does not hold every key of the
 // format, with the type the format states, is refused: the page then shows nothing rather than a half-read record.
+// Accepted now: the format 1 keys; the optional additive keys of the project-manager shape (Part 5) when present, each checked for its type:
+// a sprint's standing (open | imported | closed, absent reads as open), cutFrom, unread and audits; an audit's kind, gate, verdict, hireId or file
+// (by kind), counts and signedAt; notInTheRecordYet.sprints with each found sprint's name, documents, stageCount, progress and unread. A field that
+// is absent is accepted, so an old snapshot (engine fixtures 1 to 5, with or without the new keys) still passes.
 import type { ProjectSnapshot } from './types.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isTextList = (v: unknown): boolean => Array.isArray(v) && v.every(isText);
+const oneOf = (values: readonly string[]) => (v: unknown): boolean => isText(v) && values.includes(v);
+
+const STANDINGS = ['open', 'imported', 'closed'];
+const GATES = ['RAW_SPEC', 'SPEC_PLAN', 'CHECKPOINT'];
+const VERDICTS = ['SIGN_OFF', 'REFUSE', 'NONE'];
+const KINDS = ['hire', 'imported'];
 
 /** The format number of a value, or null when the value holds none. */
 export function formatOf(value: unknown): number | null {
@@ -23,8 +34,42 @@ function isStage(v: unknown): boolean {
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan);
 }
 
+/** An audit row (Part 5): kind decides which source key must be text; an absent or wrong-typed key is refused. */
+function isAudit(v: unknown): boolean {
+  if (!isRecord(v) || !isText(v.id) || !oneOf(GATES)(v.gate) || !isText(v.checkpoint) || !isNumber(v.round)
+    || !oneOf(VERDICTS)(v.verdict) || !oneOf(KINDS)(v.kind) || !isText(v.baseline) || !isText(v.audited)
+    || typeof v.counts !== 'boolean' || !(v.signedAt === null || isText(v.signedAt))) {
+    return false;
+  }
+  if (v.kind === 'hire') { return isText(v.hireId); }
+  return isText(v.file);
+}
+
+/** A sprint: the format 1 keys, and each present new key with its type. An absent standing is accepted (it reads as open). */
 function isSprint(v: unknown): boolean {
-  return isRecord(v) && isText(v.name) && Array.isArray(v.phases) && Array.isArray(v.stages) && v.stages.every(isStage);
+  if (!isRecord(v) || !isText(v.name) || !Array.isArray(v.phases) || !Array.isArray(v.stages) || !v.stages.every(isStage)) {
+    return false;
+  }
+  if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }
+  if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
+  if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
+  if (v.audits !== undefined && !(Array.isArray(v.audits) && v.audits.every(isAudit))) { return false; }
+  return true;
+}
+
+/** A found sprint (notInTheRecordYet.sprints, Part 5): name, documents of text, stageCount, progress and unread. */
+function isFoundSprint(v: unknown): boolean {
+  return isRecord(v) && isText(v.name) && isRecord(v.documents)
+    && ['raw', 'brainstorm', 'spec', 'plan', 'design'].every(k => isText((v.documents as Record<string, unknown>)[k]))
+    && isNumber(v.stageCount) && isRecord(v.progress) && isNumber(v.progress.passed) && isNumber(v.progress.entered)
+    && isTextList(v.unread);
+}
+
+/** notInTheRecordYet: count and plans as format 1 states them; sprints is optional, and when present each entry is a found sprint. */
+function isNotInTheRecord(v: unknown): boolean {
+  if (!isRecord(v)) { return false; }
+  if (v.sprints !== undefined && !(Array.isArray(v.sprints) && v.sprints.every(isFoundSprint))) { return false; }
+  return true;
 }
 
 /** Whether a wire value is a format 1 project snapshot: the number 1, and every key of the format with its type. */
@@ -33,7 +78,7 @@ export function isProjectSnapshot(value: unknown): value is ProjectSnapshot {
   return isText(value.fileState) && isRecord(value.pushState) && (value.plansFolder === null || isText(value.plansFolder))
     && Array.isArray(value.sprints) && value.sprints.every(isSprint)
     && Array.isArray(value.releases) && Array.isArray(value.waitingForYou) && Array.isArray(value.closed)
-    && isRecord(value.notInTheRecordYet) && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo);
+    && isNotInTheRecord(value.notInTheRecordYet) && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo);
 }
 
 /** The engine's releaseWordBindsTo: absent or null, or a record whose sprint and stage are both text; anything else is refused. */

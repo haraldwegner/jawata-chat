@@ -1,18 +1,22 @@
 // The project bridge: answers the project page's messages over the host's ProjectSource. Host-free: no vscode import; only type imports.
-import type { ProjectSource, CommandResult, PersonCommand, ProjectSnapshot } from '@jawata/project-view';
+import type { ProjectSource } from './ProjectSource.js';
+import type { CommandResult, PersonCommand, ProjectSnapshot } from './types.js';
 
 /** What the page asks of the bridge. */
 export type PageToBridge =
   | { type: 'snapshot'; id: number }
   | { type: 'command'; id: number; command: PersonCommand }
   | { type: 'prompt'; text: string }
-  | { type: 'open'; path: string };
+  | { type: 'open'; path: string }
+  | { type: 'choosePlansFolder'; id: number }
+  | { type: 'chooseFile'; id: number; title: string };
 
 /** What the bridge tells the page. */
 export type BridgeToPage =
   | { type: 'snapshot'; id: number; snapshot: ProjectSnapshot }
   | { type: 'snapshot'; id: number; error: string }
   | { type: 'command'; id: number; result: CommandResult }
+  | { type: 'chosen'; id: number; path: string | null }
   | { type: 'changed' };
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -21,6 +25,15 @@ const messageOf = (e: unknown): string => (e instanceof Error ? e.message : Stri
 export function createProjectBridge(source: ProjectSource, post: (message: BridgeToPage) => void): { handle(message: PageToBridge): void; dispose(): void } {
   let live = true;
   const stopListening = source.onChanged(() => { if (live) { post({ type: 'changed' }); } });
+
+  /** Asks the source once and posts its answer as chosen with the id; a missing member or a rejected or thrown ask posts null. */
+  function answerChosen(id: number, ask: (() => Promise<string | null>) | undefined): void {
+    const asked = new Promise<string | null>(resolve => resolve(ask ? ask() : null));
+    asked.then(
+      path => { if (live) { post({ type: 'chosen', id, path }); } },
+      () => { if (live) { post({ type: 'chosen', id, path: null }); } },
+    );
+  }
 
   return {
     handle(message: PageToBridge): void {
@@ -44,6 +57,14 @@ export function createProjectBridge(source: ProjectSource, post: (message: Bridg
         case 'open':
           source.open(message.path);
           return;
+        case 'choosePlansFolder':
+          answerChosen(message.id, source.choosePlansFolder?.bind(source));
+          return;
+        case 'chooseFile': {
+          const chooseTitled = source.chooseFile?.bind(source);
+          answerChosen(message.id, chooseTitled && (() => chooseTitled(message.title)));
+          return;
+        }
       }
     },
 

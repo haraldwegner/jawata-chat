@@ -185,14 +185,15 @@ export function editorFoldersOf(folders: readonly string[], real: (folder: strin
  * audit 2026-11-20, finding E).
  * @public read by the tests
  */
-export function launchArguments(args: readonly string[], folders: readonly string[], window?: string): string[] {
-  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : [])];
+export function launchArguments(args: readonly string[], folders: readonly string[], window?: string, plansFolder?: string): string[] {
+  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : []), ...(plansFolder ? ['--plans-folder', plansFolder] : [])];
 }
 
-/** How a window asks: `again` when its folders changed, so an earlier answer for the same folders is not reused; `window` names it. */
+/** How a window asks: `again` when its folders changed, so an earlier answer for the same folders is not reused; `window` names it; `plansFolder` is the folder the person chose for the studio, which the launch carries. */
 export interface Ask {
   readonly again?: boolean;
   readonly window?: string;
+  readonly plansFolder?: string;
 }
 
 /** The environment of a program started for this window: the one given, with the engine's address and key put over `JAWATA_URL` and `JAWATA_KEY` when the studio gave an engine. */
@@ -214,6 +215,7 @@ interface Plan {
   readonly file: string;
   readonly folders: readonly string[];
   readonly window?: string;
+  readonly plansFolder?: string;
 }
 
 /** What one look at the answer file came to. */
@@ -254,7 +256,7 @@ export class StudioStart {
    * address in the agent setting is asked, as it was before folders were handed over.
    */
   ensure(address: string | undefined, studio: StudioSetting | undefined, folders: readonly string[] = [], ask: Ask = {}): Promise<StudioOutcome> {
-    const plan = planOf(studio, folders, ask.window);
+    const plan = planOf(studio, folders, ask.window, ask.plansFolder);
     const run = plan === undefined ? this.viaAddress(address, studio)
       : 'outcome' in plan ? Promise.resolve(plan.outcome)
         : this.viaHandoff(address, plan, ask.again === true);
@@ -332,7 +334,8 @@ export class StudioStart {
     // a window whose folders changed hands them again. It joins a hand-off for the same folders only while that one is under way AND is the
     // window's latest, which is the other extension reacting to the same change; one begun before another change in between is not joined,
     // because the studio keeps only the latest a window sent (second audit 2026-11-20)
-    if (cached === undefined || (again && (settled().has(cached) || latest().run !== cached))) { return this.beginHandoff(key, address, plan); }
+    // an ask with a plans folder never joins one: its launch must carry the folder, so it always begins its own hand-off
+    if (cached === undefined || plan.plansFolder !== undefined || (again && (settled().has(cached) || latest().run !== cached))) { return this.beginHandoff(key, address, plan); }
     const outcome = await cached;
     // an engine that has stopped since is not handed out again: the folders are handed to the studio anew, by one of the askers
     if (outcome.engine === undefined || await this.ports.probe(outcome.engine.url)) { return outcome; }
@@ -351,7 +354,7 @@ export class StudioStart {
   private async handOver(address: string | undefined, plan: Plan): Promise<StudioOutcome> {
     // numbered before anything is awaited, so a close the window sends after this hand-off began is numbered above it (sign-off audit
     // 2026-11-20, note 3)
-    const args = launchArguments(plan.args, plan.folders, plan.window);
+    const args = launchArguments(plan.args, plan.folders, plan.window, plan.plansFolder);
     const before = await this.ports.readFile(plan.file);
     try {
       await this.ports.start(plan.command, args);
@@ -462,7 +465,7 @@ export class StudioStart {
 }
 
 /** The plan for handing folders to the studio, or the outcome that says why it cannot be (a setting that is wrong), or nothing when the setting and the window do not call for it. */
-function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
+function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
   const dir = setting?.handoffDir;
   if (dir === undefined || folders.length === 0) { return undefined; }
   const studio = studioOf(setting);
@@ -470,7 +473,7 @@ function planOf(setting: StudioSetting | undefined, folders: readonly string[], 
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) {
     return { outcome: { kind: 'bad-studio-setting', why: 'The studio setting\'s handoffDir has to be an absolute folder; the studio is not started.' } };
   }
-  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window };
+  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined };
 }
 
 const REGISTER = Symbol.for('jawata.studio.startInProgress');

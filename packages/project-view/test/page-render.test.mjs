@@ -97,7 +97,7 @@ test('the empty page draws Start a sprint, Import existing sprints… and New st
   const v = await shown(fixture('empty.json'));
   try {
     const labels = v.$$('[data-role="empty-start"] button').map(b => b.textContent);
-    assert.deepEqual(labels, ['Start a sprint', 'Import existing sprints…', 'New start-up document']);
+    assert.deepEqual(labels, ['Start a sprint', 'Import existing sprints…', 'Set up this project', 'New start-up document']);
     assert.ok(v.$('[data-role="import-existing"]'));
     assert.ok(v.$('[data-role="new-startup-document"]'));
   } finally { v.dispose(); }

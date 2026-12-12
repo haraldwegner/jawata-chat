@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AuditRow, PersonCommand, ProjectSnapshot, Sprint, Stage } from './types.js';
 import { RELEASE_WORD } from './releaseWord.js';
-import { IMPORT_PROMPT, STARTUP_PROMPT } from './prompts.js';
+import { IMPORT_PROMPT, SET_UP_PROMPT, STARTUP_PROMPT } from './prompts.js';
 
 const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
@@ -79,6 +79,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         <div data-role="empty-start">
           No sprint yet <button type="button" onClick={() => onPrompt(START_SPRINT_PROMPT)}>Start a sprint</button>{' '}
           <button type="button" data-role="import-existing" onClick={() => onPrompt(IMPORT_PROMPT)}>Import existing sprints…</button>{' '}
+          <button type="button" data-role="set-up-project" onClick={() => onPrompt(SET_UP_PROMPT)}>Set up this project</button>{' '}
           <button type="button" data-role="new-startup-document" onClick={() => onPrompt(STARTUP_PROMPT)}>New start-up document</button>
         </div>
       )}

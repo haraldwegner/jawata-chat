@@ -210,7 +210,7 @@ export class LoopbackPort extends RecordingPort {
 }
 
 /** A whole chat on an in-memory host whose agent is `run`: the sessions, the controller, and the port attached to it. `ports` are the optional ports the in-memory host has none of. */
-export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'sentPictures'> & { toolRequests?: 'ask' | 'allow' } = {}) {
+export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'chosenMode' | 'sentPictures'> & { toolRequests?: 'ask' | 'allow' } = {}) {
   const { toolRequests, ...rest } = ports;
   const host: FakeHost = { ...fakeHost(run, '/workspace', toolRequests), ...rest };
   const { chat: built, updates } = assembleChat(host);
@@ -298,6 +298,8 @@ export function syncReadFailures(host: HostPorts): string[] {
   if (HOST_CALLS.clientInfo === 'at-once') { probe('clientInfo', () => host.clientInfo); }
   const memory = host.lastConversation;
   if (memory && HOST_CALLS.lastConversation.load === 'at-once') { probe('lastConversation.load', () => memory.load()); }
+  const kept = host.chosenMode;
+  if (kept && HOST_CALLS.chosenMode.load === 'at-once') { probe('chosenMode.load', () => kept.load()); }
   const pictures = host.sentPictures;
   if (pictures && HOST_CALLS.sentPictures.load === 'at-once') { probe('sentPictures.load', () => pictures.load('conformance')); }
   return failures;

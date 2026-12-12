@@ -23,9 +23,9 @@ before(async () => {
     tsc, path.join(pkgRoot, 'src', 'project-bridge.ts'),
     '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', cwd: outDir });
   assert.equal(run.status, 0, `tsc failed:\n${run.stdout}${run.stderr}`);
-  bridge = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'project-bridge.js')).href);
+  bridge = await import(pathToFileURL(path.join(outDir, 'project-view', 'src', 'project-bridge.js')).href);
 });
 
 after(() => {
@@ -149,5 +149,53 @@ describe('project bridge', () => {
     assert.deepEqual(log.commands, []);
     assert.deepEqual(log.prompts, []);
     assert.deepEqual(log.opened, []);
+  });
+
+  it('a choosePlansFolder message makes one call of the source member and posts chosen with its id and path', async () => {
+    let calls = 0;
+    const { source } = fakeSource({ choosePlansFolder: async () => { calls++; return '/plans'; } });
+    const { made, posted } = start(source);
+    made.handle({ type: 'choosePlansFolder', id: 21 });
+    await settle();
+    assert.equal(calls, 1);
+    assert.deepEqual(posted, [{ type: 'chosen', id: 21, path: '/plans' }]);
+  });
+
+  it('a chooseFile message makes one call of the source member with its title and posts chosen with its id and path', async () => {
+    const titles = [];
+    const { source } = fakeSource({ chooseFile: async title => { titles.push(title); return '/notes.md'; } });
+    const { made, posted } = start(source);
+    made.handle({ type: 'chooseFile', id: 22, title: 'Pick' });
+    await settle();
+    assert.deepEqual(titles, ['Pick']);
+    assert.deepEqual(posted, [{ type: 'chosen', id: 22, path: '/notes.md' }]);
+  });
+
+  it('a chooser message with no such member on the source posts chosen with a null path', async () => {
+    const { source } = fakeSource();
+    const { made, posted } = start(source);
+    made.handle({ type: 'choosePlansFolder', id: 23 });
+    made.handle({ type: 'chooseFile', id: 24, title: 'Pick' });
+    await settle();
+    assert.deepEqual(posted, [{ type: 'chosen', id: 23, path: null }, { type: 'chosen', id: 24, path: null }]);
+  });
+
+  it('a chooser call that rejects posts chosen with a null path', async () => {
+    const { source } = fakeSource({ chooseFile: async () => { throw new Error('the dialog failed'); } });
+    const { made, posted } = start(source);
+    made.handle({ type: 'chooseFile', id: 25, title: 'Pick' });
+    await settle();
+    assert.deepEqual(posted, [{ type: 'chosen', id: 25, path: null }]);
+  });
+
+  it('after dispose a chooser message posts nothing and calls no member', async () => {
+    let calls = 0;
+    const { source } = fakeSource({ choosePlansFolder: async () => { calls++; return '/plans'; } });
+    const { made, posted } = start(source);
+    made.dispose();
+    made.handle({ type: 'choosePlansFolder', id: 26 });
+    await settle();
+    assert.deepEqual(posted, []);
+    assert.equal(calls, 0);
   });
 });

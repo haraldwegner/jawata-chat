@@ -2,6 +2,7 @@ import type { RequestPermissionRequest, RequestPermissionResponse, SessionConfig
 
 import type { ConversationFlow } from './conversation-flow.js';
 import { agentOf, PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
+import { MODE_OPTION } from './mode.js';
 import { AGENT_KEY, type HostPorts } from './ports.js';
 import type { ChatSessions, SessionEvents, SessionInfo } from './session-types.js';
 import type { AgentUpdates, UpdateListener } from './agent-updates.js';
@@ -945,6 +946,7 @@ export class ChatController {
     try {
       this.post({ type: 'configOptionsUpdate', configOptions: await this.sessions.setConfigOption(sessionId, configId, value) });
       if (configId === PRINCIPAL_BRAIN_OPTION) { this.flow.agentPicked(sessionId, value); }
+      if (configId === MODE_OPTION) { this.flow.modePicked(value); }
     } catch (e) {
       this.host.log.logError('Failed to set config option', e);
       this.post({ type: 'error', message: `Failed to set ${configId}: ${(e as Error).message}` });

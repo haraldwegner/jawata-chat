@@ -1,4 +1,4 @@
-// The project proxy (src/webview/project-proxy.ts) on its own: no webview, no vscode host. The file is compiled alone with the
+// The project proxy (src/project-proxy.ts) on its own: no webview, no vscode host. The file is compiled alone with the
 // package's TypeScript compiler into a fresh folder, and the compiled module is imported.
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,12 +20,12 @@ before(async () => {
   outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'proxy-'));
   fs.writeFileSync(path.join(outDir, 'package.json'), JSON.stringify({ type: 'module' }));
   const run = spawnSync(process.execPath, [
-    tsc, path.join(pkgRoot, 'src', 'webview', 'project-proxy.ts'),
+    tsc, path.join(pkgRoot, 'src', 'project-proxy.ts'),
     '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', cwd: outDir });
   assert.equal(run.status, 0, `tsc failed:\n${run.stdout}${run.stderr}`);
-  proxy = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'webview', 'project-proxy.js')).href);
+  proxy = await import(pathToFileURL(path.join(outDir, 'project-view', 'src', 'project-proxy.js')).href);
 });
 
 after(() => {
@@ -107,5 +107,43 @@ describe('project proxy', () => {
     assert.equal(settled, false);
     made.receive({ type: 'snapshot', id: 1, snapshot: snap });
     assert.deepEqual(await pending, snap);
+  });
+
+  it('choosePlansFolder posts its id and resolves with the path of the chosen answer with that id', async () => {
+    const { made, posted } = start();
+    const pending = made.source.choosePlansFolder();
+    assert.deepEqual(posted, [{ type: 'choosePlansFolder', id: 1 }]);
+    made.receive({ type: 'chosen', id: 1, path: '/plans' });
+    assert.equal(await pending, '/plans');
+  });
+
+  it('chooseFile posts its id and title and resolves with the path of the chosen answer with that id', async () => {
+    const { made, posted } = start();
+    const pending = made.source.chooseFile('t');
+    assert.deepEqual(posted, [{ type: 'chooseFile', id: 1, title: 't' }]);
+    made.receive({ type: 'chosen', id: 1, path: '/notes.md' });
+    assert.equal(await pending, '/notes.md');
+  });
+
+  it('a chosen answer with another id changes nothing, and a null path resolves null', async () => {
+    const { made } = start();
+    let settled = false;
+    const pending = made.source.chooseFile('t').then(path => { settled = true; return path; });
+    made.receive({ type: 'chosen', id: 9, path: '/other' });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(settled, false);
+    made.receive({ type: 'chosen', id: 1, path: null });
+    assert.equal(await pending, null);
+  });
+
+  it('two asks at once are answered by their own ids', async () => {
+    const { made, posted } = start();
+    const a = made.source.choosePlansFolder();
+    const b = made.source.chooseFile('t');
+    assert.deepEqual(posted, [{ type: 'choosePlansFolder', id: 1 }, { type: 'chooseFile', id: 2, title: 't' }]);
+    made.receive({ type: 'chosen', id: 2, path: '/notes.md' });
+    made.receive({ type: 'chosen', id: 1, path: '/plans' });
+    assert.equal(await a, '/plans');
+    assert.equal(await b, '/notes.md');
   });
 });

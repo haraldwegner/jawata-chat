@@ -18,7 +18,7 @@ function isEngineModeOption(option: unknown): boolean {
 }
 
 /** Whether the session's team mode is on, as the agent last reported it; null when the session carries no engine mode option. */
-export function modeOf(session: ViewSession | null | undefined): { team: boolean } | null {
+export function modeOf(session: Pick<ViewSession, 'configOptions'> | null | undefined): { team: boolean } | null {
   for (const option of session?.configOptions ?? []) {
     if (isEngineModeOption(option)) { return { team: (option as { currentValue?: unknown }).currentValue === 'team' }; }
   }

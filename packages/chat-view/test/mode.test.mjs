@@ -16,13 +16,14 @@ const switchEl = (v) => v.$('.switch');
 const parts = (v) => v.$$('.switch button.switch-part');
 const part = (v, name) => parts(v).find(b => b.textContent === name);
 const marked = (v) => parts(v).filter(b => b.classList.contains('on')).map(b => b.textContent);
-// The inline style of a part, read from the style attribute: the raw text, so a var(...) value is seen whether or not jsdom keeps it in element.style.
-const inline = (b) => b.getAttribute('style') || '';
-const isColoured = (b) => /(^|;)\s*background:\s*var\(--jc-accent\)/.test(inline(b))
-  && /(^|;)\s*color:\s*var\(--jc-on-accent\)/.test(inline(b))
-  && /font-weight:\s*(bold|700)/.test(inline(b));
-const coloured = (v) => parts(v).filter(isColoured).map(b => b.textContent);
-const hasNoColour = (b) => !/var\(--jc-accent\)|var\(--jc-on-accent\)|font-weight/.test(inline(b));
+// The colour of a part comes from the stylesheet's .switch-part.on rule: the part in use carries the class on, and no part carries an
+// inline style attribute at all.
+const noInline = (v) => parts(v).every(b => !b.hasAttribute('style'));
+const coloured = (v) => {
+  assert.ok(noInline(v), 'no switch part carries an inline style attribute');
+  return parts(v).filter(b => b.classList.contains('on')).map(b => b.textContent);
+};
+const hasNoColour = (b) => !b.classList.contains('on') && !b.hasAttribute('style');
 
 test('R11: the switch is drawn, Single is marked, and it says what each part means', async () => {
   const v = await viewOn('R11');
@@ -146,4 +147,24 @@ test('the part in use takes the same two variables as the Send button', async ()
 test('the stylesheet holds the switch\'s rule and no longer holds the autonomy button\'s', () => {
   assert.ok(!CHAT_CSS.includes('.autonomy-btn'), 'the autonomy button rule is still there');
   assert.ok(CHAT_CSS.includes('.switch-part.on'), 'the marked part of the switch has no rule');
+});
+
+test('the .switch-part.on rule names the accent background, the on-accent colour and bold', () => {
+  const rule = CHAT_CSS.match(/\.switch-part\.on\s*\{([^}]*)\}/);
+  assert.ok(rule, 'the stylesheet has a .switch-part.on rule');
+  assert.ok(/background:\s*var\(--jc-accent\)/.test(rule[1]), 'the rule takes var(--jc-accent) as its background');
+  assert.ok(/color:\s*var\(--jc-on-accent\)/.test(rule[1]), 'the rule takes var(--jc-on-accent) as its colour');
+  assert.ok(/font-weight:\s*bold/.test(rule[1]), 'the rule sets bold');
+});
+
+test('no switch part carries an inline style attribute, before and after a press', async () => {
+  const v = await viewOn('R11');
+  try {
+    await v.connect();
+    await v.settle();
+    assert.ok(noInline(v), 'no part is drawn with an inline style at the start');
+    await v.click(part(v, 'Team'));
+    await v.settle(() => marked(v).join() === 'Team');
+    assert.ok(noInline(v), 'no part is drawn with an inline style after the agent answers');
+  } finally { v.dispose(); }
 });

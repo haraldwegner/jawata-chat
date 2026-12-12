@@ -101,7 +101,6 @@ export function ModeSwitch({ team, onPress }: { team: boolean; onPress: (value: 
     const on = team === (value === 'team');
     return (
       <button type="button" className={'switch-part' + (on ? ' on' : '')} aria-pressed={on}
-        style={on ? { background: 'var(--jc-accent)', color: 'var(--jc-on-accent)', fontWeight: 'bold' } : undefined}
         onClick={e => { e.stopPropagation(); if (!on) { onPress(value); } }}>{label}</button>
     );
   };

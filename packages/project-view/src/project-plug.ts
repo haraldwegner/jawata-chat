@@ -1,6 +1,7 @@
 // The project plug: the project page's port (ProjectSource) answered over the window's one connection to the engine.
 // Host-free: no vscode import; only type imports from the project page's package, erased at run time.
-import type { ProjectSource, CommandResult, PersonCommand, ProjectSnapshot } from '@jawata/project-view';
+import type { ProjectSource } from './ProjectSource.js';
+import type { CommandResult, PersonCommand, ProjectSnapshot } from './types.js';
 
 const SNAPSHOT_METHOD = '_jawata/project/snapshot';
 const COMMAND_METHOD = '_jawata/project/command';
@@ -25,6 +26,10 @@ export interface ProjectPlugDeps {
   open(path: string): void;
   waitMs?: number;
   pollMs?: number;
+  /** The host's folder chooser, when it has one; without it the source offers no choosePlansFolder. */
+  choosePlansFolder?(): Promise<string | null>;
+  /** The host's file chooser, when it has one; without it the source offers no chooseFile. */
+  chooseFile?(title: string): Promise<string | null>;
 }
 
 /** The run command: the one command the plug adds the active session's id to. */
@@ -67,7 +72,7 @@ export function createProjectSource(deps: ProjectPlugDeps): ProjectSource {
     return { name: command.name, arguments: command.arguments };
   }
 
-  return {
+  const source: ProjectSource = {
     async snapshot(): Promise<ProjectSnapshot> {
       await untilConnected();
       return deps.request<ProjectSnapshot>(SNAPSHOT_METHOD);
@@ -105,4 +110,7 @@ export function createProjectSource(deps: ProjectPlugDeps): ProjectSource {
 
     open(path: string): void { deps.open(path); },
   };
+  if (deps.choosePlansFolder) { source.choosePlansFolder = () => deps.choosePlansFolder!(); }
+  if (deps.chooseFile) { source.chooseFile = title => deps.chooseFile!(title); }
+  return source;
 }

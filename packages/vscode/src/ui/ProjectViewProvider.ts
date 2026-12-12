@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import type { ProjectSource } from '@jawata/project-view';
-import { createProjectBridge, type PageToBridge } from '../project-bridge';
+import { createProjectBridge, type PageToBridge, type ProjectSource } from '@jawata/project-view';
 import { projectPageHtml } from './projectPage';
 import { postToPage } from './ViewPort';
 

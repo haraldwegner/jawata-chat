@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ProjectPage } from '@jawata/project-view';
-import { createProxySource } from './project-proxy';
+import { ProjectPage, createProxySource } from '@jawata/project-view';
 
 /**
  * The project page in a VS Code webview: the page from `project-view`, talking to the host's bridge through the webview's message passing.

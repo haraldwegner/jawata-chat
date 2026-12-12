@@ -32,6 +32,11 @@ export function forgetWindow(studio: StudioStart): Promise<void> {
   return studio.forget(vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio'), windowName());
 }
 
+/** Starts the studio for this window with the plans folder the person chose on the project page; not awaited, the page does not wait for the studio. */
+export function launchWithPlansFolder(studio: StudioStart, folder: string): void {
+  void lookAfterStudio(studio, windowFolders(), log, { again: true, window: windowName(), plansFolder: folder });
+}
+
 /** The folders the window has open (the ones on disk), by their real paths. */
 function windowFolders(): string[] {
   return editorFoldersOf((vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath));

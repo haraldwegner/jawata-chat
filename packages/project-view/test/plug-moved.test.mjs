@@ -1,6 +1,7 @@
 // The project plug (src/project-plug.ts) on its own: no vscode host. The source is compiled alone with the package's
-// TypeScript compiler into a fresh folder, and the compiled module is imported.
-import { before, after, describe, it } from 'node:test';
+// TypeScript compiler into a fresh folder, and the compiled module is imported. The three moved sources live in project-view now:
+// no file under packages/vscode/src defines them, and the built package exports each one.
+import { before, after, describe, it, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,6 +14,22 @@ const pkgRoot = path.resolve(here, '..');
 const repoRoot = path.resolve(pkgRoot, '..', '..');
 const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
+const vscodeSrc = new URL('../../vscode/src/', import.meta.url);
+const definition = /function (createProjectSource|createProjectBridge|createProxySource)\b/;
+
+test('no file under packages/vscode/src defines the three moved functions, and the package exports each one', async () => {
+  const defined = fs.readdirSync(vscodeSrc, { recursive: true })
+    .filter(f => /\.ts$/.test(String(f)))
+    .filter(f => definition.test(fs.readFileSync(new URL(String(f), vscodeSrc), 'utf8')))
+    .map(String);
+  assert.deepEqual(defined, []);
+
+  const exported = await import('../dist/index.js');
+  for (const name of ['createProjectSource', 'createProjectBridge', 'createProxySource']) {
+    assert.equal(typeof exported[name], 'function', `${name} is exported from project-view`);
+  }
+});
+
 let plug;
 let outDir;
 
@@ -23,9 +40,9 @@ before(async () => {
     tsc, path.join(pkgRoot, 'src', 'project-plug.ts'),
     '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', cwd: outDir });
   assert.equal(run.status, 0, `tsc failed:\n${run.stdout}${run.stderr}`);
-  plug = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'project-plug.js')).href);
+  plug = await import(pathToFileURL(path.join(outDir, 'project-view', 'src', 'project-plug.js')).href);
 });
 
 after(() => {
@@ -194,5 +211,25 @@ describe('project plug', () => {
     src.open('/work/plan.md');
     assert.deepEqual(log.prompts, ['go on']);
     assert.deepEqual(log.opened, ['/work/plan.md']);
+  });
+
+  it('a plug built without a chooser has neither choosePlansFolder nor chooseFile', () => {
+    const { deps } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    assert.equal('choosePlansFolder' in src, false);
+    assert.equal('chooseFile' in src, false);
+  });
+
+  it('with the choosers each is offered and answers the dep\'s answer unchanged, chooseFile passing its title', async () => {
+    const titles = [];
+    const { deps } = fakeDeps({
+      choosePlansFolder: async () => '/plans',
+      chooseFile: async title => { titles.push(title); return title === 'Cancel me' ? null : '/notes.md'; },
+    });
+    const src = plug.createProjectSource(deps);
+    assert.equal(await src.choosePlansFolder(), '/plans');
+    assert.equal(await src.chooseFile('Pick'), '/notes.md');
+    assert.equal(await src.chooseFile('Cancel me'), null);
+    assert.deepEqual(titles, ['Pick', 'Cancel me']);
   });
 });

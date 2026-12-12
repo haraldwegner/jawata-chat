@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { extname } from 'node:path';
-import type { ChosenFile, HostActions, HostPorts, InputHistoryStore, LastConversationStore, SentPictures, Settings, TrafficSink } from '@jawata/chat-core';
+import type { ChosenFile, ChosenModeStore, HostActions, HostPorts, InputHistoryStore, LastConversationStore, SentPictures, Settings, TrafficSink } from '@jawata/chat-core';
 import { AgentProcesses } from './AgentProcesses';
 import { agentMap } from '../config/AgentConfig';
 import { WorkspaceFiles } from './WorkspaceFiles';
@@ -55,7 +55,7 @@ async function chosenFile(uri: vscode.Uri): Promise<ChosenFile> {
  * The ports VS Code gives the chat core: settings, processes, quick picks, files, terminals, the output channels, and, when given, where
  * what the person typed and this window's last conversation are kept between runs.
  */
-export function createVscodeHost(extensionVersion: string, inputHistory?: InputHistoryStore, lastConversation?: LastConversationStore, sentPictures?: SentPictures): HostPorts & { agents: AgentProcesses; terminal: TerminalHost } {
+export function createVscodeHost(extensionVersion: string, inputHistory?: InputHistoryStore, lastConversation?: LastConversationStore, sentPictures?: SentPictures, chosenMode?: ChosenModeStore): HostPorts & { agents: AgentProcesses; terminal: TerminalHost } {
   const settings: Settings = {
     agents: agentMap,
     agentSetup: 'the jawataChat.agent setting',
@@ -97,5 +97,6 @@ export function createVscodeHost(extensionVersion: string, inputHistory?: InputH
     ...(inputHistory ? { inputHistory } : {}),
     ...(lastConversation ? { lastConversation } : {}),
     ...(sentPictures ? { sentPictures } : {}),
+    ...(chosenMode ? { chosenMode } : {}),
   };
 }

@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { AGENT_KEY, createChat, type ChatController, type HostPorts, type SessionManager } from '@jawata/chat-core';
-import { createProjectSource } from './project-plug';
+import { createProjectSource } from '@jawata/project-view';
 import { ProjectViewProvider, registerProjectView } from './ui/ProjectViewProvider';
 import { connectsAtStart } from './startup';
 import { chatCommands } from './commands';
@@ -21,8 +21,10 @@ import { VIEW_OF, chosenPlace, type Place } from './ui/places';
 import { log, logError, disposeChannels, setRecordingDir } from './utils/Logger';
 import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
+import { ChosenModeState } from './host/ChosenModeState';
 import { nodePorts, StudioStart } from './studio';
-import { forgetWindow, handOnEveryFolderChange, lookAfterStudio } from './host/lookAfterStudio';
+import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
+import { createProjectChoosers } from './host/projectChoosers';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -65,7 +67,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   const inputHistory = new InputHistoryFile(vscode.Uri.joinPath(context.globalStorageUri, 'input-history.json').fsPath, logError);
   // each window's last conversation is its own, in the extension's storage for the workspace it has open: it comes back after a restart
   const lastConversation = new LastConversationState(context.workspaceState, () => (vscode.workspace.workspaceFolders?.length ?? 0) > 0, logError);
-  const host = createVscodeHost(extensionVersion, inputHistory, lastConversation, new SentPicturesState(context.globalState));
+  const host = createVscodeHost(extensionVersion, inputHistory, lastConversation, new SentPicturesState(context.globalState), new ChosenModeState(context.globalState, logError));
   // the engine's service must answer before an agent that talks to it is started: if it does not, the studio is started and waited for here,
   // in the background, and the first agent start waits for it (28h S21 (d))
   const studioStart = new StudioStart(nodePorts((text, job) => host.notifier.progress(text, job), undefined, text => { void vscode.window.showInformationMessage(`jawata chat: ${text}`); }));
@@ -115,7 +117,10 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   const agentsPanel = new AgentsPanel(context.extensionUri, mountAgents);
 
   // the project page's source: the window's one connection to the engine, through the chat's own sessions; a prompt goes to the chat, shown first
+  const choosers = createProjectChoosers(vscode.window, folder => launchWithPlansFolder(studioStart, folder));
   const projectSource = createProjectSource({
+    choosePlansFolder: () => choosers.choosePlansFolder(),
+    chooseFile: title => choosers.chooseFile(title),
     request: (method, params) => sessionManager.request(method, params),
     isConnected: () => sessionManager.isConnected(),
     activeSessionId: () => sessionManager.getActiveSessionId(),

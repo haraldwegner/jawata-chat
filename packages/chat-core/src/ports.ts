@@ -175,6 +175,19 @@ export interface LastConversationStore {
   save(last: LastConversation | undefined): void;
 }
 
+/**
+ * Where the host keeps the Team/Single mode the person last picked, for every chat of this window: a new conversation or a new start of
+ * the chat opens on it. It is not part of {@link LastConversation}, since a new conversation forgets that record. A host without one
+ * keeps no choice: each chat opens on the agent's own mode.
+ * @public implemented by hosts outside this repository
+ */
+export interface ChosenModeStore {
+  /** The mode kept last; undefined when none was picked. */
+  load(): 'team' | 'single' | undefined;
+  /** Keep this mode in place of what was kept. */
+  save(mode: 'team' | 'single'): void;
+}
+
 /** The host's log. */
 export interface Log {
   log(message: string): void;
@@ -212,6 +225,8 @@ export interface HostPorts {
   inputHistory?: InputHistoryStore;
   /** Where this window's last conversation is kept between runs; without it, every start opens a new one. */
   lastConversation?: LastConversationStore;
+  /** Where the Team/Single mode the person last picked is kept, so that a new conversation opens on it; without it, no choice is kept. */
+  chosenMode?: ChosenModeStore;
   /** Where the number of pictures each message of a session carried is kept, so that a replay that lost one can say so; without it, nothing is said. */
   sentPictures?: SentPictures;
 }
@@ -230,7 +245,7 @@ export const HOST_CALLS: {
   readonly agents: KindsOf<AgentHost>; readonly settings: KindsOf<Settings>; readonly chooser: KindsOf<Chooser>;
   readonly fs: KindsOf<FsPort>; readonly terminal: KindsOf<TerminalPort>; readonly log: KindsOf<Log>; readonly notifier: KindsOf<Notifier>;
   readonly actions: KindsOf<HostActions>; readonly sinks: CallKind; readonly clientInfo: CallKind; readonly inputHistory: KindsOf<InputHistoryStore>;
-  readonly lastConversation: KindsOf<LastConversationStore>; readonly sentPictures: KindsOf<SentPictures>;
+  readonly lastConversation: KindsOf<LastConversationStore>; readonly chosenMode: KindsOf<ChosenModeStore>; readonly sentPictures: KindsOf<SentPictures>;
 } = {
   agents: { ready: 'promise', spawnAgent: 'at-once', killAgent: 'at-once', onClosed: 'listener', onError: 'listener' },
   settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once', toolRequests: 'at-once' },
@@ -244,6 +259,7 @@ export const HOST_CALLS: {
   clientInfo: 'at-once',
   inputHistory: { load: 'promise', save: 'notice' },
   lastConversation: { load: 'at-once', save: 'notice' },
+  chosenMode: { load: 'at-once', save: 'notice' },
   sentPictures: { load: 'at-once', save: 'notice' },
 };
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

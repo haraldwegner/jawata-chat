@@ -279,7 +279,7 @@ const RULES: Rule[] = [
   ['.switch', 'display: inline-flex; border: 1px solid var(--jc-edge); border-radius: 4px; overflow: hidden; flex: none; font-size: 0.9em;'],
   ['.switch-part', 'font: inherit; padding: 0 8px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 0;'],
   ['.switch-part:hover', 'background: var(--jc-mine);'],
-  ['.switch-part.on', 'background: var(--jc-mine); color: var(--jc-text);'],
+  ['.switch-part.on', 'background: var(--jc-accent); color: var(--jc-on-accent); font-weight: bold;'],
   ['.side-bar', 'display: flex; justify-content: flex-end; padding: 2px 8px;'],
   ['.side-open-btn', 'font: inherit; font-size: 0.85em; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.side-open-btn:hover', 'background: var(--jc-mine);'],

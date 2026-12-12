@@ -1,6 +1,7 @@
 // The project proxy: the project page's ProjectSource, answered over messages. The page in a webview cannot hold the host's source.
-import type { ProjectSource, CommandResult, PersonCommand, ProjectSnapshot } from '@jawata/project-view';
-import type { BridgeToPage, PageToBridge } from '../project-bridge';
+import type { ProjectSource } from './ProjectSource.js';
+import type { CommandResult, PersonCommand, ProjectSnapshot } from './types.js';
+import type { BridgeToPage, PageToBridge } from './project-bridge.js';
 
 /**
  * The page's ProjectSource over the webview's messages: each request gets the next id and is answered by the bridge's message with that
@@ -38,6 +39,26 @@ export function createProxySource(post: (message: PageToBridge) => void): { sour
       });
     },
 
+    choosePlansFolder(): Promise<string | null> {
+      return new Promise(resolve => {
+        const id = nextId++;
+        waiting.set(id, answer => {
+          if (answer.type === 'chosen') { resolve(answer.path); }
+        });
+        post({ type: 'choosePlansFolder', id });
+      });
+    },
+
+    chooseFile(title: string): Promise<string | null> {
+      return new Promise(resolve => {
+        const id = nextId++;
+        waiting.set(id, answer => {
+          if (answer.type === 'chosen') { resolve(answer.path); }
+        });
+        post({ type: 'chooseFile', id, title });
+      });
+    },
+
     prompt(text: string): void { post({ type: 'prompt', text }); },
 
     open(path: string): void { post({ type: 'open', path }); },
@@ -48,7 +69,7 @@ export function createProxySource(post: (message: PageToBridge) => void): { sour
       for (const listener of [...listeners]) { listener(); }
       return;
     }
-    if (message.type === 'snapshot' || message.type === 'command') {
+    if (message.type === 'snapshot' || message.type === 'command' || message.type === 'chosen') {
       const settle = waiting.get(message.id);
       if (!settle) { return; }
       waiting.delete(message.id);

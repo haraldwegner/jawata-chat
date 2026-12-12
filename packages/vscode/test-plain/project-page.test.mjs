@@ -23,7 +23,7 @@ before(async () => {
     tsc, path.join(pkgRoot, 'src', 'ui', 'projectPage.ts'),
     '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
-  ], { encoding: 'utf8' });
+  ], { encoding: 'utf8', cwd: outDir });
   assert.equal(run.status, 0, `tsc failed:\n${run.stdout}${run.stderr}`);
   page = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'ui', 'projectPage.js')).href);
 });

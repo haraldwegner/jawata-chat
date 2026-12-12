@@ -2,6 +2,7 @@ import type { SessionConfigOption } from '@agentclientprotocol/sdk';
 
 import { agentOf, isOn, LastConversationMemory, PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
 import { reasonOf } from './open-reason.js';
+import { MODE_OPTION, modeOf } from './mode.js';
 import { AGENT_KEY, type HostPorts, type LastConversation } from './ports.js';
 import type { SessionLifecycle } from './session-types.js';
 
@@ -9,7 +10,7 @@ import type { SessionLifecycle } from './session-types.js';
 const OWN_CLIENT = 'jawata-agent';
 
 
-type Needs = Pick<HostPorts, 'settings' | 'chooser' | 'notifier' | 'log' | 'actions' | 'lastConversation'>;
+type Needs = Pick<HostPorts, 'settings' | 'chooser' | 'notifier' | 'log' | 'actions' | 'lastConversation' | 'chosenMode'>;
 
 /** What the flow tells the chat itself. */
 interface ChatPage {
@@ -124,6 +125,12 @@ export class ConversationFlow {
     if (session?.sessionId === sessionId && this.memory.holds(sessionId)) { this.memory.keep(session, agent); }
   }
 
+  /** The person picked a mode: a Team or Single pick is kept for the next chat; any other value keeps nothing. */
+  modePicked(value: string): void {
+    if (value !== 'team' && value !== 'single') { return; }
+    this.host.chosenMode?.save(value);
+  }
+
   /** The options of a session changed: if it is the remembered one, so may its agent have. */
   optionsChanged(sessionId: string): void {
     const session = this.sessions.getActiveSession();
@@ -205,6 +212,20 @@ export class ConversationFlow {
     this.page.say(`The last conversation could not be reopened: ${why}.${started ? ' This is a new one.' : ''}`);
   }
 
+  /** Put the active session on the mode the person last picked, if one was kept and the session is not on it. Nothing is sent otherwise. */
+  private async putModeOn(): Promise<void> {
+    const session = this.sessions.getActiveSession();
+    const kept = this.host.chosenMode?.load();
+    const mode = modeOf(session);
+    if (!session || !kept || !mode || mode.team === (kept === 'team')) { return; }
+    try {
+      const options = await this.sessions.setConfigOption(session.sessionId, MODE_OPTION, kept, true);
+      if (options) { this.page.showOptions(options); }
+    } catch (e) {
+      this.host.log.logError('Failed to put the chat on its kept mode', e);
+    }
+  }
+
   /** Put the active session on the agent its conversation was held with, if it is not on it. */
   private async putOn(agent: string): Promise<void> {
     const session = this.sessions.getActiveSession();
@@ -222,7 +243,10 @@ export class ConversationFlow {
   /** Open a session with the agent, behind a progress; a failure is told to the person while it is still wanted. True when it was done. */
   private async connectWith(open: () => Promise<unknown>, wanted?: () => boolean): Promise<boolean> {
     const done = await this.attempt('connect', () => this.host.notifier.progress('Connecting to the agent…', open), wanted);
-    if (done) { this.shown = true; }
+    if (done) {
+      this.shown = true;
+      await this.putModeOn();
+    }
     return done;
   }
 
@@ -246,7 +270,9 @@ export class ConversationFlow {
     if (!session) { this.memory.forget(); await this.connect(); return false; }
     if (this.hasContent() && !await this.host.chooser.confirm(question, yes)) { return false; }
     this.memory.forget();
-    return this.attempt(what, () => this.host.notifier.progress(`${doing} ${session.agentDisplayName}…`, () => this.sessions.newConversation()));
+    const done = await this.attempt(what, () => this.host.notifier.progress(`${doing} ${session.agentDisplayName}…`, () => this.sessions.newConversation()));
+    if (done) { await this.putModeOn(); }
+    return done;
   }
 }
 

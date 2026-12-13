@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "license": "AGPL-3.0-only",
-  "description": "The project control page in React: shows the sprints, stages, releases and history of the engine's project record and sends the person's commands; knows no host, only a ProfileSource-like ProjectSource",
+  "description": "The Jawata Project Manager page in React: shows the sprints, stages, releases and history of the engine's project record and sends the person's commands; knows no host, only a ProfileSource-like ProjectSource",
   "type": "module",
   "scripts": {
     "build": "tsc -p .",

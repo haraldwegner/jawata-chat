@@ -72,6 +72,7 @@ test('Approve plan on a sprint sends approve_plan with that sprint', async () =>
     const button = v.buttons('Approve plan');
     assert.equal(button.length, 1, 'the sprint has one Approve plan button');
     await v.click(button[0]);
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint } }]);
   } finally { v.unmount(); }
 });
@@ -94,6 +95,7 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
     assert.equal(v.within(brainstorm, 'Open').length, 0, 'a phase with no document has no Open');
     assert.equal(v.$$('[data-role="phase"]').filter(li => li.textContent.includes('Sign off')).length, 1, 'one phase in all has Sign off');
     await v.click(v.within(spec, 'Sign off')[0]);
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint, phase: 'SPEC' } }]);
     await v.click(v.within(spec, 'Open')[0]);
     assert.deepEqual(state.opened, ['docs/SPEC.md'], 'Open calls open with the path');
@@ -110,6 +112,7 @@ test('Close plan on a plan under a stage sends close_plan with the plan id', asy
     const buttons = v.row('1').querySelectorAll('[data-role="close-plan"]');
     assert.equal(buttons.length, 1, 'the one plan under stage 1 has one Close plan button');
     await v.click(buttons[0]);
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'close_plan', arguments: { plan: 'plan-close-1' } }]);
   } finally { v.unmount(); }
 });

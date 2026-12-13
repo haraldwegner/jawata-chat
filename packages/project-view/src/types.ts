@@ -21,6 +21,8 @@ export interface PushState {
   state: string;
   reason: string;
   commit: string;
+  /** The ISO instant of the last push; absent when the engine does not send it. */
+  at?: string;
 }
 
 export interface Sprint {
@@ -38,13 +40,13 @@ export interface Sprint {
 }
 
 /** The standing of a sprint in the record (Part 5 of the 28i R1.1 project-manager architecture). */
-export type SprintStanding = 'open' | 'imported' | 'closed';
+type SprintStanding = 'open' | 'imported' | 'closed';
 
 /** The gate an audit reads (Part 2: RAW_SPEC, SPEC_PLAN, CHECKPOINT). */
 export type AuditGate = 'RAW_SPEC' | 'SPEC_PLAN' | 'CHECKPOINT';
 
 /** The verdict an audit reads from its text (Part 2). */
-export type AuditVerdict = 'SIGN_OFF' | 'REFUSE' | 'NONE';
+type AuditVerdict = 'SIGN_OFF' | 'REFUSE' | 'NONE';
 
 /** One audit of a sprint: a hire's audit, or an audit imported from a file (Part 5 shape). */
 export interface AuditRow {
@@ -74,7 +76,7 @@ export interface FoundSprint {
 }
 
 /** The state word of an audit row on the page (design D19): what the audit of one step reads now. */
-export type AuditStateWord = 'signed' | 'refused' | 'missing' | 'otherVersion' | 'importedUnsigned' | 'imported' | 'overridden';
+type AuditStateWord = 'signed' | 'refused' | 'missing' | 'otherVersion' | 'importedUnsigned' | 'imported' | 'overridden';
 
 /** The audit row of one step (design D19): what the engine says of the audit, and whether the page offers Override. An absent or null audit reads as "no audit". */
 export interface AuditState {

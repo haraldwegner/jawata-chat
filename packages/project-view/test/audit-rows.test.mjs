@@ -247,6 +247,7 @@ test('a SPEC row with a lock draws Sign off disabled with the lock as its title,
   const v2 = await mount(open.source);
   try {
     await v2.click(v2.phase('SPEC').querySelector('[data-role="sign-off"]'));
+    await v2.click(v2.$('[data-role="confirm-question"]'));
     assert.deepEqual(open.state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', phase: 'SPEC' } }]);
   } finally { v2.unmount(); }
 });
@@ -265,6 +266,7 @@ test('a PLAN row with a lock draws Approve plan disabled with the lock as its ti
   const v2 = await mount(open.source);
   try {
     await v2.click(v2.$('[data-role="approve-plan"]'));
+    await v2.click(v2.$('[data-role="confirm-question"]'));
     assert.deepEqual(open.state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j' } }]);
   } finally { v2.unmount(); }
 });

@@ -47,10 +47,15 @@ test('the stage rows come in the fixture order, and each bar reads passed of ent
     assert.deepEqual(rows.map(r => r.getAttribute('data-stage-id')), expectedIds);
     rows.forEach((row, i) => {
       const bar = stages[i].bar;
-      assert.equal(row.querySelector('[data-role="bar-text"]').textContent, `${bar.passed} of ${bar.entered}`, `bar of stage ${stages[i].id}`);
+      // the bar is drawn: its fill width is the percent, and the words passed of entered are its title only
+      const percent = bar.entered > 0 ? Math.round((100 * bar.passed) / bar.entered) : 0;
+      assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stages[i].id}`);
+      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered}`, `bar title of stage ${stages[i].id}`);
     });
-    assert.match(v.$('[data-role="header"]').textContent, new RegExp(snapshot.fileState));
-    assert.match(v.$('[data-role="header"]').textContent, new RegExp(snapshot.pushState.reason));
+    // not published with a folder: the header line is the kept-on-this-machine line, and the folder segment is not drawn
+    const folderSegment = snapshot.plansFolder.split('/').pop();
+    assert.equal(v.$('[data-role="header-line"]').textContent, '⚠ Plans are kept on this machine only.');
+    assert.doesNotMatch(v.$('[data-role="header-line"]').textContent, new RegExp(folderSegment));
   } finally { v.dispose(); }
 });
 
@@ -86,7 +91,7 @@ test('an empty record shows the empty start, and no top action and no stage row'
   assert.equal(snapshot.sprints.length, 0, 'the fixture holds no sprint');
   const v = await shown(snapshot);
   try {
-    assert.match(v.$('[data-role="empty-start"]').textContent, /No sprint yet/);
+    assert.match(v.$('[data-role="empty-start"]').textContent, /No sprints yet\./);
     assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Start a sprint');
     assert.equal(v.$('[data-role="run-marked"]'), null);
     assert.equal(v.$$('[data-role="stage-row"]').length, 0);

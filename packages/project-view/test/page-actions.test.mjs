@@ -204,9 +204,11 @@ test('Run the marked stages (3) sends the run command once from the top entry an
   const v = await mount(source);
   try {
     await v.click(v.button('Run the marked stages (3)'));
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'run' }], 'the top action sends the run command once');
     assert.deepEqual(state.prompts, [], 'the top action sends no prompt');
     await v.click(v.$('[data-role="row-run-marked"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'run' }, { name: 'run' }], 'the row menu entry sends the run command once more');
     assert.deepEqual(state.prompts, [], 'the row menu entry sends no prompt');
   } finally { v.unmount(); }
@@ -217,6 +219,7 @@ test('a refused run shows Refused with the reason from the engine', async () => 
   const v = await mount(source);
   try {
     await v.click(v.button('Run the marked stages (3)'));
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.match(v.text(), /Refused: the run is paused/);
   } finally { v.unmount(); }
 });

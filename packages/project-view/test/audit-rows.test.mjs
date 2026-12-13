@@ -76,9 +76,19 @@ const audit = (over = {}) => ({
 const phase = (name, over = {}) => ({ phase: name, state: 'DONE', document: `${name.toLowerCase()}.md`, ...over });
 const DEFAULT_PHASES = [phase('SPEC'), phase('PLAN')];
 
-/** The marked-two fixture with the first sprint's phases, stages or standing replaced when given. */
+/** A copy of a snapshot as the engine wrote it before the audit rows: no `audit` on a phase or a stage, and no `lock` on a phase. */
+function withoutAudits(snapshot) {
+  const copy = structuredClone(snapshot);
+  for (const sprint of copy.sprints) {
+    for (const p of sprint.phases) { delete p.audit; delete p.lock; }
+    for (const st of sprint.stages) { delete st.audit; }
+  }
+  return copy;
+}
+
+/** The marked-two fixture without the audits the engine now writes into it, with the first sprint's phases, stages or standing replaced when given. */
 function snap({ phases, stages, standing } = {}) {
-  const s = structuredClone(fixture('marked-two.json'));
+  const s = withoutAudits(fixture('marked-two.json'));
   const sprint = s.sprints[0];
   sprint.phases = phases ?? DEFAULT_PHASES;
   if (stages) { sprint.stages = stages; }
@@ -267,8 +277,8 @@ test('a closed sprint with an overridable audit draws no Override…', async () 
   } finally { v.unmount(); }
 });
 
-test('an old snapshot (the marked-two fixture as it is) draws none of the audit roles', async () => {
-  const { source } = stubSource(fixture('marked-two.json'));
+test('an old snapshot (the marked-two fixture without its audit and lock keys) draws none of the audit roles', async () => {
+  const { source } = stubSource(withoutAudits(fixture('marked-two.json')));
   const v = await mount(source);
   try {
     for (const role of ['phase-audit', 'stage-audit', 'override', 'audit-file']) {

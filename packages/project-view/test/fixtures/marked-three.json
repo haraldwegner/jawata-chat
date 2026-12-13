@@ -83,7 +83,17 @@
           "state" : "NOT_STARTED"
         },
         {
+          "audit" : {
+            "against" : "",
+            "file" : null,
+            "hireId" : null,
+            "overridable" : true,
+            "round" : null,
+            "state" : "missing",
+            "text" : "not audited"
+          },
           "document" : "",
+          "lock" : "the spec of 28j cannot be signed: its raw → spec audit is not audited; hire the spec-auditor with audit=28j/spec, or Override… in the view, or /override 28j spec",
           "phase" : "SPEC",
           "state" : "NOT_STARTED"
         },
@@ -103,7 +113,17 @@
           "state" : "NOT_STARTED"
         },
         {
+          "audit" : {
+            "against" : "",
+            "file" : null,
+            "hireId" : null,
+            "overridable" : true,
+            "round" : null,
+            "state" : "missing",
+            "text" : "not audited"
+          },
           "document" : "",
+          "lock" : "the plan of 28j cannot be approved: its spec → plan audit is not audited; hire the spec-auditor with audit=28j/plan, or Override… in the view, or /override 28j plan",
           "phase" : "PLAN",
           "state" : "NOT_STARTED"
         }
@@ -164,6 +184,15 @@
           "title" : "The page shows the bar"
         },
         {
+          "audit" : {
+            "against" : "",
+            "file" : null,
+            "hireId" : null,
+            "overridable" : true,
+            "round" : null,
+            "state" : "missing",
+            "text" : "not audited"
+          },
           "bar" : {
             "entered" : 0,
             "passed" : 0
@@ -204,6 +233,15 @@
           "title" : "The to-do list of the sprint"
         },
         {
+          "audit" : {
+            "against" : "",
+            "file" : null,
+            "hireId" : null,
+            "overridable" : true,
+            "round" : null,
+            "state" : "missing",
+            "text" : "not audited"
+          },
           "bar" : {
             "entered" : 0,
             "passed" : 0

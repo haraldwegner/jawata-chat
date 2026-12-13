@@ -65,6 +65,7 @@ async function mount(source) {
 test('Approve plan on a sprint sends approve_plan with that sprint', async () => {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0].name;
+  for (const p of snapshot.sprints[0].phases) { delete p.lock; } // the engine locks Approve plan in this fixture; the lock is pinned in audit-rows.test.mjs
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
   try {
@@ -80,7 +81,7 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
   const sprint = snapshot.sprints[0].name;
   const phases = snapshot.sprints[0].phases;
   assert.equal(phases.length, 6, 'the fixture has six phases');
-  phases.forEach(p => { p.document = ''; });
+  phases.forEach(p => { p.document = ''; delete p.lock; }); // the engine locks Sign off in this fixture; the lock is pinned in audit-rows.test.mjs
   phases.find(p => p.phase === 'SPEC').document = 'docs/SPEC.md';
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);

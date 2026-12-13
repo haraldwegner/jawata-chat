@@ -42,7 +42,7 @@ smoke_close_window() {
 # The recording the run kept, compared with R1.
 smoke_verdict() {
   echo "== verdict"
-  REC=$(ls "$OUT"/*.jsonl 2>/dev/null | head -1)
+  REC=$(ls -t "$OUT"/*.jsonl 2>/dev/null | head -1)
   [ -z "$REC" ] && { echo "RESULT: no recording was written"; exit 1; }
   node "$(dirname "${BASH_SOURCE[0]}")/smoke-verdict.mjs" "$REC" "$CONTRACT/sessions/R1.jsonl" "$CONTRACT"
 }

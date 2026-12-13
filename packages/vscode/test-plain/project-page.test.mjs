@@ -54,9 +54,9 @@ describe('project page html', () => {
     assert.ok(!scriptSrc.includes('unsafe-inline'), scriptSrc);
   });
 
-  it('has the root element the entry mounts into, and the title jawata project', () => {
+  it('has the root element the entry mounts into, and the title Jawata Project Manager', () => {
     assert.ok(html().includes('<div id="root"></div>'), html());
-    assert.ok(html().includes('<title>jawata project</title>'), html());
+    assert.ok(html().includes('<title>Jawata Project Manager</title>'), html());
   });
 
   it('has no inline script body: the only script is the one with a src', () => {

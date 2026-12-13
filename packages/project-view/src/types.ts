@@ -8,7 +8,7 @@ export interface ProjectSnapshot {
   plansFolder: string | null;
   sprints: Sprint[];
   releases: ReleaseRow[];
-  waitingForYou: ReleaseRow[];
+  waitingForYou: WaitingRow[];
   closed: ClosedEntry[];
   notInTheRecordYet: { count: number; plans: PlanRow[]; sprints?: FoundSprint[] };
   run: { chat: string | null; paused: boolean; mode: string };
@@ -103,6 +103,8 @@ export interface PhaseRow {
   audit?: AuditState | null;
   /** The reason this step is refused, in the person's words; absent or null reads as "no lock" (the step is open). */
   lock?: string | null;
+  /** True when the phase names a document path whose file is not on disk; absent reads as false (an old snapshot has no field). */
+  documentMissing?: boolean;
 }
 
 export interface Stage {
@@ -128,9 +130,28 @@ export interface PlanRow {
 }
 
 export interface ReleaseRow {
+  /** Absent on a release row sent without a kind; 'release' when the engine sends one. */
+  kind?: 'release';
   sprint: string;
   stage: string;
   state: 'ordered' | 'ready' | 'waiting';
+}
+
+/** A waiting row: a sign-off of a phase of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
+type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow;
+
+/** A waiting row that asks the person to sign off one phase of a sprint. */
+interface SignOffRow {
+  kind: 'signOff';
+  sprint: string;
+  phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN';
+}
+
+/** A waiting row that asks the person to approve the plan of a sprint. */
+interface ApprovePlanRow {
+  kind: 'approvePlan';
+  sprint: string;
+  phase: 'PLAN';
 }
 
 export interface ClosedEntry {

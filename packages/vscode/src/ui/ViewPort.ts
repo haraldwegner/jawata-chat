@@ -30,7 +30,7 @@ export class WebviewViewPort implements ViewPort {
 }
 
 /**
- * The one place the host tells a page that does not speak the chat's view contract (the project page in the Explorer, whose messages are the
+ * The one place the host tells a page that does not speak the chat's view contract (the project page, whose messages are the
  * project bridge's own). With WebviewViewPort it keeps every message to a webview leaving the host through this file.
  */
 export function postToPage(webview: { postMessage(message: unknown): PromiseLike<boolean> }, message: unknown): void {

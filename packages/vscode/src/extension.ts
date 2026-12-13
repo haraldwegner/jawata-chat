@@ -51,7 +51,7 @@ async function openInEditor(file: string): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const full = path.isAbsolute(file) ? file : folder ? path.join(folder, file) : undefined;
   if (!full || !fs.existsSync(full)) {
-    void vscode.window.showInformationMessage(`jawata project: no file at ${full ?? file}`);
+    void vscode.window.showInformationMessage(`Jawata Project Manager: no file at ${full ?? file}`);
     return;
   }
   await vscode.window.showTextDocument(vscode.Uri.file(full));

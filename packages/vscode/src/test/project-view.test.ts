@@ -8,16 +8,16 @@ import { ProjectViewProvider, registerProjectView } from '../ui/ProjectViewProvi
 const ID = 'jawata.jawata-chat';
 
 /**
- * The project page in the Explorer (28i D2b-2b-2, D2b-2b-3): the view is contributed there, its provider is registered under the view's id
+ * The project page in its own side bar category, Jawata Project Manager (28i D2b-2b-2, D2b-2b-3): the view is contributed there, its provider is registered under the view's id
  * (proved by a fake registrar, not by a focus command, which resolves for any id), and the page's bundle is built beside the chat's.
  */
-suite('The project view in the Explorer', function () {
+suite('The project view in its own side bar category', function () {
   this.timeout(60000);
   const root = path.join(__dirname, '..', '..');
 
-  test('package.json contributes the view jawataChat.project as a webview in the explorer', () => {
-    const views = vscode.extensions.getExtension(ID)!.packageJSON.contributes.views.explorer as { id: string; name: string; type: string }[];
-    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'jawata project' && v.type === 'webview'), JSON.stringify(views));
+  test('package.json contributes the view jawataChat.project as a webview in its own jawata-project container', () => {
+    const views = vscode.extensions.getExtension(ID)!.packageJSON.contributes.views['jawata-project'] as { id: string; name: string; type: string }[];
+    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'Jawata Project Manager' && v.type === 'webview'), JSON.stringify(views));
   });
 
   test('registerProjectView registers the provider once, under jawataChat.project, and returns the registrar\'s disposable', () => {
@@ -37,11 +37,11 @@ suite('The project view in the Explorer', function () {
     assert.strictEqual(result, disposable, 'returns the registrar\'s disposable');
   });
 
-  test('the id registerProjectView registers under is the id of the view contributed in package.json under contributes.views.explorer', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { contributes: { views: { explorer: { id: string }[] } } };
+  test('the id registerProjectView registers under is the id of the view contributed in package.json in the jawata-project container', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { contributes: { views: { 'jawata-project': { id: string }[] } } };
     const ids: string[] = [];
     registerProjectView({ registerWebviewViewProvider(viewId: string): { dispose(): void } { ids.push(viewId); return { dispose(): void { /* nothing to let go in a fake */ } }; } }, { resolveWebviewView(): void { /* a fake provider */ } });
-    assert.deepStrictEqual(ids, [pkg.contributes.views.explorer[0].id]);
+    assert.deepStrictEqual(ids, [pkg.contributes.views['jawata-project'][0].id]);
   });
 
   test('the provider\'s resolveWebviewView sets the page, answers a snapshot message over the source, and lets go when the view is disposed', async () => {

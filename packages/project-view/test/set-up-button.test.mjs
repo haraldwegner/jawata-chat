@@ -94,7 +94,7 @@ test('on the empty page the four buttons stand in the order Start a sprint, Impo
   const { source } = stubSource(fixture('empty.json'));
   const v = await mount(source);
   try {
-    const labels = v.buttonTexts().filter(text => /^(Start a sprint|Import existing sprints|Set up this project|New start-up document)/.test(text));
+    const labels = [...v.container.querySelectorAll('[data-role="empty-start"] button')].map(b => b.textContent).filter(text => /^(Start a sprint|Import existing sprints|Set up this project|New start-up document)/.test(text));
     assert.deepEqual(labels, ['Start a sprint', 'Import existing sprints…', 'Set up this project', 'New start-up document']);
   } finally {
     v.unmount();

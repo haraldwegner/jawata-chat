@@ -6,7 +6,7 @@ import { IMPORT_PROMPT, SET_UP_PROMPT, STARTUP_PROMPT } from './prompts.js';
 /** The five document kinds of a found sprint, in the order the page draws them. */
 const FOUND_KINDS = ['raw', 'brainstorm', 'spec', 'plan', 'design'] as const;
 
-const START_SPRINT_PROMPT ='Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
+const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
 /** One open question: its line, and the command its Confirm sends once. Cancel sends nothing. */
 interface Question {
@@ -117,6 +117,12 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
               {sprint.phases.map(p => (
                 <li key={p.phase} data-role="phase" data-phase={p.phase} data-state={p.state}>
                   {`${p.phase} ${p.state} ${p.document}`}
+                  {p.documentMissing === true && (
+                    <>
+                      {' '}
+                      <span data-role="document-missing" style={WARNING_STYLE}>document missing</span>
+                    </>
+                  )}
                   {!closed && p.document !== '' && (
                     <>
                       {' '}
@@ -168,14 +174,32 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         <section data-role="waiting">
           <h3>Waiting for you</h3>
           <ul>
-            {snapshot.waitingForYou.map(w => (
-              <li key={`${w.sprint}/${w.stage}`} data-role="waiting-row">
-                {`${w.sprint} ${w.stage} ready to release `}
-                {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
-                  <button type="button" onClick={() => setAskingRelease(true)}>Release…</button>
-                )}
-              </li>
-            ))}
+            {snapshot.waitingForYou.map(w => {
+              if (w.kind === 'signOff') {
+                return (
+                  <li key={`signOff/${w.sprint}/${w.phase}`} data-role="waiting-row">
+                    {`Sign off the ${phaseWord(w.phase)} of ${w.sprint} `}
+                    <button type="button" data-role="waiting-sign-off" onClick={() => setQuestion(signPhaseQuestion(w.sprint, w.phase))}>Sign off</button>
+                  </li>
+                );
+              }
+              if (w.kind === 'approvePlan') {
+                return (
+                  <li key={`approvePlan/${w.sprint}`} data-role="waiting-row">
+                    {`Approve the plan of ${w.sprint} `}
+                    <button type="button" data-role="waiting-approve-plan" onClick={() => setQuestion(approvePlanQuestion(w.sprint))}>Approve plan</button>
+                  </li>
+                );
+              }
+              return (
+                <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row">
+                  {`${w.sprint} ${w.stage} ready to release `}
+                  {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
+                    <button type="button" onClick={() => setAskingRelease(true)}>Release…</button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -298,6 +322,11 @@ function AuditLine({ audit }: { audit: AuditRow }) {
       )}
     </li>
   );
+}
+
+/** The phase in words as a waiting row reads it: lower case, and SIGN_OFF reads sign-off. */
+function phaseWord(phase: string): string {
+  return phase.toLowerCase().replace('_', '-');
 }
 
 /** The verdict word as the page shows it: SIGN_OFF reads SIGN-OFF. */

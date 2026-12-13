@@ -33,6 +33,11 @@
           "id": "jawata-chat",
           "title": "jawata chat",
           "icon": "resources/icon.svg"
+        },
+        {
+          "id": "jawata-project",
+          "title": "Jawata Project Manager",
+          "icon": "resources/project-icon.svg"
         }
       ],
       "secondarySidebar": [
@@ -56,10 +61,10 @@
       ]
     },
     "views": {
-      "explorer": [
+      "jawata-project": [
         {
           "id": "jawataChat.project",
-          "name": "jawata project",
+          "name": "Jawata Project Manager",
           "type": "webview"
         }
       ],

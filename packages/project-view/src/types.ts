@@ -73,10 +73,34 @@ export interface FoundSprint {
   unread: string[];
 }
 
+/** The state word of an audit row on the page (design D19): what the audit of one step reads now. */
+export type AuditStateWord = 'signed' | 'refused' | 'missing' | 'otherVersion' | 'importedUnsigned' | 'imported' | 'overridden';
+
+/** The audit row of one step (design D19): what the engine says of the audit, and whether the page offers Override. An absent or null audit reads as "no audit". */
+export interface AuditState {
+  state: AuditStateWord;
+  /** The engine's words, shown as they are. */
+  text: string;
+  /** The baseline the audit read, as "<baseline path> at <sha12>". */
+  against: string;
+  /** The imported file, for an audit imported from a file; otherwise null. */
+  file: string | null;
+  /** The hire that made the audit, or null. */
+  hireId: string | null;
+  /** The audit's round, or null. */
+  round: number | null;
+  /** Whether the row offers the Override command. */
+  overridable: boolean;
+}
+
 export interface PhaseRow {
   phase: string;
   state: 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
   document: string;
+  /** The audit of this phase (SPEC and PLAN); absent or null reads as "no audit". */
+  audit?: AuditState | null;
+  /** The reason this step is refused, in the person's words; absent or null reads as "no lock" (the step is open). */
+  lock?: string | null;
 }
 
 export interface Stage {
@@ -90,6 +114,8 @@ export interface Stage {
   bar: { passed: number; entered: number };
   running: boolean;
   plans: PlanRow[];
+  /** The audit of this stage's checkpoint, when it has one; absent or null reads as "no audit". */
+  audit?: AuditState | null;
 }
 
 export interface PlanRow {
@@ -126,6 +152,8 @@ export type PersonCommand =
   | { name: 'close_plan'; arguments: { plan: string } }
   | { name: 'import_sprint' | 'close_sprint' | 'sign_import'; arguments: { sprint: string } }
   | { name: 'add_audit_from_file'; arguments: { sprint: string; gate: AuditGate; checkpoint: string; file: string; round: number } }
+  /** Override a refused step (D18); `stage` is the stage id, given for the checkpoint step only. */
+  | { name: 'override'; arguments: { sprint: string; step: 'spec' | 'plan' | 'checkpoint'; stage?: string } }
   | { name: 'run' };
 
 /** The engine's answer to a command: applied, or refused with the reason. */

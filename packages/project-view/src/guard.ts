@@ -4,6 +4,9 @@
 // a sprint's standing (open | imported | closed, absent reads as open), cutFrom, unread and audits; an audit's kind, gate, verdict, hireId or file
 // (by kind), counts and signedAt; notInTheRecordYet.sprints with each found sprint's name, documents, stageCount, progress and unread. A field that
 // is absent is accepted, so an old snapshot (engine fixtures 1 to 5, with or without the new keys) still passes.
+// Also accepted, when present: a phase row's audit (an AuditState, or null) and lock (text, or null), and a stage row's audit (an AuditState, or
+// null). An AuditState needs its state word of the seven, text for text and against, file and hireId null or text, round null or a number,
+// and overridable as a boolean; a phase row that is not a record is accepted as before.
 import type { ProjectSnapshot } from './types.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -16,6 +19,7 @@ const STANDINGS = ['open', 'imported', 'closed'];
 const GATES = ['RAW_SPEC', 'SPEC_PLAN', 'CHECKPOINT'];
 const VERDICTS = ['SIGN_OFF', 'REFUSE', 'NONE'];
 const KINDS = ['hire', 'imported'];
+const AUDIT_STATES = ['signed', 'refused', 'missing', 'otherVersion', 'importedUnsigned', 'imported', 'overridden'];
 
 /** The format number of a value, or null when the value holds none. */
 export function formatOf(value: unknown): number | null {
@@ -31,7 +35,8 @@ function isPlan(v: unknown): boolean {
 function isStage(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isNumber(v.order) && isText(v.title) && isText(v.origin) && isText(v.checkpoint)
     && typeof v.mark === 'boolean' && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
-    && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan);
+    && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
+    && (v.audit === undefined || v.audit === null || isAuditState(v.audit));
 }
 
 /** An audit row (Part 5): kind decides which source key must be text; an absent or wrong-typed key is refused. */
@@ -45,9 +50,23 @@ function isAudit(v: unknown): boolean {
   return isText(v.file);
 }
 
+/** An AuditState (design D19): the seven state words, text, against, file and hireId as text or null, round as a number or null, overridable a boolean. */
+function isAuditState(v: unknown): boolean {
+  return isRecord(v) && oneOf(AUDIT_STATES)(v.state) && isText(v.text) && isText(v.against)
+    && (v.file === null || isText(v.file)) && (v.hireId === null || isText(v.hireId))
+    && (v.round === null || isNumber(v.round)) && typeof v.overridable === 'boolean';
+}
+
+/** A phase row's audit and lock, when present: the audit an AuditState or null, the lock text or null. A row that is not a record is accepted as before. */
+function isPhaseRow(v: unknown): boolean {
+  if (!isRecord(v)) { return true; }
+  if (v.audit !== undefined && v.audit !== null && !isAuditState(v.audit)) { return false; }
+  return v.lock === undefined || v.lock === null || isText(v.lock);
+}
+
 /** A sprint: the format 1 keys, and each present new key with its type. An absent standing is accepted (it reads as open). */
 function isSprint(v: unknown): boolean {
-  if (!isRecord(v) || !isText(v.name) || !Array.isArray(v.phases) || !Array.isArray(v.stages) || !v.stages.every(isStage)) {
+  if (!isRecord(v) || !isText(v.name) || !Array.isArray(v.phases) || !v.phases.every(isPhaseRow) || !Array.isArray(v.stages) || !v.stages.every(isStage)) {
     return false;
   }
   if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }

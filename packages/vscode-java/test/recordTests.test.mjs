@@ -8,7 +8,8 @@ import { test } from 'node:test';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const recorder = join(here, 'support', 'record-tests.cjs');
-const repo = '/home/harald/CursorProjects/jawata-mcp';
+// any git checkout serves for the recorded HEAD: the one this test runs in (a fixed folder of one machine failed on GitHub's)
+const repo = join(here, '..', '..', '..');
 
 const GREEN_CLASS = 'pkg.GreenTest';
 const RED_CLASS = 'pkg.RedTest';

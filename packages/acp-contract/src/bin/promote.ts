@@ -19,5 +19,9 @@ if (!raw || !out) {
 function gitEmail(): string {
   try { return execFileSync('git', ['config', 'user.email'], { encoding: 'utf8' }).trim(); } catch { return ''; }
 }
-const forbidden = [userInfo().username, homedir(), hostname(), gitEmail()].filter(v => v.length >= 3);
+// On a GitHub build machine the account is the service account `runner`, no person, and an ordinary word that recorded
+// text holds ("the test runner"): matched as a value it refused every recording there (v0.2.29's release run). Its
+// home directory stays forbidden, so a path on that machine is still refused; on any other machine the account is.
+const onGitHubRunner = process.env.GITHUB_ACTIONS === 'true' && userInfo().username === 'runner';
+const forbidden = [onGitHubRunner ? '' : userInfo().username, homedir(), hostname(), gitEmail()].filter(v => v.length >= 3);
 writeFileSync(out, formatSession(promoteRecording(readSession(raw), { keepSession, forbidden })));

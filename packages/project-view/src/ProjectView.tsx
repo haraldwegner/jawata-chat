@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AuditRow, PersonCommand, ProjectSnapshot, Sprint, Stage } from './types.js';
+import type { AuditRow, AuditState, PersonCommand, ProjectSnapshot, Sprint, Stage } from './types.js';
 import { RELEASE_WORD } from './releaseWord.js';
 import { IMPORT_PROMPT, SET_UP_PROMPT, STARTUP_PROMPT } from './prompts.js';
 
@@ -89,11 +89,16 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         const closed = standing === 'closed';
         const unread = sprint.unread ?? [];
         const audits = sprint.audits ?? [];
+        // the engine's lock on the PLAN step: the reason it is refused, or null when the step is open
+        const planLock = sprint.phases.find(p => p.phase === 'PLAN')?.lock || null;
         return (
           <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}
             style={closed ? { opacity: 0.5 } : undefined}>
             <h2>{sprint.name}</h2>
-            {!closed && <button type="button" data-role="approve-plan" onClick={() => onCommand({ name: 'approve_plan', arguments: { sprint: sprint.name } })}>Approve plan</button>}
+            {!closed && (
+              <button type="button" data-role="approve-plan" disabled={planLock !== null} title={planLock ?? undefined}
+                onClick={() => { if (planLock === null) { onCommand({ name: 'approve_plan', arguments: { sprint: sprint.name } }); } }}>Approve plan</button>
+            )}
             {!closed && (
               <button type="button" data-role="close-sprint" onClick={() => setQuestion(closeQuestion(sprint.name))}>Close sprint</button>
             )}
@@ -108,7 +113,8 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                   {!closed && p.document !== '' && (
                     <>
                       {' '}
-                      <button type="button" data-role="sign-off" onClick={() => onCommand({ name: 'sign_off', arguments: { sprint: sprint.name, phase: p.phase as 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } })}>Sign off</button>
+                      <button type="button" data-role="sign-off" disabled={!!p.lock} title={p.lock || undefined}
+                        onClick={() => { if (!p.lock) { onCommand({ name: 'sign_off', arguments: { sprint: sprint.name, phase: p.phase as 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } }); } }}>Sign off</button>
                       {' '}
                       <button type="button" data-role="open-doc" onClick={() => onOpen(p.document)}>Open</button>
                     </>
@@ -118,6 +124,12 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                       {' '}
                       <button type="button" data-role="add-audit-from-file" onClick={() => { void chooseFile('Choose the audit file').then(path => { if (path !== null) { setQuestion(addAuditQuestion(sprint, path)); } }); }}>Add audit from file…</button>
                     </>
+                  )}
+                  {p.audit && (
+                    <AuditParts audit={p.audit} roles={{ audit: 'phase-audit', against: 'phase-audit-against', file: 'audit-file' }} onOpen={onOpen}
+                      onOverride={!closed && (p.phase === 'SPEC' || p.phase === 'PLAN')
+                        ? () => setQuestion(overrideQuestion(sprint.name, p.phase === 'SPEC' ? 'spec' : 'plan'))
+                        : undefined} />
                   )}
                 </li>
               ))}
@@ -133,7 +145,9 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                   <StageRow key={stage.id} stage={stage} sprint={sprint.name} marked={marked} onCommand={onCommand}
                     asking={asking === `${sprint.name}/${stage.id}`}
                     onAsk={() => setAsking(`${sprint.name}/${stage.id}`)}
-                    onCancel={() => setAsking(null)} />
+                    onCancel={() => setAsking(null)}
+                    onOpen={onOpen}
+                    onOverride={() => setQuestion(overrideStageQuestion(sprint.name, stage.id))} />
                 ))}
               </ol>
             )}
@@ -185,6 +199,21 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
       )}
     </div>
   );
+}
+
+/** The question of an Override… on the SPEC or PLAN step: it lets the refused step through when Confirm sends it. */
+function overrideQuestion(sprint: string, step: 'spec' | 'plan'): Question {
+  return step === 'spec'
+    ? { text: `Override the spec audit of ${sprint}? It will let the spec sign-off through.`, command: { name: 'override', arguments: { sprint, step: 'spec' } } }
+    : { text: `Override the plan audit of ${sprint}? It will let the plan approval through.`, command: { name: 'override', arguments: { sprint, step: 'plan' } } };
+}
+
+/** The question of an Override… on a stage's checkpoint audit: it lets the stage close and its release through. */
+function overrideStageQuestion(sprint: string, stage: string): Question {
+  return {
+    text: `Override the checkpoint audit of ${stage} of ${sprint}? It will let the stage close and its release through.`,
+    command: { name: 'override', arguments: { sprint, step: 'checkpoint', stage } },
+  };
 }
 
 function closeQuestion(name: string): Question {
@@ -240,7 +269,34 @@ function lastSegment(path: string): string {
   return parts.length > 0 ? parts[parts.length - 1] : path;
 }
 
-function StageRow({ stage, sprint, marked, onCommand, asking, onAsk, onCancel }: {
+const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
+const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
+
+/**
+ * The audit of one row: its words (in the warning colour for the states that are not audited), what it was audited against, the file it came
+ * from, and Override… when the engine says the row may be overridden. An audit with a null file draws no file button.
+ */
+function AuditParts({ audit, roles, onOpen, onOverride }: {
+  audit: AuditState;
+  roles: { audit: string; against: string; file: string };
+  onOpen: (path: string) => void;
+  onOverride?: () => void;
+}) {
+  const warning = WARNING_STATES.includes(audit.state);
+  return (
+    <>
+      {' '}
+      <span data-role={roles.audit} data-audit-state={audit.state} data-warning={warning ? 'true' : undefined} style={warning ? WARNING_STYLE : undefined}>{audit.text}</span>
+      {audit.against !== '' && <>{' '}<span data-role={roles.against}>{audit.against}</span></>}
+      {audit.file !== null && (
+        <>{' '}<button type="button" data-role={roles.file} onClick={() => onOpen(audit.file as string)}>{lastSegment(audit.file)}</button></>
+      )}
+      {onOverride && audit.overridable && <>{' '}<button type="button" data-role="override" onClick={onOverride}>Override…</button></>}
+    </>
+  );
+}
+
+function StageRow({ stage, sprint, marked, onCommand, asking, onAsk, onCancel, onOpen, onOverride }: {
   stage: Stage;
   sprint: string;
   marked: number;
@@ -248,6 +304,8 @@ function StageRow({ stage, sprint, marked, onCommand, asking, onAsk, onCancel }:
   asking: boolean;
   onAsk: () => void;
   onCancel: () => void;
+  onOpen: (path: string) => void;
+  onOverride: () => void;
 }) {
   const args = { sprint, stage: stage.id };
   return (
@@ -277,6 +335,10 @@ function StageRow({ stage, sprint, marked, onCommand, asking, onAsk, onCancel }:
         </>
       ) : (
         <button type="button" data-role="remove-stage" onClick={onAsk}>Remove stage</button>
+      )}
+      {stage.audit && (
+        <AuditParts audit={stage.audit} roles={{ audit: 'stage-audit', against: 'stage-audit-against', file: 'stage-audit-file' }} onOpen={onOpen}
+          onOverride={onOverride} />
       )}
       <ul data-role="plans">
         {stage.plans.map(p => (

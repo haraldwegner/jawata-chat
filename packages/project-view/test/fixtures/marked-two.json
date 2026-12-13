@@ -46,11 +46,13 @@
   },
   "releases" : [
     {
+      "kind" : "release",
       "sprint" : "28j",
       "stage" : "3",
       "state" : "waiting"
     },
     {
+      "kind" : "release",
       "sprint" : "28j",
       "stage" : "5",
       "state" : "waiting"
@@ -69,6 +71,7 @@
       "phases" : [
         {
           "document" : "",
+          "documentMissing" : false,
           "phase" : "BRAINSTORM",
           "state" : "NOT_STARTED"
         },
@@ -83,22 +86,26 @@
             "text" : "not audited"
           },
           "document" : "",
+          "documentMissing" : false,
           "lock" : "the spec of 28j cannot be signed: its raw → spec audit is not audited; hire the spec-auditor with audit=28j/spec, or Override… in the view, or /override 28j spec",
           "phase" : "SPEC",
           "state" : "NOT_STARTED"
         },
         {
           "document" : "",
+          "documentMissing" : false,
           "phase" : "AUDIT",
           "state" : "NOT_STARTED"
         },
         {
           "document" : "",
+          "documentMissing" : false,
           "phase" : "SIGN_OFF",
           "state" : "NOT_STARTED"
         },
         {
           "document" : "",
+          "documentMissing" : false,
           "phase" : "DESIGN",
           "state" : "NOT_STARTED"
         },
@@ -113,6 +120,7 @@
             "text" : "not audited"
           },
           "document" : "",
+          "documentMissing" : false,
           "lock" : "the plan of 28j cannot be approved: its spec → plan audit is not audited; hire the spec-auditor with audit=28j/plan, or Override… in the view, or /override 28j plan",
           "phase" : "PLAN",
           "state" : "NOT_STARTED"

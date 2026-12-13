@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { tmpdir, userInfo } from 'node:os';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { localAccountName } from '../dist/account.js';
 import { readSession } from '../dist/recording.js';
 import { checkLevel1 } from '../dist/level1.js';
 
@@ -39,12 +40,15 @@ test('the commands scenario with the replay agent writes a clean promoted file h
   assert.ok(lines.some(l => l.msg.params?.update?.sessionUpdate === 'available_commands_update'), 'the replayed command list is in the output');
 });
 
-test('a stand-in agent that puts the machine user name into a message makes the command exit non-zero and writes no output', () => {
+// the name the recorder must refuse is the one localAccountName answers; on GitHub's build machine that is none (its account is the
+// service account runner), so there is no person's name to plant there, and account.test.mjs pins that rule on its own
+const user = localAccountName();
+test('a stand-in agent that puts the machine user name into a message makes the command exit non-zero and writes no output',
+  { skip: user === '' ? 'this machine\'s account is GitHub\'s service account, no name a recording must not hold' : false }, () => {
   const dir = fixtureDir();
   const scratch = join(dir, 'scratch');
   const out = join(dir, 'leak.jsonl');
   const leaky = join(dir, 'leaky-R1.jsonl');
-  const user = userInfo().username;
   writeFileSync(leaky, readFileSync(r1, 'utf8').replace('"name":"brainstorm","description":"', `"name":"brainstorm","description":"${user} `));
   const res = run(['commands', scratch, out], [node, replayBin, leaky]);
   assert.notEqual(res.status, 0);

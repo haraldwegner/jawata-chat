@@ -196,6 +196,7 @@ export class ConversationFlow {
       await this.load(last.sessionId);
       if (this.abandoned || mine !== this.reopenings) { return; }
       if (last.agent) { await this.putOn(last.agent); }
+      await this.putModeOn();
       this.shown = true;
       return;
     } catch (e) {

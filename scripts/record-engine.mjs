@@ -17,7 +17,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Readable, Writable } from 'node:stream';
-import { userInfo } from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -168,7 +167,9 @@ export async function main(argv, env = process.env) {
     console.error('record-engine: promotion refused the raw recording; nothing written');
     return 1;
   }
-  const reasons = writeIfClean(out, readFileSync(promoted, 'utf8'), userInfo().username);
+  // the account name the recording must not hold, decided where promote decides it (acp-contract's localAccountName)
+  const { localAccountName } = await import(pathToFileURL(join(pkgDir, 'dist', 'account.js')).href);
+  const reasons = writeIfClean(out, readFileSync(promoted, 'utf8'), localAccountName());
   if (reasons.length > 0) {
     console.error(`record-engine: refused, ${reasons.join(', ')}; nothing written`);
     return 1;

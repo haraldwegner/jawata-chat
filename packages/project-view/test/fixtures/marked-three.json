@@ -41,7 +41,8 @@
   ],
   "notInTheRecordYet" : {
     "count" : 0,
-    "plans" : [ ]
+    "plans" : [ ],
+    "sprints" : [ ]
   },
   "plansFolder" : "/home/me/fixture/marked/plans",
   "pushState" : {
@@ -72,6 +73,8 @@
   },
   "sprints" : [
     {
+      "audits" : [ ],
+      "cutFrom" : "",
       "name" : "28j",
       "phases" : [
         {
@@ -220,7 +223,9 @@
           "running" : false,
           "title" : "The release of the sprint"
         }
-      ]
+      ],
+      "standing" : "open",
+      "unread" : [ ]
     }
   ],
   "waitingForYou" : [ ]

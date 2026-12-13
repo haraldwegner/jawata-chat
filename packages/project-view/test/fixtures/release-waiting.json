@@ -21,7 +21,8 @@
   ],
   "notInTheRecordYet" : {
     "count" : 0,
-    "plans" : [ ]
+    "plans" : [ ],
+    "sprints" : [ ]
   },
   "plansFolder" : "/home/me/fixture/release-waiting/plans",
   "pushState" : {
@@ -52,6 +53,8 @@
   },
   "sprints" : [
     {
+      "audits" : [ ],
+      "cutFrom" : "",
       "name" : "28j",
       "phases" : [
         {
@@ -160,7 +163,9 @@
           "running" : false,
           "title" : "The notes of the page"
         }
-      ]
+      ],
+      "standing" : "open",
+      "unread" : [ ]
     }
   ],
   "waitingForYou" : [

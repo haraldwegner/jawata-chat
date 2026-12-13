@@ -5,7 +5,8 @@
   "history" : [ ],
   "notInTheRecordYet" : {
     "count" : 0,
-    "plans" : [ ]
+    "plans" : [ ],
+    "sprints" : [ ]
   },
   "plansFolder" : "/home/me/fixture/empty/plans",
   "pushState" : {

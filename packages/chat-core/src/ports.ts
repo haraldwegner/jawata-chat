@@ -73,11 +73,6 @@ export interface Settings {
   workspaceCwd(): string;
   /** Where the person sets the agent up, in the host's own words, as a noun phrase: "the jawataChat.agent setting". */
   readonly agentSetup: string;
-  /**
-   * Whether a tool request without a diff asks the person in the chat ('ask') or is allowed once at once ('allow'). Absent means 'ask'.
-   * A host that does not offer the setting leaves it out.
-   */
-  toolRequests?(): 'ask' | 'allow';
 }
 
 /** The choices that need a person and are the host's to put: an authentication method, a yes to something that loses messages. A proposal is not one of them: it is shown in the chat. */
@@ -248,7 +243,7 @@ export const HOST_CALLS: {
   readonly lastConversation: KindsOf<LastConversationStore>; readonly chosenMode: KindsOf<ChosenModeStore>; readonly sentPictures: KindsOf<SentPictures>;
 } = {
   agents: { ready: 'promise', spawnAgent: 'at-once', killAgent: 'at-once', onClosed: 'listener', onError: 'listener' },
-  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once', toolRequests: 'at-once' },
+  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once' },
   chooser: { confirm: 'promise', chooseAuthMethod: 'promise', confirmAuthMethod: 'promise' },
   fs: { readTextFile: 'promise', writeTextFile: 'promise' },
   terminal: { createTerminal: 'promise', terminalOutput: 'promise', waitForTerminalExit: 'promise', killTerminal: 'promise', releaseTerminal: 'promise' },

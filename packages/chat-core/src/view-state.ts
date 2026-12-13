@@ -58,6 +58,9 @@ export interface HireView {
   changedFileCount?: number;
   /** Why a failed hire failed, in the engine's words, with the check that did not pass (28h-bugfixes H9); absent for every other hire. */
   endedBecause?: string;
+  /** How the engine says the hire ended, in its own kinds and words (28hb-235, FX-C5): `kind` (DONE, NOT_PROVEN, LIMIT_KEPT, LIMIT_NOTHING, NOTHING_DONE, CUT_OFF),
+   * the `words` a person reads on the row, and the `counted` text the Done line counts it under; absent for an older engine's card, which keeps its state word. */
+  outcome?: { kind: string; words: string; counted: string };
   /** The engine version the hire ran on, from its answer (28h-bugfixes H20 (e)); absent until it has answered. */
   engineVersion?: string;
   /** How the run used jawata, as the engine counted it when the hire ended; absent when the agent sent none. */
@@ -204,6 +207,7 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.name === 'string' && h.name !== '' ? { name: h.name } : {}),
     ...(typeof h.refusal === 'string' && h.refusal !== '' ? { refusal: h.refusal } : {}),
     ...(typeof h.endedBecause === 'string' && h.endedBecause !== '' ? { endedBecause: h.endedBecause } : {}),
+    ...outcomeOf(h.outcome),
     ...(typeof h.engineVersion === 'string' && h.engineVersion !== '' ? { engineVersion: h.engineVersion } : {}),
     ...(typeof h.step === 'string' && h.step !== '' ? { step: h.step } : {}),
     ...(typeof h.workingOn === 'string' && h.workingOn.trim() !== '' ? { workingOn: h.workingOn.trim() } : {}),
@@ -215,6 +219,14 @@ export function hireFromEntry(h: Record<string, unknown>): HireView | undefined 
     ...(typeof h.enginePlan === 'string' && h.enginePlan !== '' ? { enginePlan: h.enginePlan } : {}),
     ...toolUseOf(h.toolUse),
   };
+}
+
+/** The engine's `outcome` of a card, as the field to spread into a hire (28hb-235, FX-C5): only an object whose kind, words and counted are strings, with kind and counted not empty; nothing otherwise (an older engine's card). */
+function outcomeOf(x: unknown): { outcome?: { kind: string; words: string; counted: string } } {
+  if (typeof x !== 'object' || x === null) { return {}; }
+  const o = x as { kind?: unknown; words?: unknown; counted?: unknown };
+  return typeof o.kind === 'string' && o.kind !== '' && typeof o.words === 'string' && typeof o.counted === 'string' && o.counted !== ''
+    ? { outcome: { kind: o.kind, words: o.words, counted: o.counted } } : {};
 }
 
 /** The `toolUse` an engine card carries, as the field to spread into a hire; nothing when the card carries none or it is not an object. */

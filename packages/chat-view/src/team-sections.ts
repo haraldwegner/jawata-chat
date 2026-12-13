@@ -2,19 +2,6 @@
 import { isWorking } from '@jawata/chat-core/view';
 import type { HireView } from '@jawata/chat-core/view';
 
-/** The engine's reason when a check did not pass: `checks: N of M passed` (HireReport.endedBecause). */
-const CHECK_REASON = /checks: \d+ of \d+ passed/;
-
-/**
- * The outcome word of an ended hire the chat can tell from the fields it reads (28hb-235): a failed hire whose engine check did not pass and
- * that changed files is `not proven, work kept`. Any other hire keeps its own word (undefined): the engine gives no context-limit reason, so
- * the chat cannot tell a limit end from a failed check, and a hire that changed nothing is not called `nothing done` on that basis.
- */
-export function endedOutcome(hire: HireView): string | undefined {
-  if (hire.state !== 'failed') { return undefined; }
-  return (hire.changedFileCount ?? 0) > 0 && CHECK_REASON.test(hire.endedBecause ?? '') ? 'not proven, work kept' : undefined;
-}
-
 /** One lead's ended hires of the latest team, as the Done (this run) section lists them. */
 export interface DoneGroup {
   /** The planId of the lead the hires were hired under; undefined for the principal. */
@@ -23,8 +10,12 @@ export interface DoneGroup {
   lead: string;
   /** The ended hires this lead hired directly; observers are never among them. */
   hires: HireView[];
-  /** How many of them ended failed. */
-  failed: number;
+  /**
+   * How many of them ended, by how: the key is the engine's outcome kind (DONE, NOT_PROVEN, LIMIT_KEPT, LIMIT_NOTHING, NOTHING_DONE, CUT_OFF), with
+   * the engine's `counted` text of that kind (the first card of that kind gives it). A hire WITHOUT an outcome (an older engine's card) whose state is
+   * failed is counted under the legacy key `failed`, with the text `failed`. Keys are in the order first seen; a hire that is neither is counted under nothing.
+   */
+  byOutcome: Map<string, { count: number; counted: string }>;
   /** How many hires this lead made in this run were refused or never started: attempts, not ended agents (28h z42). */
   attempted: number;
   /** What the reported costs add up to. */
@@ -94,12 +85,18 @@ export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<st
       group = {
         leadId: lead,
         lead: leadHire ? `${leadHire.name || leadHire.seat} · ${leadHire.seat}` : 'principal · main',
-        hires: [], failed: 0, attempted: 0, cost: 0, unreported: 0,
+        hires: [], byOutcome: new Map(), attempted: 0, cost: 0, unreported: 0,
       };
       groups.set(lead, group);
     }
     group.hires.push(h);
-    if (h.state === 'failed') { group.failed += 1; }
+    // 28hb-235 (FX-C5): the engine's outcome counts the hire; a card without one keeps the legacy word of its state
+    const key = h.outcome ? h.outcome.kind : h.state === 'failed' ? 'failed' : undefined;
+    if (key !== undefined) {
+      const counted = h.outcome ? h.outcome.counted : 'failed';
+      const at = group.byOutcome.get(key);
+      group.byOutcome.set(key, { count: (at?.count ?? 0) + 1, counted: at?.counted ?? counted });
+    }
     if (h.costUsd === undefined) { group.unreported += 1; } else { group.cost += h.costUsd; }
   }
   // 28h z42: a refused or never-started hire is an attempt of the lead it was hired under; it counts only where that lead has a Done group

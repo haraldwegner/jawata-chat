@@ -1,8 +1,6 @@
 import * as assert from 'assert';
-import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import * as vscode from 'vscode';
 import { ClientSideConnection, type SessionNotification } from '@agentclientprotocol/sdk';
 import { agentHostFailures, notifierFailures, syncReadFailures } from '@jawata/chat-core/test-support';
 import { AgentProcesses } from '../host/AgentProcesses';
@@ -72,24 +70,5 @@ suite('The extension\'s host conforms to the ports\' contract', function () {
 	test('the host answers the core\'s synchronous reads at once (ledger 28i-C11-5)', () => {
 		const host = createVscodeHost('0.0.0-test');
 		try { assert.deepStrictEqual(syncReadFailures(host), []); } finally { host.terminal.dispose(); }
-	});
-
-	test('jawataChat.toolRequests: the host reads ask when the setting is not set and allow when it is set to allow, and package.json contributes it with default ask', async () => {
-		const config = vscode.workspace.getConfiguration('jawataChat');
-		const host = createVscodeHost('0.0.0-test');
-		try {
-			await config.update('toolRequests', undefined, vscode.ConfigurationTarget.Global);
-			assert.strictEqual(host.settings.toolRequests?.(), 'ask', 'not set reads ask');
-			await config.update('toolRequests', 'allow', vscode.ConfigurationTarget.Global);
-			assert.strictEqual(host.settings.toolRequests?.(), 'allow', 'set to allow reads allow');
-			const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as { contributes: { configuration: { properties: Record<string, { enum?: string[]; default?: string; description?: string }> } } };
-			const setting = pkg.contributes.configuration.properties['jawataChat.toolRequests'];
-			assert.deepStrictEqual(setting?.enum, ['ask', 'allow']);
-			assert.strictEqual(setting?.default, 'ask');
-			assert.ok(setting?.description?.includes('"allow once"') && !setting.description.includes('allow always'), 'the description says the chat sends allow once, never allow always');
-		} finally {
-			await config.update('toolRequests', undefined, vscode.ConfigurationTarget.Global);
-			host.terminal.dispose();
-		}
 	});
 });

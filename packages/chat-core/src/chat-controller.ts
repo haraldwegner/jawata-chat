@@ -774,8 +774,8 @@ export class ChatController {
   /**
    * The agent asks for a decision. A proposal (a request that carries a diff) is put to the person in the chat, with the choices the
    * agent offered, and waits for the answer. A request with no diff is put to the person too, with only its allow-once and reject-once
-   * choices, when the setting `toolRequests` reads 'ask' (or is absent); when it reads 'allow' the first allow-once choice is taken at
-   * once and the page is told nothing. The chat never answers with an allow-always choice.
+   * choices; the chat decides nothing from a setting (the engine owns the ask-before-tool setting, FX-C4). It never answers with an
+   * allow-always choice.
    *
    * Declared deviations (28i-C14-9; pinned by test/deviations.test.mjs):
    * (1) A proposal is put to the active chat whichever session the request names: request.sessionId is not read.
@@ -787,11 +787,6 @@ export class ChatController {
     const title = request.toolCall?.title ?? 'a request';
     if (diffs.length === 0) {
       const allowing = request.options.find(o => o.kind === 'allow_once');
-      if (this.host.settings.toolRequests?.() === 'allow') {
-        // this once, never a standing grant: whatever order the agent lists its choices in
-        this.host.log.log(`permission: ${title} is not a proposal; ${allowing ? 'allowed this once' : 'it offers no choice that allows once, so it is cancelled'}`);
-        return Promise.resolve(allowing ? { outcome: { outcome: 'selected', optionId: allowing.optionId } } : { outcome: { outcome: 'cancelled' } });
-      }
       if (!allowing) {
         this.host.log.log(`permission: ${title} is not a proposal; it offers no choice that allows once, so it is cancelled`);
         return Promise.resolve({ outcome: { outcome: 'cancelled' } });

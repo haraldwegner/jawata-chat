@@ -95,30 +95,9 @@ test('cancelling the turn, or clearing the chat, answers a waiting proposal as c
   }
 });
 
-test('nothing else asks with the setting at allow: a request with no diff is allowed at once with the first choice that allows, and the page is told nothing', async () => {
-  const { agent, c, turn } = await asked([], undefined, { toolRequests: 'allow' });
-  try {
-    await turn;
-    assert.deepEqual(agent.answers, [{ outcome: { outcome: 'selected', optionId: 'allow-once' } }]);
-    assert.deepEqual(ofType(c, 'permissionRequest'), []);
-  } finally { c.dispose(); }
-});
-
 test('with no chat to put a question to, an agent\'s request is answered as cancelled: nothing is allowed unasked', async () => {
   const answer = await new AgentUpdates().askPermission({ sessionId: 's', toolCall: { toolCallId: 't', title: 'x', content: [diff] }, options });
   assert.deepEqual(answer, { outcome: { outcome: 'cancelled' } });
-});
-
-test('a request with no diff takes the first choice that allows, not the first choice, with the setting at allow', async () => {
-  const c = chatWith(() => undefined, undefined, { toolRequests: 'allow' });
-  const updates = c.updates;
-  try {
-    const answer = await updates.askPermission({
-      sessionId: 's', toolCall: { toolCallId: 't', title: 'Run it' },
-      options: [{ optionId: 'no', name: 'Reject', kind: 'reject_once' }, { optionId: 'yes', name: 'Allow', kind: 'allow_once' }],
-    });
-    assert.deepEqual(answer, { outcome: { outcome: 'selected', optionId: 'yes' } });
-  } finally { c.dispose(); }
 });
 
 test('a proposal whose request carries the engine\'s proposal marker is posted with the seat that asks', async () => {
@@ -161,12 +140,3 @@ test('the proposal in the view state carries the seat that asks', async () => {
   } finally { c.dispose(); }
 });
 
-test('a request with no diff is allowed this once with the setting at allow, never as a standing grant, whatever order the agent lists its choices in; with no choice that allows once it is cancelled', async () => {
-  const c = chatWith(() => undefined, undefined, { toolRequests: 'allow' });
-  const updates = c.updates;
-  try {
-    const ask = (opts) => updates.askPermission({ sessionId: 's', toolCall: { toolCallId: 't', title: 'Run it' }, options: opts });
-    assert.deepEqual(await ask([{ optionId: 'always', name: 'Always', kind: 'allow_always' }, { optionId: 'once', name: 'Once', kind: 'allow_once' }]), { outcome: { outcome: 'selected', optionId: 'once' } });
-    assert.deepEqual(await ask([{ optionId: 'always', name: 'Always', kind: 'allow_always' }, { optionId: 'no', name: 'No', kind: 'reject_once' }]), { outcome: { outcome: 'cancelled' } });
-  } finally { c.dispose(); }
-});

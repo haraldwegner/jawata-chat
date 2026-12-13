@@ -5,7 +5,7 @@ import { StatusMark, Tool } from './Calls.js';
 import { Diff } from './Messages.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
-import { doneGroups, endedOutcome, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
+import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
 import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
@@ -382,7 +382,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         <BrainPicker hire={hire} state={state} send={send} open={menuOpen} onToggle={onMenu} />
         {/* 28hb-96: the figures after the control are cut with an ellipsis in a span of their own, so the line itself hides nothing and the control's open menu is seen */}
         <span className="hire-figures-rest">
-        {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{endedOutcome(hire) ?? STATE_LABELS[hire.state] ?? hire.state}</span>
+        {dot}<span className="hire-state" title={STATE_WORDS[hire.state] ?? hire.state}>{hire.outcome && !isWorking(hire) ? hire.outcome.words : STATE_LABELS[hire.state] ?? hire.state}</span>
         {!everRan(hire) ? null : <>{dot}<span className="hire-time" title="How long this agent has been at it">{elapsed(workingMs)}</span></>}
         {hire.tokens > 0 ? <>{dot}<span className="hire-tokens" title="Tokens this agent has used so far">{tokensOf(hire.tokens)} tokens</span></> : null}
         {hire.costUsd !== undefined
@@ -620,18 +620,34 @@ function earlierLine(run: EarlierRun): string {
   return `${run.task} · ${agents} · ${cost}`;
 }
 
-/** The line of one lead in Done (this run): the lead, its hires, how many of them failed and what they cost; a cost nobody reported is said, never shown as zero. */
+/** The engine's outcome kinds in the order the Done line counts them; any other kind follows in the order first seen, and `failed` (the legacy key) is last. */
+const OUTCOME_ORDER = ['DONE', 'NOT_PROVEN', 'LIMIT_KEPT', 'LIMIT_NOTHING', 'NOTHING_DONE', 'CUT_OFF'];
+
+/**
+ * The line of one lead in Done (this run): the lead, its hires, how many of them ended in each way (in the engine's words) and what they cost; a
+ * cost nobody reported is said, never shown as zero. Two neighbouring counts with the same counted text are one count (28hb-235, FX-C5).
+ */
 function doneLine(group: DoneGroup): string {
   const hires = group.hires.length;
   const cost = group.unreported === 0 ? costOf(group.cost)
     : group.unreported === hires ? 'cost not reported'
     : `${costOf(group.cost)} and ${group.unreported} not reported`;
-  // 28hb-235: a hire whose check did not pass and that left work is counted as not proven, not failed; the rest of the failed keep the word
-  const notProven = group.hires.filter(h => endedOutcome(h) !== undefined).length;
-  const failedWord = notProven === 0 ? `${group.failed} failed`
-    : [`${notProven} not proven`, ...(group.failed > notProven ? [`${group.failed - notProven} failed`] : [])].join(' · ');
+  const kinds = [...group.byOutcome.keys()];
+  const order = [
+    ...OUTCOME_ORDER.filter(k => group.byOutcome.has(k)),
+    ...kinds.filter(k => !OUTCOME_ORDER.includes(k) && k !== 'failed'),
+    ...(group.byOutcome.has('failed') ? ['failed'] : []),
+  ];
+  const counts: { count: number; counted: string }[] = [];
+  for (const kind of order) {
+    const at = group.byOutcome.get(kind);
+    if (!at || at.count === 0) { continue; }
+    const last = counts[counts.length - 1];
+    if (last && last.counted === at.counted) { last.count += at.count; } else { counts.push({ count: at.count, counted: at.counted }); }
+  }
+  const middle = counts.length === 0 ? '0 failed' : counts.map(c => `${c.count} ${c.counted}`).join(' · ');
   const attempted = group.attempted > 0 ? ` · ${group.attempted} attempted` : '';
-  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${failedWord}${attempted} · ${cost}`;
+  return `${group.lead} · ${hires} hire${hires === 1 ? '' : 's'} · ${middle}${attempted} · ${cost}`;
 }
 
 /**
@@ -720,10 +736,10 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       ))}
       {done.length > 0 ? (
         <div className="agents-done">
-          <div className="agents-done-title" title={`${done.length === 1 ? 'One lead' : `${done.length} leads`} listed. The ended agents of the latest team, grouped by the agent that hired them; a folded line gives its count, its failed hires and what they cost.`}>Done (this run)</div>
+          <div className="agents-done-title" title={`${done.length === 1 ? 'One lead' : `${done.length} leads`} listed. The ended agents of the latest team, grouped by the agent that hired them; a folded line gives its count, how its hires ended in the engine's words and what they cost.`}>Done (this run)</div>
           {done.map(group => (
             <details className="agents-done-lead" key={group.leadId ?? 'principal'}>
-              <summary title="The lead, how many agents it hired that ended in this run, how many of them failed, and what they cost. A cost an agent did not report is not counted as zero.">{doneLine(group)}</summary>
+              <summary title="The lead, how many agents it hired that ended in this run, how many ended in each way in the engine's words, and what they cost. A cost an agent did not report is not counted as zero.">{doneLine(group)}</summary>
               {group.hires.map(hire => (
                 <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []} observers={checks.get(hire.planId) ?? []}
                   unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />

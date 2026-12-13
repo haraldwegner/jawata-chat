@@ -60,7 +60,6 @@ export function createVscodeHost(extensionVersion: string, inputHistory?: InputH
     agents: agentMap,
     agentSetup: 'the jawataChat.agent setting',
     workspaceCwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),
-    toolRequests: () => (vscode.workspace.getConfiguration('jawataChat').get<string>('toolRequests') === 'allow' ? 'allow' : 'ask'),
   };
   const actions: HostActions = {
     configureAgent: async () => { await vscode.commands.executeCommand('jawataChat.configureAgent'); },

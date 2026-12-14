@@ -1,0 +1,25 @@
+# The commands of jawata-chat
+
+One table: the build and test commands of this repository. An instruction that has someone build or run a test here names
+a row's command word for word, with the text in `<angle brackets>` filled in, and the folder it runs in. A command that is
+not in the table is not this repository's way of doing it.
+
+`where` is the folder the command runs in, from the repository's root. `who` is who runs it: a worker runs the small
+ones; the whole suite is the tester's; the release gate is the release manager's.
+
+Every command goes through `build/with-node.sh`, which puts the Node of `.nvmrc` first on the PATH and says so plainly
+when that Node is not on the machine. Without it a shell can find an older Node first, and the command fails on its
+first option.
+
+The packages are the folders of `packages/`: acp-contract, chat-core, chat-view, profile-view, project-view, screens,
+vscode, vscode-java.
+
+| name | where | command | who | what it is for |
+|---|---|---|---|---|
+| one-package | . | `bash build/with-node.sh npm test --workspace packages/<package>` | worker | Builds that package and runs its tests. For every package but `vscode`, whose tests start the editor (the suite row). |
+| package-build | . | `bash build/with-node.sh npm run build --workspace packages/<package>` | worker | Compiles one package. |
+| one-test-file | . | `bash build/with-node.sh node --test packages/<package>/test/<file>.test.mjs` | worker | One test file of a package, over what was last built: run package-build first after a change to the package's source. |
+| typecheck | . | `bash build/with-node.sh npm run typecheck` | worker | Type-checks every package, without building. |
+| build | . | `bash build/with-node.sh npm run build` | worker | Builds the extensions. |
+| suite | . | `bash build/with-node.sh xvfb-run -a npm test` | tester | Everything: the commit hook's own test, the unused-code check, the root tests, and every package's tests. The `vscode` package starts the editor, which wants a display; `xvfb-run -a` gives it one on a machine without. At a checkpoint, not per step. |
+| release-gate | . | `bash build/with-node.sh bash build/release-gate.sh <vX.Y.Z>` | release manager | The gate before a release: the versions are one version, and the one server reaches every workspace (it calls jawata-studio's gate). |

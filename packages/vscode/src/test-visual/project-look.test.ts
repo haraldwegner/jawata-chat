@@ -4,33 +4,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { sessionWithTheRecord } from './project-record';
 
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
 
 const windowOfTheRun = () => execFileSync('xdotool', ['search', '--onlyvisible', '--name', 'Extension Development Host']).toString().trim().split('\n')[0];
 const shoot = (name: string) => execFileSync('import', ['-window', windowOfTheRun(), path.join(process.env.JAWATA_VISUAL_OUT!, name)]);
 
-/** The project record the page is to draw: the one the page's own tests draw, with sprints, stages and audits in it. */
-const RECORD = path.join(__dirname, '..', '..', '..', 'project-view', 'test', 'fixtures', 'stages-28h-bugfixes.json');
-
 /** The Explorer's own categories that are put away for the picture, so the Project Manager has the room; each is brought back after it. */
 const PUT_AWAY = ['workbench.explorer.emptyView', 'outline', 'timeline'];
-
-/**
- * A recorded session of the engine with the project record's answer added to it, in a folder of its own: the page asks the engine for
- * `_jawata/project/snapshot`, which no recording holds. The answer is there several times, once for each time the page may ask.
- */
-function sessionWithTheRecord(folder: string): string {
-	const recorded = fs.readFileSync(require.resolve('@jawata/acp-contract/sessions/R1-jawata.jsonl'), 'utf8').trim().split('\n');
-	const record: unknown = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
-	const asked = Array.from({ length: 8 }, (_, i) => [
-		JSON.stringify({ dir: 'send', msg: { jsonrpc: '2.0', id: 900 + i, method: '_jawata/project/snapshot' } }),
-		JSON.stringify({ dir: 'recv', msg: { jsonrpc: '2.0', id: 900 + i, result: record } }),
-	]).flat();
-	const file = path.join(folder, 'session.jsonl');
-	fs.writeFileSync(file, `${[...recorded, ...asked].join('\n')}\n`);
-	return file;
-}
 
 /**
  * Visual: the Jawata Project Manager's page with the chat's stylesheet, in the dark and in the light theme (28i R1.1 page repair P2, row

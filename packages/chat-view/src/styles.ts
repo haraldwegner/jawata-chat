@@ -349,6 +349,8 @@ const RULES: Rule[] = [
   // the button that sends what the person just decided: the editor's own button colours, as the chat's Send has them
   ['.project-view button.primary', 'color: var(--jc-on-accent); background: var(--jc-accent); border-color: transparent;'],
   ['.project-view button.primary:hover', 'background: var(--jc-accent); filter: brightness(1.1);'],
+  // a question the page asks, in the row that was clicked: set off from the row, so the click is seen to have an answer
+  ['.project-view .ask', 'display: block; margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--jc-accent); border-radius: 4px; background: var(--jc-raised);'],
   ['.project-view summary', 'cursor: pointer;'],
   ['.project-view input[type="checkbox"]', 'accent-color: var(--jc-accent); vertical-align: middle;'],
 ];

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { AuditGate, AuditRow, AuditState, PersonCommand, ProjectSnapshot, Sprint, Stage } from './types.js';
 import { RELEASE_WORD } from './releaseWord.js';
 import { IMPORT_PROMPT, SET_UP_PROMPT, STARTUP_PROMPT } from './prompts.js';
@@ -8,11 +8,28 @@ const FOUND_KINDS = ['raw', 'brainstorm', 'spec', 'plan', 'design'] as const;
 
 const START_SPRINT_PROMPT = 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).';
 
-/** One open question: its line, and the command its Confirm sends once. Cancel sends nothing. */
+/** One question: its line, and the command its Confirm sends once. Cancel sends nothing. */
 interface Question {
   text: string;
   command: PersonCommand;
 }
+
+/** The page's one open question and the row it was asked in: it is drawn there, where the person clicked, and not at the top of the page. */
+interface Asked extends Question {
+  where: string;
+}
+
+/** What a row needs to ask: the page's open question, and how to open one in a row, confirm it and cancel it. */
+interface Asking {
+  asked: Asked | null;
+  ask(where: string, question: Question): void;
+  confirm(): void;
+  cancel(): void;
+}
+
+/** The row of the header, and of the top button that runs the marked stages. */
+const IN_HEADER = 'header';
+const AT_TOP = 'top';
 
 /**
  * The project page: draws the engine's snapshot and counts nothing itself, except N, the number of marked stages. A button or a mark box
@@ -32,16 +49,33 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
   const empty = snapshot.sprints.length === 0;
   // The stage whose Remove stage was pressed and waits for its confirm, as `sprint/stage`; a new snapshot ends the question.
   const [asking, setAsking] = useState<string | null>(null);
-  // The release word's question: opened by Release…, ended by Confirm or Cancel, and by a new snapshot like `asking`.
-  const [askingRelease, setAskingRelease] = useState(false);
-  // The one open question of the page (one at a time): Confirm sends its command once, Cancel sends nothing; a new snapshot ends it.
-  const [question, setQuestion] = useState<Question | null>(null);
+  // The release word's question, as the row it was opened in: opened by Release…, ended by Confirm or Cancel, and by a new snapshot like `asking`.
+  const [askingRelease, setAskingRelease] = useState<string | null>(null);
+  // The one open question of the page (one at a time) and its row: Confirm sends its command once, Cancel sends nothing; a new snapshot ends it.
+  const [question, setQuestion] = useState<Asked | null>(null);
   // The folder the person chose, shown until the next start reads it; a new snapshot keeps it while the plans folder is still null.
   const [chosenFolder, setChosenFolder] = useState<string | null>(null);
-  useEffect(() => { setAsking(null); setAskingRelease(false); setQuestion(null); }, [snapshot]);
+  // A new snapshot ends every open question, and it ends them while it is drawn. An effect that ran after the draw ended them too late:
+  // it also ended a question the person opened between the draw and the effect, so a click straight after a draw seemed to do nothing.
+  const [drawn, setDrawn] = useState(snapshot);
+  if (drawn !== snapshot) {
+    setDrawn(snapshot);
+    setAsking(null);
+    setAskingRelease(null);
+    setQuestion(null);
+  }
   const binds = snapshot.releaseWordBindsTo ?? null;
   const chooseFolder = onChoosePlansFolder;
   const chooseFile = onChooseFile;
+  const asks: Asking = {
+    asked: question,
+    ask: (where, asked) => setQuestion({ ...asked, where }),
+    confirm: () => { if (question !== null) { onCommand(question.command); setQuestion(null); } },
+    cancel: () => setQuestion(null),
+  };
+  const releaseQuestion = (where: string) => askingRelease === where && binds !== null && (
+    <AskRelease binds={binds} onConfirm={() => { onPrompt(RELEASE_WORD); setAskingRelease(null); }} onCancel={() => setAskingRelease(null)} />
+  );
 
   return (
     <div className="project-view" style={{ height: '100vh', overflowY: 'auto', boxSizing: 'border-box' }}>
@@ -50,15 +84,9 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         <details data-role="header-menu">
           <summary>⋯</summary>
           <button type="button" data-role="menu-import-existing" title={IMPORT_PROMPT} onClick={() => onPrompt(IMPORT_PROMPT)}>Import existing sprints…</button>
-          {binds && <button type="button" data-role="menu-release" onClick={() => setAskingRelease(true)}>Release…</button>}
+          {binds && <button type="button" data-role="menu-release" onClick={() => setAskingRelease(IN_HEADER)}>Release…</button>}
         </details>
-        {askingRelease && binds && (
-          <span data-role="release-question">
-            {`Release ${binds.sprint} ${binds.stage}?`}{' '}
-            <button type="button" className="primary" data-role="confirm-release" title={RELEASE_WORD} onClick={() => { onPrompt(RELEASE_WORD); setAskingRelease(false); }}>Confirm</button>{' '}
-            <button type="button" data-role="cancel-release" onClick={() => setAskingRelease(false)}>Cancel</button>
-          </span>
-        )}
+        {releaseQuestion(IN_HEADER)}
         {snapshot.plansFolder === null && chooseFolder && (
           <button type="button" data-role="choose-plans-folder" onClick={() => { void chooseFolder().then(path => { if (path !== null) { setChosenFolder(path); } }); }}>Choose plans folder…</button>
         )}
@@ -67,16 +95,11 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         )}
       </div>
 
-      {question && (
-        <div data-role="question">
-          <span data-role="question-text">{question.text}</span>{' '}
-          <button type="button" className="primary" data-role="confirm-question" onClick={() => { onCommand(question.command); setQuestion(null); }}>Confirm</button>{' '}
-          <button type="button" data-role="cancel-question" onClick={() => setQuestion(null)}>Cancel</button>
-        </div>
-      )}
-
       {marked >= 1 && (
-        <button type="button" data-role="run-marked" onClick={() => setQuestion(runMarkedQuestion(marked))}>{`Run the marked stages (${marked})`}</button>
+        <div data-role="top-run">
+          <button type="button" data-role="run-marked" onClick={() => asks.ask(AT_TOP, runMarkedQuestion(marked))}>{`Run the marked stages (${marked})`}</button>
+          <Ask where={AT_TOP} asks={asks} />
+        </div>
       )}
 
       {empty && (
@@ -97,26 +120,33 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         const planLock = sprint.phases.find(p => p.phase === 'PLAN')?.lock || null;
         // the add-audit button of a row: it chooses the file, then asks the question with that row's gate and checkpoint
         const canAddAudit = !closed && chooseFile !== undefined && (standing === 'imported' || standing === 'open');
-        const addAudit = (gate: AuditGate, checkpoint: string) => {
-          if (chooseFile) { void chooseFile('Choose the audit file').then(path => { if (path !== null) { setQuestion(addAuditQuestion(sprint, gate, checkpoint, path)); } }); }
+        // the row an audit is added in is the row its button is in: the question comes back there once the file is chosen
+        const addAudit = (where: string, gate: AuditGate, checkpoint: string) => {
+          if (chooseFile) { void chooseFile('Choose the audit file').then(path => { if (path !== null) { asks.ask(where, addAuditQuestion(sprint, gate, checkpoint, path)); } }); }
         };
+        const inHead = `sprint/${sprint.name}`;
         return (
           <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}
             style={closed ? { opacity: 0.5 } : undefined}>
-            <h2>{sprint.name}</h2>
-            {!closed && (
-              <button type="button" data-role="approve-plan" disabled={planLock !== null} title={planLock ?? undefined}
-                onClick={() => { if (planLock === null) { setQuestion(approvePlanQuestion(sprint.name)); } }}>Approve plan</button>
-            )}
-            {!closed && (
-              <button type="button" data-role="close-sprint" onClick={() => setQuestion(closeQuestion(sprint.name))}>Close sprint</button>
-            )}
-            {standing === 'imported' && (
-              <button type="button" data-role="sign-import-sprint" onClick={() => setQuestion(signOffQuestion(sprint))}>Sign off import</button>
-            )}
+            <div data-role="sprint-head">
+              <h2>{sprint.name}</h2>
+              {!closed && (
+                <button type="button" data-role="approve-plan" disabled={planLock !== null} title={planLock ?? undefined}
+                  onClick={() => { if (planLock === null) { asks.ask(inHead, approvePlanQuestion(sprint.name)); } }}>Approve plan</button>
+              )}
+              {!closed && (
+                <button type="button" data-role="close-sprint" onClick={() => asks.ask(inHead, closeQuestion(sprint.name))}>Close sprint</button>
+              )}
+              {standing === 'imported' && (
+                <button type="button" data-role="sign-import-sprint" onClick={() => asks.ask(inHead, signOffQuestion(sprint))}>Sign off import</button>
+              )}
+              <Ask where={inHead} asks={asks} />
+            </div>
             {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
             <ul data-role="phases">
-              {sprint.phases.map(p => (
+              {sprint.phases.map(p => {
+                const inPhase = `phase/${sprint.name}/${p.phase}`;
+                return (
                 <li key={p.phase} data-role="phase" data-phase={p.phase} data-state={p.state}>
                   {`${p.phase} ${p.state} ${p.document}`}
                   {p.documentMissing === true && (
@@ -129,7 +159,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                     <>
                       {' '}
                       <button type="button" data-role="sign-off" disabled={!!p.lock} title={p.lock || undefined}
-                        onClick={() => { if (!p.lock) { setQuestion(signPhaseQuestion(sprint.name, p.phase as 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN')); } }}>Sign off</button>
+                        onClick={() => { if (!p.lock) { asks.ask(inPhase, signPhaseQuestion(sprint.name, p.phase as 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN')); } }}>Sign off</button>
                       {' '}
                       <button type="button" data-role="open-doc" onClick={() => onOpen(p.document)}>Open</button>
                     </>
@@ -137,17 +167,19 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                   {canAddAudit && (p.phase === 'SPEC' || p.phase === 'PLAN') && (
                     <>
                       {' '}
-                      <button type="button" data-role="add-audit-from-file" onClick={() => addAudit(p.phase === 'SPEC' ? 'RAW_SPEC' : 'SPEC_PLAN', '')}>Add audit from file…</button>
+                      <button type="button" data-role="add-audit-from-file" onClick={() => addAudit(inPhase, p.phase === 'SPEC' ? 'RAW_SPEC' : 'SPEC_PLAN', '')}>Add audit from file…</button>
                     </>
                   )}
                   {p.audit && (
                     <AuditParts audit={p.audit} roles={{ audit: 'phase-audit', against: 'phase-audit-against', file: 'audit-file' }} onOpen={onOpen}
                       onOverride={!closed && (p.phase === 'SPEC' || p.phase === 'PLAN')
-                        ? () => setQuestion(overrideQuestion(sprint.name, p.phase === 'SPEC' ? 'spec' : 'plan'))
+                        ? () => asks.ask(inPhase, overrideQuestion(sprint.name, p.phase === 'SPEC' ? 'spec' : 'plan'))
                         : undefined} />
                   )}
+                  <Ask where={inPhase} asks={asks} />
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {audits.length > 0 && (
               <ul data-role="audits">
@@ -157,14 +189,13 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
             {!closed && (
               <ol>
                 {[...sprint.stages].sort((a, b) => a.order - b.order).map(stage => (
-                  <StageRow key={stage.id} stage={stage} sprint={sprint.name} marked={marked} onCommand={onCommand} onQuestion={setQuestion}
+                  <StageRow key={stage.id} stage={stage} sprint={sprint.name} marked={marked} onCommand={onCommand} asks={asks}
                     importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
-                    onAddAudit={canAddAudit ? () => addAudit('CHECKPOINT', stage.checkpoint) : undefined}
+                    onAddAudit={canAddAudit ? where => addAudit(where, 'CHECKPOINT', stage.checkpoint) : undefined}
                     asking={asking === `${sprint.name}/${stage.id}`}
                     onAsk={() => setAsking(`${sprint.name}/${stage.id}`)}
                     onCancel={() => setAsking(null)}
-                    onOpen={onOpen}
-                    onOverride={() => setQuestion(overrideStageQuestion(sprint.name, stage.id))} />
+                    onOpen={onOpen} />
                 ))}
               </ol>
             )}
@@ -178,27 +209,33 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
           <ul>
             {snapshot.waitingForYou.map(w => {
               if (w.kind === 'signOff') {
+                const inRow = `waiting/signOff/${w.sprint}/${w.phase}`;
                 return (
                   <li key={`signOff/${w.sprint}/${w.phase}`} data-role="waiting-row">
                     {`Sign off the ${phaseWord(w.phase)} of ${w.sprint} `}
-                    <button type="button" data-role="waiting-sign-off" onClick={() => setQuestion(signPhaseQuestion(w.sprint, w.phase))}>Sign off</button>
+                    <button type="button" data-role="waiting-sign-off" onClick={() => asks.ask(inRow, signPhaseQuestion(w.sprint, w.phase))}>Sign off</button>
+                    <Ask where={inRow} asks={asks} />
                   </li>
                 );
               }
               if (w.kind === 'approvePlan') {
+                const inRow = `waiting/approvePlan/${w.sprint}`;
                 return (
                   <li key={`approvePlan/${w.sprint}`} data-role="waiting-row">
                     {`Approve the plan of ${w.sprint} `}
-                    <button type="button" data-role="waiting-approve-plan" onClick={() => setQuestion(approvePlanQuestion(w.sprint))}>Approve plan</button>
+                    <button type="button" data-role="waiting-approve-plan" onClick={() => asks.ask(inRow, approvePlanQuestion(w.sprint))}>Approve plan</button>
+                    <Ask where={inRow} asks={asks} />
                   </li>
                 );
               }
+              const inRow = `waiting/release/${w.sprint}/${w.stage}`;
               return (
                 <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row">
                   {`${w.sprint} ${w.stage} ready to release `}
                   {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
-                    <button type="button" onClick={() => setAskingRelease(true)}>Release…</button>
+                    <button type="button" onClick={() => setAskingRelease(inRow)}>Release…</button>
                   )}
+                  {releaseQuestion(inRow)}
                 </li>
               );
             })}
@@ -234,13 +271,38 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
                   </li>
                 ))}
               </ul>
-              <button type="button" data-role="import-sprint" onClick={() => setQuestion({ text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Import</button>{' '}
-              <button type="button" data-role="close-found-sprint" onClick={() => setQuestion(closeQuestion(found.name))}>Close sprint</button>
+              <button type="button" data-role="import-sprint" onClick={() => asks.ask(`found/${found.name}`, { text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Import</button>{' '}
+              <button type="button" data-role="close-found-sprint" onClick={() => asks.ask(`found/${found.name}`, closeQuestion(found.name))}>Close sprint</button>
+              <Ask where={`found/${found.name}`} asks={asks} />
             </div>
           ))}
         </details>
       )}
     </div>
+  );
+}
+
+/** The page's open question, drawn in the row `where` when it was asked there, and nothing otherwise: its line, Confirm and Cancel. */
+function Ask({ where, asks }: { where: string; asks: Asking }) {
+  const asked = asks.asked;
+  if (asked === null || asked.where !== where) { return null; }
+  return (
+    <div className="ask" data-role="question">
+      <span data-role="question-text">{asked.text}</span>{' '}
+      <button type="button" className="primary" data-role="confirm-question" onClick={asks.confirm}>Confirm</button>{' '}
+      <button type="button" data-role="cancel-question" onClick={asks.cancel}>Cancel</button>
+    </div>
+  );
+}
+
+/** The release word's question, drawn in the row it was opened in: Confirm types the release word into the chat, Cancel sends nothing. */
+function AskRelease({ binds, onConfirm, onCancel }: { binds: { sprint: string; stage: string }; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <span className="ask" data-role="release-question">
+      {`Release ${binds.sprint} ${binds.stage}?`}{' '}
+      <button type="button" className="primary" data-role="confirm-release" title={RELEASE_WORD} onClick={onConfirm}>Confirm</button>{' '}
+      <button type="button" data-role="cancel-release" onClick={onCancel}>Cancel</button>
+    </span>
   );
 }
 
@@ -411,23 +473,24 @@ function AuditParts({ audit, roles, onOpen, onOverride }: {
   );
 }
 
-function StageRow({ stage, sprint, marked, onCommand, onQuestion, importedDone, onAddAudit, asking, onAsk, onCancel, onOpen, onOverride }: {
+function StageRow({ stage, sprint, marked, onCommand, asks, importedDone, onAddAudit, asking, onAsk, onCancel, onOpen }: {
   stage: Stage;
   sprint: string;
   marked: number;
   onCommand: (command: PersonCommand) => void;
-  onQuestion: (question: Question) => void;
+  /** The page's open question and how this row asks one: a question of the stage is drawn in its row, one of a plan in that plan's row. */
+  asks: Asking;
   /** The stage of an imported sprint that is done: it reads imported, not seen run. */
   importedDone?: boolean;
-  /** Add audit from file for this stage's checkpoint; drawn only when given and the stage has a checkpoint. */
-  onAddAudit?: () => void;
+  /** Add audit from file for this stage's checkpoint, asked in the given row; drawn only when given and the stage has a checkpoint. */
+  onAddAudit?: (where: string) => void;
   asking: boolean;
   onAsk: () => void;
   onCancel: () => void;
   onOpen: (path: string) => void;
-  onOverride: () => void;
 }) {
   const args = { sprint, stage: stage.id };
+  const inRow = `stage/${sprint}/${stage.id}`;
   return (
     <li data-role="stage-row" data-stage-id={stage.id}>
       <span data-role="stage-id">{stage.id}</span>{' '}
@@ -453,7 +516,7 @@ function StageRow({ stage, sprint, marked, onCommand, onQuestion, importedDone, 
       <details data-role="row-menu">
         <summary>⋯</summary>
         {stage.mark && (
-          <button type="button" data-role="row-run-marked" onClick={() => onQuestion(runMarkedQuestion(marked))}>{`Run the marked stages (${marked})`}</button>
+          <button type="button" data-role="row-run-marked" onClick={() => asks.ask(inRow, runMarkedQuestion(marked))}>{`Run the marked stages (${marked})`}</button>
         )}{' '}
         {asking ? (
           <>
@@ -464,20 +527,25 @@ function StageRow({ stage, sprint, marked, onCommand, onQuestion, importedDone, 
           <button type="button" data-role="remove-stage" onClick={onAsk}>Remove stage</button>
         )}
         {onAddAudit && stage.checkpoint !== '' && (
-          <>{' '}<button type="button" data-role="add-audit-from-file" onClick={onAddAudit}>Add audit from file…</button></>
+          <>{' '}<button type="button" data-role="add-audit-from-file" onClick={() => onAddAudit(inRow)}>Add audit from file…</button></>
         )}
       </details>
       {stage.audit && (
         <AuditParts audit={stage.audit} roles={{ audit: 'stage-audit', against: 'stage-audit-against', file: 'stage-audit-file' }} onOpen={onOpen}
-          onOverride={onOverride} />
+          onOverride={() => asks.ask(inRow, overrideStageQuestion(sprint, stage.id))} />
       )}
+      <Ask where={inRow} asks={asks} />
       <ul data-role="plans">
-        {stage.plans.map(p => (
-          <li key={p.id} data-role="plan-row">
-            {p.name}{' '}
-            <button type="button" data-role="close-plan" onClick={() => onQuestion(closePlanQuestion(p.name, p.id))}>Close plan</button>
-          </li>
-        ))}
+        {stage.plans.map(p => {
+          const inPlan = `plan/${sprint}/${stage.id}/${p.id}`;
+          return (
+            <li key={p.id} data-role="plan-row">
+              {p.name}{' '}
+              <button type="button" data-role="close-plan" onClick={() => asks.ask(inPlan, closePlanQuestion(p.name, p.id))}>Close plan</button>
+              <Ask where={inPlan} asks={asks} />
+            </li>
+          );
+        })}
       </ul>
     </li>
   );

@@ -112,6 +112,20 @@ describe('on the laid-out page no button has the browser\'s own look', () => {
     });
   }
 
+  // The click is made the moment the page has drawn, with no wait: until 0.2.30 such a click opened nothing. The page ended its open
+  // question in an effect that ran after each draw, and that effect also ended a question opened between the draw and itself, so the
+  // first click on a freshly drawn page seemed to do nothing and only the second one asked (found by this test, 28i R1.1 page repair).
+  it('a click made the moment the page has drawn opens its question, in the clicked row, and its Confirm and Cancel are given their look too', async () => {
+    const v = await laidOut({ snapshot: JSON.parse(fs.readFileSync(path.join(fixtureDir, 'stages-28h-bugfixes.json'), 'utf8')) });
+    try {
+      await v.until(() => v.$('[data-role="close-sprint"]') !== null, 'the page draws a sprint that can be closed');
+      v.$('[data-role="close-sprint"]').click();
+      await v.until(() => v.$('[data-role="confirm-question"]') !== null, 'the question opens on the first click');
+      assert.ok(v.$('[data-role="sprint-head"] [data-role="cancel-question"]') !== null, 'the question is in the sprint\'s own row, with its Cancel');
+      assert.deepEqual(bareButtons(v), []);
+    } finally { v.close(); }
+  });
+
   it('the Try again of a project that could not be read is given its look too', async () => {
     const v = await laidOut({ error: 'the engine is not reachable' });
     try {

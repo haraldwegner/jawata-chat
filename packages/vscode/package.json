@@ -33,11 +33,6 @@
           "id": "jawata-chat",
           "title": "jawata chat",
           "icon": "resources/icon.svg"
-        },
-        {
-          "id": "jawata-project",
-          "title": "Jawata Project Manager",
-          "icon": "resources/project-icon.svg"
         }
       ],
       "secondarySidebar": [
@@ -61,11 +56,13 @@
       ]
     },
     "views": {
-      "jawata-project": [
+      "explorer": [
         {
           "id": "jawataChat.project",
           "name": "Jawata Project Manager",
-          "type": "webview"
+          "type": "webview",
+          "icon": "resources/project-icon.svg",
+          "contextualTitle": "Jawata Project Manager"
         }
       ],
       "jawata-chat": [
@@ -360,7 +357,7 @@
     "watch-tests": "tsc -p . -w --outDir out",
     "lint": "eslint src --max-warnings 0",
     "pretest": "npm run compile-tests && npm run compile && npm run lint",
-    "test": "vscode-test",
+    "test": "node --test \"test-plain/*.test.mjs\" && vscode-test",
     "test:live": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live.mjs",
     "test:live:controls": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-controls.mjs",
     "test:live:rows": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-rows.mjs",

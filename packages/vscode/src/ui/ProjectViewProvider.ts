@@ -5,7 +5,7 @@ import { projectPageHtml } from './projectPage';
 import { postToPage } from './ViewPort';
 
 /**
- * The project page, in its own side bar category (Jawata Project Manager): a webview that loads the built project-view bundle, and answers its messages through the bridge over the
+ * The project page, one category of the Explorer (Jawata Project Manager): a webview that loads the built project-view bundle, and answers its messages through the bridge over the
  * host's ProjectSource. The bridge is made when the view is resolved and let go when the view is disposed.
  */
 export class ProjectViewProvider implements vscode.WebviewViewProvider {
@@ -32,7 +32,7 @@ export class ProjectViewProvider implements vscode.WebviewViewProvider {
   }
 }
 
-/** The id the project view is contributed under in package.json (contributes.views, in the jawata-project container). */
+/** The id the project view is contributed under in package.json (contributes.views, in the Explorer, as one of its categories). */
 const PROJECT_VIEW_ID = 'jawataChat.project';
 
 /** Registers the provider under PROJECT_VIEW_ID through the registrar and returns what the registrar returns. */

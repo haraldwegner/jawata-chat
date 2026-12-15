@@ -21,6 +21,14 @@ suite('The editor supplies exactly the theme inputs the view reads', () => {
 		assert.ok(!/--vscode-/.test(bundle), 'the built view names an editor theme variable');
 	});
 
+	test('the Jawata Project Manager\'s page reads the editor\'s colours too, only inputs the editor sets, and names no editor variable (ledger 28i-UX-2: it read none)', () => {
+		const project = fs.readFileSync(path.join(__dirname, '..', '..', 'dist', 'project-webview.js'), 'utf8');
+		const readByProject = [...new Set(project.match(/--jc-host-[a-z-]+/g) ?? [])].sort();
+		assert.ok(readByProject.length > 10, `the project page reads ${readByProject.length} theme inputs`);
+		assert.deepStrictEqual(readByProject.filter(input => !THEME_INPUTS.includes(input)), [], 'an input the project page reads is not set by the editor');
+		assert.ok(!/--vscode-/.test(project), 'the built project page names an editor theme variable');
+	});
+
 	/** Which editor variable each input is, written down once more on purpose (ledger 28i-C19-6): a mapping changed is a decision, not a slip. */
 	const EXPECTED: Record<string, string> = {
 		font: '--vscode-font-family', size: '--vscode-font-size', mono: '--vscode-editor-font-family',

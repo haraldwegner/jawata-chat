@@ -59,11 +59,12 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
     return () => { alive = false; stop(); };
   }, [source, attempt]);
 
-  if (state.kind === 'loading') { return <p>Reading the project</p>; }
+  // `project-note` is a line the page says above the drawn project or instead of it; the host's stylesheet gives it its room and its button's look
+  if (state.kind === 'loading') { return <p className="project-note">Reading the project</p>; }
   if (state.kind === 'ready') {
     return (
       <>
-        {notice !== null && <p role="status">{notice}</p>}
+        {notice !== null && <p className="project-note" role="status">{notice}</p>}
         <ProjectView
           snapshot={state.snapshot}
           onCommand={onCommand}
@@ -79,10 +80,10 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
     );
   }
   if (state.kind === 'mismatch') {
-    return <p role="alert">The page and the engine disagree on the snapshot format: the engine sent format {state.format}, the page reads format 1.</p>;
+    return <p className="project-note" role="alert">The page and the engine disagree on the snapshot format: the engine sent format {state.format}, the page reads format 1.</p>;
   }
   return (
-    <div role="alert">
+    <div className="project-note" role="alert">
       <p>The project could not be read: {state.reason}</p>
       <button type="button" onClick={() => { setState({ kind: 'loading' }); setAttempt(a => a + 1); }}>Try again</button>
     </div>

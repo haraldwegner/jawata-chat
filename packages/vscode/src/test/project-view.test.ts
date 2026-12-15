@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ProjectSource } from '@jawata/project-view';
 import { ProjectViewProvider, registerProjectView } from '../ui/ProjectViewProvider';
+import { themeCss } from '../ui/theme';
 
 const ID = 'jawata.jawata-chat';
 
@@ -97,6 +98,7 @@ suite('The project view as a category of the Explorer', function () {
     assert.ok(webview.html.includes('project-webview.js'), 'the html names the built page script');
     assert.ok(scriptUris.some(p => p.endsWith('/dist/project-webview.js')), 'the script uri is taken from dist/project-webview.js');
     assert.match(webview.html, /nonce="[A-Za-z0-9_-]+"/, 'the html carries a nonce');
+    assert.ok(webview.html.includes(`<style>${themeCss()}</style>`), 'the html carries the editor\'s colours, as the chat\'s page does (28i-UX-2)');
 
     for (const listener of messageListeners) { listener({ type: 'snapshot', id: 1 }); }
     await new Promise(resolve => setTimeout(resolve, 20));

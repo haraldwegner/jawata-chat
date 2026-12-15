@@ -17,6 +17,8 @@ interface Question {
 /**
  * The project page: draws the engine's snapshot and counts nothing itself, except N, the number of marked stages. A button or a mark box
  * hands its command to `onCommand`; starting work hands its text to `onPrompt`. The draw does not change on a click.
+ * The page has no style of its own: its look comes from the stylesheet its host puts into the page (the chat's), which reaches it by the
+ * class of its root, `project-view`, and gives every button there a look; a Confirm is marked `primary`, the button that sends a decision.
  */
 export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePlansFolder, onChooseFile }: {
   snapshot: ProjectSnapshot;
@@ -53,7 +55,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
         {askingRelease && binds && (
           <span data-role="release-question">
             {`Release ${binds.sprint} ${binds.stage}?`}{' '}
-            <button type="button" data-role="confirm-release" title={RELEASE_WORD} onClick={() => { onPrompt(RELEASE_WORD); setAskingRelease(false); }}>Confirm</button>{' '}
+            <button type="button" className="primary" data-role="confirm-release" title={RELEASE_WORD} onClick={() => { onPrompt(RELEASE_WORD); setAskingRelease(false); }}>Confirm</button>{' '}
             <button type="button" data-role="cancel-release" onClick={() => setAskingRelease(false)}>Cancel</button>
           </span>
         )}
@@ -68,7 +70,7 @@ export function ProjectView({ snapshot, onCommand, onPrompt, onOpen, onChoosePla
       {question && (
         <div data-role="question">
           <span data-role="question-text">{question.text}</span>{' '}
-          <button type="button" data-role="confirm-question" onClick={() => { onCommand(question.command); setQuestion(null); }}>Confirm</button>{' '}
+          <button type="button" className="primary" data-role="confirm-question" onClick={() => { onCommand(question.command); setQuestion(null); }}>Confirm</button>{' '}
           <button type="button" data-role="cancel-question" onClick={() => setQuestion(null)}>Cancel</button>
         </div>
       )}
@@ -455,7 +457,7 @@ function StageRow({ stage, sprint, marked, onCommand, onQuestion, importedDone, 
         )}{' '}
         {asking ? (
           <>
-            <button type="button" data-role="confirm-remove-stage" onClick={() => { onCommand({ name: 'remove_stage', arguments: args }); onCancel(); }}>Confirm remove stage</button>{' '}
+            <button type="button" className="primary" data-role="confirm-remove-stage" onClick={() => { onCommand({ name: 'remove_stage', arguments: args }); onCancel(); }}>Confirm remove stage</button>{' '}
             <button type="button" data-role="cancel-remove-stage" onClick={onCancel}>Cancel</button>
           </>
         ) : (

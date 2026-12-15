@@ -34,7 +34,10 @@ const TOKENS = `
 /** Rules as [selectors, declarations]; the scope is put in front of every selector here, once. */
 type Rule = [selectors: string, declarations: string];
 
-const SCOPE = '.jc-chat';
+/** The class of the element every rule is scoped to: whoever shows a page of ours puts it on that page's root. */
+export const STYLE_SCOPE = 'jc-chat';
+
+const SCOPE = `.${STYLE_SCOPE}`;
 
 const scoped = (rules: Rule[]): string => rules
   .map(([selectors, declarations]) => `${selectors.split(',').map(s => `${SCOPE} ${s.trim()}`.trim()).join(',\n')} {${declarations}}`)
@@ -287,9 +290,10 @@ const RULES: Rule[] = [
   ['.side-thread.side-panel', 'flex: 1; min-height: 0; max-height: none; height: 100%; margin: 0; border: 0; border-radius: 0;'],
   ['.side-panel .side-entries', 'flex: 1;'],
   ['.consult-agent', 'font-size: 11px; color: var(--jc-muted);'],
-  ['.tool-btn', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
-  ['.tool-btn:hover', 'background: var(--jc-mine);'],
-  ['.tool-btn:disabled', 'opacity: 0.5; cursor: default;'],
+  // the quiet button; every button of the Jawata Project Manager's page is one, whatever class it has, so none there can keep the browser's look
+  ['.tool-btn, .project-view button, .project-note button', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
+  ['.tool-btn:hover, .project-view button:hover, .project-note button:hover', 'background: var(--jc-mine);'],
+  ['.tool-btn:disabled, .project-view button:disabled, .project-note button:disabled', 'opacity: 0.5; cursor: default;'],
   ['.principal-brain', 'color: var(--jc-quiet); font-size: 0.9em;'],
   // the input row is at the bottom of the chat and its picker at the right: the menu opens upward and leftward, so it stays in the page (D56 (f))
   ['.input-toolbar .brain-menu', 'top: auto; bottom: 100%; left: auto; right: 0; margin-top: 0; margin-bottom: 2px;'],
@@ -330,6 +334,23 @@ const RULES: Rule[] = [
   ['.load-overlay', 'display: none; position: absolute; inset: 0; z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--jc-ground) 85%, transparent);'],
   ['.load-overlay.visible', 'display: flex;'],
   ['.page-failed', 'display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; color: var(--jc-text);'],
+
+  // the Jawata Project Manager's page (packages/project-view), one category of the Explorer: the same tokens as the chat, no colour of its own.
+  // Its root scrolls by a rule of its own element; here it is given its place under a line the page says above it, and its room.
+  ['.project-view', 'flex: 1 1 auto; min-height: 0; padding: var(--jc-gap) var(--jc-pad);'],
+  ['.project-note', 'flex: none; margin: 0; padding: var(--jc-gap) var(--jc-pad);'],
+  ['.project-note p', 'margin: 0 0 var(--jc-gap);'],
+  ['.project-view h2', 'margin: var(--jc-pad) 0 4px; font-size: 1.1em; font-weight: 600;'],
+  ['.project-view h3', 'margin: var(--jc-pad) 0 4px; font-size: 1em; font-weight: 600;'],
+  ['.project-view p', 'margin: 4px 0;'],
+  ['.project-view ul, .project-view ol', 'margin: 4px 0; padding-left: 1.4em;'],
+  ['.project-view li', 'margin: 3px 0;'],
+  ['.project-view button, .project-note button', 'margin: 1px 0;'],
+  // the button that sends what the person just decided: the editor's own button colours, as the chat's Send has them
+  ['.project-view button.primary', 'color: var(--jc-on-accent); background: var(--jc-accent); border-color: transparent;'],
+  ['.project-view button.primary:hover', 'background: var(--jc-accent); filter: brightness(1.1);'],
+  ['.project-view summary', 'cursor: pointer;'],
+  ['.project-view input[type="checkbox"]', 'accent-color: var(--jc-accent); vertical-align: middle;'],
 ];
 
 const MOTION = `
@@ -340,4 +361,19 @@ const MOTION = `
   ${SCOPE} .working-dots i { animation: none; }
 }`;
 
+/**
+ * The whole stylesheet as text.
+ * @public read by the style tests, and by a host's test that the page it built holds exactly this
+ */
 export const CHAT_CSS = `${hostRule}\n${scoped(RULES)}\n${MOTION}\n`;
+
+/**
+ * Puts the stylesheet into a page's head and returns its element, which the one who put it there takes out again. Every page of ours
+ * gets its look this way, the chat's and the Jawata Project Manager's, so there is one stylesheet and no second one beside it.
+ */
+export function installStyle(page: Document): HTMLStyleElement {
+  const style = page.createElement('style');
+  style.textContent = CHAT_CSS;
+  page.head.appendChild(style);
+  return style;
+}

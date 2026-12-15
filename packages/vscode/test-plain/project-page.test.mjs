@@ -35,9 +35,11 @@ after(() => {
 const scriptUri = 'https://webview.test/dist/project-webview.js';
 const cspSource = 'vscode-resource:';
 const nonce = 'Abc-123_xyz';
+// the editor's colours as the extension hands them to a page of ours (src/ui/theme.ts): the inputs the chat's stylesheet reads
+const theme = ':root { --jc-host-text: var(--vscode-foreground); --jc-host-accent: var(--vscode-button-background); }';
 
 function html() {
-  return page.projectPageHtml({ scriptUri, cspSource, nonce });
+  return page.projectPageHtml({ scriptUri, cspSource, nonce, theme });
 }
 
 describe('project page html', () => {
@@ -57,6 +59,13 @@ describe('project page html', () => {
   it('has the root element the entry mounts into, and the title Jawata Project Manager', () => {
     assert.ok(html().includes('<div id="root"></div>'), html());
     assert.ok(html().includes('<title>Jawata Project Manager</title>'), html());
+  });
+
+  it('carries the editor\'s colours it is given, in one style element in the head, and no other style (28i-UX-2: it carried none, so nothing followed the theme)', () => {
+    const styles = [...html().matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]);
+    assert.deepEqual(styles, [theme]);
+    assert.ok(html().indexOf('<style>') < html().indexOf('</head>'), 'the style element is in the head');
+    assert.ok(!/\sstyle="/.test(html()), 'no element of the html carries a style of its own');
   });
 
   it('has no inline script body: the only script is the one with a src', () => {

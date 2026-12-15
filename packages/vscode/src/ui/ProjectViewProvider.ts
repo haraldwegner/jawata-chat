@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { createProjectBridge, type PageToBridge, type ProjectSource } from '@jawata/project-view';
 import { projectPageHtml } from './projectPage';
+import { themeCss } from './theme';
 import { postToPage } from './ViewPort';
 
 /**
@@ -22,6 +23,7 @@ export class ProjectViewProvider implements vscode.WebviewViewProvider {
       scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'project-webview.js')).toString(),
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64url'),
+      theme: themeCss(),
     });
     const bridge = createProjectBridge(this.source, message => { postToPage(webview, message); });
     const messages = webview.onDidReceiveMessage((message: PageToBridge) => bridge.handle(message));

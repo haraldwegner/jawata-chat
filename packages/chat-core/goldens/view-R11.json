@@ -20,7 +20,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 19,
+      "contractVersion": 20,
       "activeSessionId": "6468803b-4699-4504-b1d3-46e819b5e16c",
       "session": {
         "sessionId": "sessionId#1",

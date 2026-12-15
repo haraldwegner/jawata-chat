@@ -44,8 +44,11 @@ export interface Disposable {
  * 18: what keeps each agent from loading, and each seat of the working chain whose hire cannot start, as the engine says it (28hb-135): the
  *    state's `notLoaded`, which Agent Control shows.
  * 19: a proposal names the seat that asks (28i-C14-3): permissionRequest.seat, optional, from the engine's jawata/proposal marker.
+ * 20: a prompt that waits behind the running turn can be taken out before it is sent (28i R1.1 D25): `promptQueued` gives it a number
+ *    (`id`), the page asks with `dropQueued` and that number, and `promptDropped` takes it off the page; the state's waiting prompts
+ *    carry the number.
  */
-export const VIEW_CONTRACT_VERSION = 19;
+export const VIEW_CONTRACT_VERSION = 20;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -78,8 +81,10 @@ export type ViewMessage =
   /** The prompt the person sent, from the page or from a command: the page draws it from this, so a prompt sent any way shows. */
   /** `images`: the pictures sent with it, as data URLs, so the sent message shows them (28h D57 (b)). */
   | { type: 'userPrompt'; text: string; files?: string[]; images?: string[] }
-  /** A prompt typed while a turn ran: it waits, and is sent (as a `userPrompt`) when the turn ends. */
-  | { type: 'promptQueued'; text: string; files?: string[] }
+  /** A prompt typed while a turn ran: it waits, and is sent (as a `userPrompt`) when the turn ends. `id` is its number while it waits. */
+  | { type: 'promptQueued'; id: number; text: string; files?: string[] }
+  /** The waiting prompt of that number was taken out before it was sent: the page shows it no longer, and the agent never gets it. */
+  | { type: 'promptDropped'; id: number }
   | { type: 'promptStart' }
   | { type: 'promptEnd'; stopReason: string; usage?: unknown }
   | { type: 'error'; message: string }
@@ -137,6 +142,8 @@ export type ViewIntent =
   | { type: 'sendPrompt'; text: string; files?: string[] }
   /** Stop the running turn and send what is queued now. */
   | { type: 'sendNow' }
+  /** Take one waiting prompt out before it is sent, by the number `promptQueued` gave it; the running turn and the others are not touched. */
+  | { type: 'dropQueued'; id: number }
   | { type: 'cancelTurn' }
   | { type: 'setMode'; modeId: string }
   | { type: 'setModel'; modelId: string }
@@ -200,7 +207,8 @@ export const VIEW_MESSAGE_FIELDS = {
   state: ['contractVersion', 'activeSessionId', 'session'],
   sessionUpdate: ['update', 'sessionId'],
   userPrompt: ['text', 'files', 'images'],
-  promptQueued: ['text', 'files'],
+  promptQueued: ['id', 'text', 'files'],
+  promptDropped: ['id'],
   promptStart: [],
   promptEnd: ['stopReason', 'usage'],
   error: ['message'],
@@ -240,6 +248,7 @@ export const VIEW_INTENT_FIELDS = {
   ready: ['contractVersion'],
   sendPrompt: ['text', 'files'],
   sendNow: [],
+  dropQueued: ['id'],
   cancelTurn: [],
   setMode: ['modeId'],
   setModel: ['modelId'],
@@ -294,6 +303,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
   switch (v.type) {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
     case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
+    case 'dropQueued': return typeof v.id === 'number';
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text) && isThread(v.thread);

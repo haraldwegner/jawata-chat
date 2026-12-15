@@ -167,13 +167,44 @@ test('a prompt queued during a turn shows as queued with a Send now, which asks 
     const intents = [];
     const deliver = v.port.deliver.bind(v.port);
     v.port.deliver = async (intent) => { intents.push(intent.type); await deliver(intent); };
-    await act(async () => { v.port.post({ type: 'promptStart' }); v.port.post({ type: 'promptQueued', text: 'next one', files: ['a.txt'] }); });
+    await act(async () => { v.port.post({ type: 'promptStart' }); v.port.post({ type: 'promptQueued', id: 1, text: 'next one', files: ['a.txt'] }); });
     assert.match(v.$('.queued .queued-text').textContent, /next one \(\+1 file\)/);
     assert.equal(v.$('.queued .queued-text').getAttribute('title'), 'next one', 'the whole text is in the mouseover, since the line cuts it short');
     const now = v.$('.queued .queued-now');
     assert.match(now.getAttribute('title'), /Stops the running answer and sends this now/);
     await v.click(now);
     assert.deepEqual(intents, ['sendNow']);
+  } finally { v.dispose(); }
+});
+
+test('each waiting prompt has a cross that takes that one out: it asks the core by the prompt\'s number, and the line goes when the core says it is gone (28i R1.1 D25)', async () => {
+  const v = await viewOn('R1');
+  try {
+    await v.connect();
+    await v.settle();
+    const intents = [];
+    const deliver = v.port.deliver.bind(v.port);
+    v.port.deliver = async (intent) => { intents.push(intent); await deliver(intent); };
+    await act(async () => {
+      v.port.post({ type: 'promptStart' });
+      for (const [id, text] of [[11, 'the first'], [12, 'the middle one'], [13, 'the last']]) { v.port.post({ type: 'promptQueued', id, text }); }
+    });
+    const waitingLines = () => v.$$('.queued').map(line => line.querySelector('.queued-text').textContent);
+    assert.deepEqual(waitingLines(), ['the first', 'the middle one', 'the last']);
+    const crosses = v.$$('.queued .queued-drop');
+    assert.equal(crosses.length, 3, 'every waiting prompt has its cross, not only the first');
+    for (const cross of crosses) {
+      assert.match(cross.getAttribute('title'), /Takes this prompt out.*not sent/, 'the mouseover says what the cross does');
+      assert.ok(cross.getAttribute('aria-label'), 'the cross has a name for a screen reader');
+    }
+
+    await v.click(v.$$('.queued')[1].querySelector('.queued-drop'));
+    assert.deepEqual(intents.filter(i => i.type === 'dropQueued'), [{ type: 'dropQueued', id: 12 }], 'the cross of the middle one names the middle one');
+    assert.deepEqual(intents.filter(i => i.type === 'sendNow' || i.type === 'cancelTurn'), [], 'the running answer is not stopped');
+
+    await act(async () => { v.port.post({ type: 'promptDropped', id: 12 }); });
+    assert.deepEqual(waitingLines(), ['the first', 'the last'], 'that line is gone and the others are left');
+    assert.equal(v.$$('.queued .queued-now').length, 1, 'Send now stays on the first');
   } finally { v.dispose(); }
 });
 

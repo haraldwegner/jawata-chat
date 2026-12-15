@@ -465,6 +465,11 @@ interface PromptView {
   images?: string[];
 }
 
+/** A prompt that waits behind the running turn, with the number the core gave it: the page names that number to take it out (28i R1.1 D25). */
+interface WaitingPrompt extends PromptView {
+  id: number;
+}
+
 /** What the conversation holds, in order. */
 type EntryView =
   | ({ kind: 'user' } & PromptView)
@@ -497,8 +502,8 @@ export interface ViewState {
   loading: boolean;
   /** Files the person attached for the next prompt. */
   attachments: { path: string; name: string; image?: string }[];
-  /** Prompts typed during a turn, to be sent when it ends, oldest first. */
-  queued: PromptView[];
+  /** Prompts typed during a turn, to be sent when it ends, oldest first; each can be taken out before then, by its number. */
+  queued: WaitingPrompt[];
   /** The agents hired in this conversation, as the agent last said about each. Not part of the conversation. */
   hires: HireView[];
   /** The transcripts the person asked for, by plan. */
@@ -765,7 +770,7 @@ function withSide(state: ViewState, thread: 'consult' | undefined, change: (inne
 const threadOf = (state: ViewState, thread: 'consult' | undefined): SideView | null => thread === 'consult' ? state.consult : state.side;
 
 /** The first prompt in the queue is the one that was just sent, if it says what was sent. */
-function withoutQueuedHead(queued: PromptView[], sent: PromptView): PromptView[] {
+function withoutQueuedHead(queued: WaitingPrompt[], sent: PromptView): WaitingPrompt[] {
   const head = queued[0];
   return head && head.text === sent.text && head.files.join('\n') === sent.files.join('\n') ? queued.slice(1) : queued;
 }
@@ -823,7 +828,9 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       return { ...ended, attachments: [], queued: withoutQueuedHead(state.queued, sent), entries: appending(ended.entries, { kind: 'user', ...sent, ...images }) };
     }
     case 'promptQueued':
-      return { ...state, attachments: [], queued: [...state.queued, { text: message.text, files: message.files ?? [] }] };
+      return { ...state, attachments: [], queued: [...state.queued, { id: message.id, text: message.text, files: message.files ?? [] }] };
+    case 'promptDropped':
+      return state.queued.some(q => q.id === message.id) ? { ...state, queued: state.queued.filter(q => q.id !== message.id) } : state;
     case 'promptStart':
       return { ...withTurnEnded(state), processing: true };
     case 'promptEnd':

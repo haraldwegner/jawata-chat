@@ -19,6 +19,9 @@ type ListedSession = Awaited<ReturnType<ChatSessions['listSessions']>>['sessions
  */
 interface ListPosition { phase: 'own' | 'rest'; agentCursor?: string; shown: string[] }
 
+/** A prompt that waits behind the running turn: its number, its words, and the paths of its files. */
+interface WaitingPrompt { id: number; text: string; paths: string[] }
+
 /** The cursor the page holds, read back; a cursor that is not one of ours starts the list again. */
 function readPosition(cursor?: string): ListPosition {
   if (cursor) {
@@ -69,8 +72,15 @@ export class ChatController {
   private view: ViewState = initialViewState();
   /** The consultant's words while it writes the summary that goes back; null at any other time. */
   private summary: string | null = null;
-  /** Prompts typed during a turn, with the paths of their files, in the order they were typed; the page is shown them as `queued`. */
-  private pending: { text: string; paths: string[] }[] = [];
+  /**
+   * Prompts typed during a turn, with the paths of their files, in the order they were typed; the page is shown them as `queued`. Each has
+   * a number of its own, by which the page takes it out again before it is sent (28i R1.1 D25).
+   */
+  private pending: WaitingPrompt[] = [];
+  /** The number the last waiting prompt was given: the next one gets the one above it, so no number is given twice. */
+  private waitingNumbers = 0;
+  /** The waiting prompt that is being sent: it stays first in `pending` until its turn ends, and is past taking out. */
+  private sending: WaitingPrompt | null = null;
   /** While a session is loaded, the updates of its replay wait here and are folded in one pass when the load ends. */
   private replay: ViewMessage[] | null = null;
   /** The session the waiting prompts were typed in: they are not sent to another. */
@@ -267,6 +277,9 @@ export class ChatController {
         break;
       case 'sendNow':
         if (this.view.processing) { await this.cancelTurn(); } else { await this.sendQueued(); }
+        break;
+      case 'dropQueued':
+        this.dropWaiting(intent.id);
         break;
       case 'cancelTurn':
         await this.cancelTurn();
@@ -592,8 +605,9 @@ export class ChatController {
   /** A prompt typed while a turn runs waits behind it; otherwise it is sent, and then whatever waited is. */
   private async sendOrQueue(text: string, paths: string[]): Promise<void> {
     if (this.view.processing) {
-      this.pending.push({ text, paths });
-      this.post({ type: 'promptQueued', text, files: paths.map(baseName) });
+      const id = ++this.waitingNumbers;
+      this.pending.push({ id, text, paths });
+      this.post({ type: 'promptQueued', id, text, files: paths.map(baseName) });
       return;
     }
     await this.runPrompt(text, paths);
@@ -604,9 +618,23 @@ export class ChatController {
   private async sendQueued(): Promise<void> {
     while (this.pending.length > 0 && !this.view.processing) {
       const next = this.pending[0];
-      await this.runPrompt(next.text, next.paths);
-      this.pending.shift();
+      this.sending = next;
+      try { await this.runPrompt(next.text, next.paths); } finally { this.sending = null; }
+      // it leaves the list by what it is, not by its place: the list may have been emptied, or a prompt taken out, while it ran
+      this.pending = this.pending.filter(waiting => waiting !== next);
     }
+  }
+
+  /**
+   * Take one waiting prompt out before it is sent (28i R1.1 D25): it leaves the list, the page is told, and the agent never gets it. A
+   * number that names no waiting prompt changes nothing, and neither does the number of the prompt that is being sent, which the page
+   * no longer shows as waiting: taking that one out of the list would not stop it and would lose its place to the next.
+   */
+  private dropWaiting(id: number): void {
+    const waiting = this.pending.find(prompt => prompt.id === id);
+    if (!waiting || waiting === this.sending) { return; }
+    this.pending = this.pending.filter(prompt => prompt !== waiting);
+    this.post({ type: 'promptDropped', id });
   }
 
   private async runPrompt(text: string, paths: string[] = []): Promise<void> {

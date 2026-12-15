@@ -124,11 +124,20 @@ test('loading, clearing, errors and attached files; a prompt carries the names o
 });
 
 test('a prompt typed during a turn is queued, and the queue loses its first when that prompt is sent', () => {
-  const s = fold([open, { type: 'userPrompt', text: 'one' }, { type: 'promptStart' }, { type: 'promptQueued', text: 'two' }, { type: 'promptQueued', text: 'three', files: ['a.txt'] }]);
-  assert.deepEqual(s.queued, [{ text: 'two', files: [] }, { text: 'three', files: ['a.txt'] }]);
+  const s = fold([open, { type: 'userPrompt', text: 'one' }, { type: 'promptStart' }, { type: 'promptQueued', id: 1, text: 'two' }, { type: 'promptQueued', id: 2, text: 'three', files: ['a.txt'] }]);
+  assert.deepEqual(s.queued, [{ id: 1, text: 'two', files: [] }, { id: 2, text: 'three', files: ['a.txt'] }]);
   const next = fold([{ type: 'promptEnd', stopReason: 'end_turn' }, { type: 'userPrompt', text: 'two' }, { type: 'promptStart' }], s);
-  assert.deepEqual(next.queued, [{ text: 'three', files: ['a.txt'] }]);
+  assert.deepEqual(next.queued, [{ id: 2, text: 'three', files: ['a.txt'] }]);
   assert.equal(fold([{ type: 'clearChat' }], next).queued.length, 0);
+});
+
+test('a waiting prompt that was taken out leaves the queue by its number; the others stay, in their order (28i R1.1 D25)', () => {
+  const waiting = [1, 2, 3].map(id => ({ type: 'promptQueued', id, text: `prompt ${id}` }));
+  const s = fold([open, { type: 'userPrompt', text: 'one' }, { type: 'promptStart' }, ...waiting]);
+  const without = fold([{ type: 'promptDropped', id: 2 }], s);
+  assert.deepEqual(without.queued, [{ id: 1, text: 'prompt 1', files: [] }, { id: 3, text: 'prompt 3', files: [] }]);
+  assert.deepEqual(fold([{ type: 'promptDropped', id: 2 }], without).queued, without.queued, 'a number that is not waiting changes nothing');
+  assert.equal(without.processing, true, 'the running turn is not touched');
 });
 
 test('a snapshot replaces the state', () => {

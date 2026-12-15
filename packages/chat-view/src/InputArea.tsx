@@ -319,9 +319,11 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       {state.queued.length > 0 ? (
         <div className="queue" title="These are sent, one after another, when the answer ends">
           {state.queued.map((q, i) => (
-            <div className="queued" key={i}>
+            <div className="queued" key={q.id}>
               <span className="queued-text" title={q.text}>{q.text}{q.files.length > 0 ? ` (+${q.files.length} file${q.files.length === 1 ? '' : 's'})` : ''}</span>
               {i === 0 ? <button className="queued-now" title="Stops the running answer and sends this now" onClick={() => send({ type: 'sendNow' })}>Send now</button> : null}
+              {/* every waiting prompt can be taken out again, whoever put it there: typed here, or sent by a button outside the chat (28i R1.1 D25) */}
+              <button className="queued-drop" aria-label={`Take out the waiting prompt: ${q.text}`} title="Takes this prompt out of the queue: it is not sent" onClick={() => send({ type: 'dropQueued', id: q.id })}>×</button>
             </div>
           ))}
         </div>

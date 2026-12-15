@@ -264,6 +264,9 @@ const RULES: Rule[] = [
   ['.queued', 'display: flex; align-items: baseline; gap: 8px;'],
   ['.queued-text', 'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
   ['.queued-now', 'flex: none; font: inherit; font-size: 0.9em; padding: 0 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
+  // the cross of a waiting prompt: the same cross a file's chip has
+  ['.queued-drop', 'flex: none; font: inherit; line-height: 1; padding: 0 4px; border: 0; border-radius: 50%; cursor: pointer; background: transparent; color: inherit;'],
+  ['.queued-drop:hover', 'background: var(--jc-edge);'],
   ['.attachments', 'display: flex; flex-wrap: wrap; gap: 4px;'],
   ['.attachment-chip', 'display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border-radius: 10px; font-size: 0.9em; background: var(--jc-mine); color: var(--jc-mine-text);'],
   ['.chip-remove', 'font: inherit; line-height: 1; padding: 0 4px; border: 0; border-radius: 50%; cursor: pointer; background: transparent; color: inherit;'],

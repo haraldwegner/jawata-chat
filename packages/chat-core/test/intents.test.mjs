@@ -153,6 +153,18 @@ test('sendNow: with nothing queued and no turn running it does nothing (queue an
   } finally { c.dispose(); }
 });
 
+test('dropQueued: with nothing waiting it does nothing (taking a waiting prompt out is in queue-drop.test.mjs)', async () => {
+  const c = await connected('R1');
+  try {
+    await c.port.deliver({ type: 'dropQueued', id: 1 });
+    assert.deepEqual(c.port.toView, []);
+    assert.deepEqual(c.sent('session/cancel'), []);
+    assert.deepEqual(c.sent('session/prompt'), []);
+    assert.equal(isViewIntent({ type: 'dropQueued' }), false, 'without the number it is no intent');
+    assert.equal(isViewIntent({ type: 'dropQueued', id: '1' }), false, 'the number is a number');
+  } finally { c.dispose(); }
+});
+
 test('disconnectAgent: the core ends the agent and the session, and tells the person; with none connected it says so', async () => {
   const c = await connected('R1');
   try {

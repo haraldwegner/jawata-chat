@@ -10,6 +10,14 @@ dropped (they carry the account's email); the session's working directory, and t
 derives from it, become `/workspace` and `-workspace`; and a recording that still holds a home-directory
 path afterwards is refused, so nothing local is promoted by accident. Every other message is unchanged.
 
+**Synthetic line, 2026-12-16 (interim cut B1, step C1; audit finding F7).** Line 3 of `R1.jsonl`, `R2.jsonl`,
+`R3.jsonl`, `R9.jsonl` and `R10.jsonl` (the `session/new` request) was edited by hand: the `_meta` object
+`{"jawata/folders":["/workspace"],"jawata/window":"window-1"}` was added, because the chat now sends it on every
+`session/new` (`SessionManager#windowMeta`). No agent has seen that line; the two values are placeholders and the
+replay comparison reads only the key set. The files were not re-recorded, because a re-recording starts a real
+agent program, and a test or a person must not start one for this. A recording promoted after the chat release
+that carries `_meta` replaces the synthetic line.
+
 | File | What it is | Source |
 |---|---|---|
 | R1.jsonl | a prompt and its streamed answer | a real Claude turn, promoted: identical to `docs/phase-a/claude-s2-pong.jsonl` |

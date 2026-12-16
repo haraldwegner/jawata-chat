@@ -8,6 +8,7 @@ import { TerminalHost } from './TerminalHost';
 import { log, logError, logTraffic, sessionRecordingSink } from '../utils/Logger';
 import { VscodeChooser } from './VscodeChooser';
 import { VscodeNotifier } from './VscodeNotifier';
+import { windowFolders, windowName } from './lookAfterStudio';
 
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 
@@ -60,6 +61,8 @@ export function createVscodeHost(extensionVersion: string, inputHistory?: InputH
     agents: agentMap,
     agentSetup: 'the jawataChat.agent setting',
     workspaceCwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd(),
+    windowFolders: () => windowFolders(),
+    windowId: () => windowName(),
   };
   const actions: HostActions = {
     configureAgent: async () => { await vscode.commands.executeCommand('jawataChat.configureAgent'); },

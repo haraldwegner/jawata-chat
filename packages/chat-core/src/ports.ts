@@ -73,6 +73,10 @@ export interface Settings {
   workspaceCwd(): string;
   /** Where the person sets the agent up, in the host's own words, as a noun phrase: "the jawataChat.agent setting". */
   readonly agentSetup: string;
+  /** The absolute paths of the window's folders; optional, a host that has no window leaves it out. */
+  windowFolders?(): readonly string[];
+  /** The window's id; optional, a host that has no window leaves it out. */
+  windowId?(): string | undefined;
 }
 
 /** The choices that need a person and are the host's to put: an authentication method, a yes to something that loses messages. A proposal is not one of them: it is shown in the chat. */
@@ -243,7 +247,7 @@ export const HOST_CALLS: {
   readonly lastConversation: KindsOf<LastConversationStore>; readonly chosenMode: KindsOf<ChosenModeStore>; readonly sentPictures: KindsOf<SentPictures>;
 } = {
   agents: { ready: 'promise', spawnAgent: 'at-once', killAgent: 'at-once', onClosed: 'listener', onError: 'listener' },
-  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once' },
+  settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once', windowFolders: 'at-once', windowId: 'at-once' },
   chooser: { confirm: 'promise', chooseAuthMethod: 'promise', confirmAuthMethod: 'promise' },
   fs: { readTextFile: 'promise', writeTextFile: 'promise' },
   terminal: { createTerminal: 'promise', terminalOutput: 'promise', waitForTerminalExit: 'promise', killTerminal: 'promise', releaseTerminal: 'promise' },

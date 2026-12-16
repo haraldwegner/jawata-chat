@@ -171,7 +171,10 @@ export interface FakeHost extends HostPorts {
   asked: string[];
 }
 
-export function fakeHost(run: AgentRunner, cwd = '/workspace'): FakeHost {
+/** The window a host is in for a test: its folders, and its id when it has one. */
+export interface TestWindow { folders: readonly string[]; id?: string }
+
+export function fakeHost(run: AgentRunner, cwd = '/workspace', window?: TestWindow): FakeHost {
   const logged: string[] = [];
   const traffic: FakeHost['traffic'] = [];
   const asked: string[] = [];
@@ -179,7 +182,10 @@ export function fakeHost(run: AgentRunner, cwd = '/workspace'): FakeHost {
   const sink: TrafficSink = (direction, message) => { traffic.push({ direction, message }); };
   return {
     agents: new InMemoryAgents(run),
-    settings: { agents: () => ({ [AGENT_KEY]: agent }), workspaceCwd: () => cwd, agentSetup: 'the fake settings' },
+    settings: {
+      agents: () => ({ [AGENT_KEY]: agent }), workspaceCwd: () => cwd, agentSetup: 'the fake settings',
+      ...(window ? { windowFolders: () => window.folders, windowId: () => window.id } : {}),
+    },
     chooser: new FakeChooser(),
     notifier: new FakeNotifier(),
     log: { log: (m) => { logged.push(m); }, logError: (m, e) => { logged.push(`ERROR ${m} ${e instanceof Error ? e.message : String(e ?? '')}`); } },
@@ -206,8 +212,8 @@ export class LoopbackPort extends RecordingPort {
 }
 
 /** A whole chat on an in-memory host whose agent is `run`: the sessions, the controller, and the port attached to it. `ports` are the optional ports the in-memory host has none of. */
-export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'chosenMode' | 'sentPictures'> = {}) {
-  const host: FakeHost = { ...fakeHost(run, '/workspace'), ...ports };
+export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'chosenMode' | 'sentPictures'> = {}, window?: TestWindow) {
+  const host: FakeHost = { ...fakeHost(run, '/workspace', window), ...ports };
   const { chat: built, updates } = assembleChat(host);
   built.controller.attach(port);
   return { host, updates, sessions: built.sessions, chat: built.controller, port, dispose: () => built.dispose() };
@@ -283,6 +289,8 @@ export function syncReadFailures(host: HostPorts): string[] {
     agents: () => host.settings.agents(),
     workspaceCwd: () => host.settings.workspaceCwd(),
     agentSetup: () => host.settings.agentSetup,
+    windowFolders: () => host.settings.windowFolders?.(),
+    windowId: () => host.settings.windowId?.(),
   };
   for (const name of Object.keys(settingsReads) as (keyof Settings)[]) {
     const read = settingsReads[name];

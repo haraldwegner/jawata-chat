@@ -123,9 +123,10 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       const live = await this.supply.obtain(agentName);
       const cwd = this.host.settings.workspaceCwd();
 
+      const meta = this.windowMeta();
       let answer: NewSessionResponse;
       try {
-        answer = await this.signedInFor(live, () => withinLimit(live.connection.connection.newSession({ cwd, mcpServers: [] }), this.openLimitMs));
+        answer = await this.signedInFor(live, () => withinLimit(live.connection.connection.newSession({ cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) }), this.openLimitMs));
       } catch (e) {
         this.host.log.logError('Failed to create session', e);
         // what the person opened since may be on this agent: only the latest opening ends it
@@ -224,6 +225,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   async loadSession(agentName: string, sessionId: string, mine = this.openings): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'load');
     const session = this.describe(live, sessionId, this.host.settings.workspaceCwd());
+    const meta = this.windowMeta();
     // active before the replay begins: the replayed updates are for the active session, and are not dropped
     this.table.add(session);
     this.table.activate(sessionId);
@@ -232,7 +234,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     this.emit('session-load-start', sessionId, agentName);
 
     try {
-      const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.loadSession({ sessionId, cwd: session.cwd, mcpServers: [] }))) as SessionAnswer;
+      const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.loadSession({ sessionId, cwd: session.cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) }))) as SessionAnswer;
       // the answer is the latest snapshot of the session's modes, models and options
       this.table.noteAnswer(sessionId, answer);
     } catch (e) {
@@ -273,13 +275,24 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     });
   }
 
+  /** The window's keys for `_meta` on a session the chat opens: the folders and id the host declares, or undefined when it declares neither. */
+  private windowMeta(): Record<string, unknown> | undefined {
+    const folders = this.host.settings.windowFolders?.() ?? [];
+    const id = this.host.settings.windowId?.();
+    const meta: Record<string, unknown> = {};
+    if (folders.length > 0) { meta['jawata/folders'] = [...folders]; }
+    if (id) { meta['jawata/window'] = id; }
+    return Object.keys(meta).length > 0 ? meta : undefined;
+  }
+
   /** Open a session the agent has without replaying it (`session/resume`). */
   private async resumeSession(agentName: string, sessionId: string, mine: number): Promise<SessionInfo> {
     const live = await this.makeRoomFor(agentName, sessionId, 'resume');
     const cwd = this.host.settings.workspaceCwd();
+    const meta = this.windowMeta();
     let answer: SessionAnswer;
     try {
-      answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [] }))) as SessionAnswer;
+      answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.resumeSession({ sessionId, cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) }))) as SessionAnswer;
     } catch (e) {
       // the session shown before was let go of to make room: the page is told, or it goes on showing it, unless a newer opening is under way
       if (mine === this.openings && !this.table.active) { this.emit('active-session-changed', null); }
@@ -354,7 +367,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     let open = thread ? this.consult : this.side;
     if (!open || open.agentId !== main.agentId) {
       // the keys that tell the agent this is a side thread and not a second chat window (agreed with 28h, 2026-10-30), and a consult
-      const answer = await link.newSession({ cwd: main.cwd, mcpServers: [], _meta: { 'jawata/side': true, ...(thread ? { 'jawata/consult': true } : {}) } });
+      const answer = await link.newSession({ cwd: main.cwd, mcpServers: [], _meta: { 'jawata/side': true, ...(thread ? { 'jawata/consult': true } : {}), ...this.windowMeta() } });
       open = { agentId: main.agentId, sessionId: answer.sessionId };
       if (thread) { this.consult = open; } else { this.side = open; }
       this.host.log.log(`${thread ?? 'Side'} session ${answer.sessionId} opened beside ${main.sessionId}`);

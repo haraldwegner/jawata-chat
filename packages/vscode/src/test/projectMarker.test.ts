@@ -1,13 +1,111 @@
 import * as assert from 'assert';
 import * as vscode from 'vscode';
-import { createMarkerWatch, handOnEveryProjectMarker, windowName } from '../host/lookAfterStudio';
-import type { StudioStart } from '../studio';
+import { createMarkerWatch, handOnEveryProjectMarker, handOnEveryProjectMarkerOnce, lookAfterStudio, onEveryOutcome, windowName } from '../host/lookAfterStudio';
+import type { StudioOutcome, StudioStart } from '../studio';
 
 // jawata-studio src-tauri/src/manager_service.rs PROJECT_MARKERS, rendered by editor_launch.rs project_marker_globs, at b9ddc146
 const STUDIO_MARKER_GLOBS = [
   '**/pom.xml', '**/build.gradle', '**/build.gradle.kts', '**/settings.gradle', '**/settings.gradle.kts', '**/src/main/java',
   '**/src/test/java', '**/.project', '**/.classpath', '**/META-INF/MANIFEST.MF', '**/plugin.xml', '**/feature.xml',
 ];
+
+suite('The watch is installed once, from the first outcome that names markers', () => {
+  const outcomeOf = (projectMarkers?: string[]) => ({ kind: 'none', why: 'test', ...(projectMarkers === undefined ? {} : { projectMarkers }) }) as unknown as StudioOutcome;
+
+  function capturedSubscription() {
+    let listener: ((o: StudioOutcome) => void) | undefined;
+    const subscribe = (l: (o: StudioOutcome) => void) => { listener = l; return new vscode.Disposable(() => { listener = undefined; }); };
+    return { subscribe, fire: (o: StudioOutcome) => listener?.(o), subscribed: () => listener !== undefined };
+  }
+
+  function fakeWatchOne() {
+    const installed: string[][] = [];
+    let disposedWatches = 0;
+    const watchOne = (_s: StudioStart, markers: readonly string[]) => { installed.push([...markers]); return new vscode.Disposable(() => { disposedWatches++; }); };
+    return { installed, watchOne, disposedWatches: () => disposedWatches };
+  }
+
+  test('a first outcome with markers installs exactly one watch, for those markers', () => {
+    const sub = capturedSubscription();
+    const fake = fakeWatchOne();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    try {
+      sub.fire(outcomeOf(['**/pom.xml']));
+      assert.deepStrictEqual(fake.installed, [['**/pom.xml']], 'the first outcome with markers did not install the watch for them');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a first outcome without markers installs none, and a later outcome with markers installs exactly one', () => {
+    const sub = capturedSubscription();
+    const fake = fakeWatchOne();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    try {
+      sub.fire(outcomeOf());
+      assert.strictEqual(fake.installed.length, 0, 'an outcome without markers installed a watch');
+      sub.fire(outcomeOf(['**/pom.xml']));
+      assert.strictEqual(fake.installed.length, 1, `a later outcome with markers installed ${fake.installed.length} watches, not one`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a second outcome with markers after the watch is installed installs no second one', () => {
+    const sub = capturedSubscription();
+    const fake = fakeWatchOne();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    try {
+      sub.fire(outcomeOf(['**/pom.xml']));
+      sub.fire(outcomeOf(['**/pom.xml', '**/build.gradle']));
+      assert.strictEqual(fake.installed.length, 1, `a second outcome with markers installed a second watch (${fake.installed.length} in all)`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('outcomes with an empty list of markers install none', () => {
+    const sub = capturedSubscription();
+    const fake = fakeWatchOne();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    try {
+      sub.fire(outcomeOf([]));
+      assert.strictEqual(fake.installed.length, 0, 'an empty list of markers installed a watch');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('disposing the disposable disposes the installed watch and unsubscribes', () => {
+    const sub = capturedSubscription();
+    const fake = fakeWatchOne();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    sub.fire(outcomeOf(['**/pom.xml']));
+    listening.dispose();
+    assert.strictEqual(fake.disposedWatches(), 1, 'dispose did not dispose the installed watch');
+    assert.strictEqual(sub.subscribed(), false, 'dispose did not unsubscribe');
+    sub.fire(outcomeOf(['**/pom.xml']));
+    assert.strictEqual(fake.installed.length, 1, 'an outcome after the dispose installed a watch');
+  });
+
+  test('lookAfterStudio hands its outcome to the listeners registered with onEveryOutcome, not to a disposed one', async () => {
+    const fixed = { kind: 'answers', why: 'test', projectMarkers: ['**/pom.xml'] } as unknown as StudioOutcome;
+    const studio = { ensure: async () => fixed } as unknown as StudioStart;
+    const seen: StudioOutcome[] = [];
+    const gone: StudioOutcome[] = [];
+    const kept = onEveryOutcome(o => { seen.push(o); });
+    const dropped = onEveryOutcome(o => { gone.push(o); });
+    dropped.dispose();
+    try {
+      const got = await lookAfterStudio(studio, ['/w/one'], () => { /* log not read */ }, { window: 'w' });
+      assert.strictEqual(got, fixed);
+      assert.strictEqual(seen.length, 1, 'the registered listener did not get the outcome');
+      assert.strictEqual(gone.length, 0, 'a disposed listener got an outcome');
+    } finally {
+      kept.dispose();
+    }
+  });
+});
 
 suite('The studio project markers are globs, used as they are', () => {
   function fakeWatches() {

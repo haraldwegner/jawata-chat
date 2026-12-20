@@ -75,6 +75,33 @@ export function handOnEveryProjectMarker(
   });
 }
 
+/** The listeners of every outcome a look gives back, in the order they were registered. */
+const outcomeListeners = new Set<(outcome: StudioOutcome) => void>();
+
+/** Listens to every outcome a look gives back; the disposable stops it. */
+export function onEveryOutcome(listener: (outcome: StudioOutcome) => void): vscode.Disposable {
+  outcomeListeners.add(listener);
+  return new vscode.Disposable(() => { outcomeListeners.delete(listener); });
+}
+
+/** Installs the project-marker watch once, from the first outcome that names markers; the disposable stops the subscription and the watch. */
+export function handOnEveryProjectMarkerOnce(
+  studio: StudioStart,
+  subscribe: (listener: (outcome: StudioOutcome) => void) => vscode.Disposable = onEveryOutcome,
+  watchOne: (studio: StudioStart, markers: readonly string[]) => vscode.Disposable = (s, m) => handOnEveryProjectMarker(s, m),
+): vscode.Disposable {
+  let installed: vscode.Disposable | undefined;
+  const subscription = subscribe(outcome => {
+    if (installed !== undefined || outcome.projectMarkers === undefined || outcome.projectMarkers.length === 0) { return; }
+    installed = watchOne(studio, outcome.projectMarkers);
+  });
+  return new vscode.Disposable(() => {
+    subscription.dispose();
+    installed?.dispose();
+    installed = undefined;
+  });
+}
+
 /** Tells the studio this window holds no folder any more (it closed, or its last folder went), so its agents stop reaching them. */
 export function forgetWindow(studio: StudioStart): Promise<void> {
   return studio.forget(vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio'), windowName());
@@ -110,5 +137,8 @@ export async function lookAfterStudio(studio: StudioStart, folders: readonly str
     inform(`jawata chat: ${outcome.message}`);
   }
   if (toldToThePerson(outcome)) { void vscode.window.showWarningMessage(`jawata chat: ${outcome.why}`); }
+  for (const listener of [...outcomeListeners]) {
+    try { listener(outcome); } catch (error) { log(`a listener of the studio outcome failed: ${String(error)}`); }
+  }
   return outcome;
 }

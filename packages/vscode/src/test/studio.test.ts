@@ -356,6 +356,34 @@ suite('The chat hands the window\'s folders to the studio', () => {
 			assert.strictEqual(outcome.projectMarkers, undefined);
 		});
 
+		test('a none answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'none', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a failed answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'failed', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a declined answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'declined', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a none answer without projectMarkers: the outcome has no markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'none', url: service.address, key: SECRET, workspace: 'proj' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.projectMarkers, undefined);
+		});
+
 		test('a ready answer with a message: the outcome carries the message', async () => {
 			const service = await engine();
 			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', message: 'Updated the jawata workspace proj.' }]);
@@ -705,6 +733,28 @@ suite('The chat hands the window\'s folders to the studio', () => {
 			const deadline = Date.now() + 15000;
 			while (!fs.existsSync(out) && Date.now() < deadline) { await later(50); }
 			assert.deepStrictEqual(JSON.parse(fs.readFileSync(out, 'utf8')), ['http://127.0.0.1:1', 'plain']);
+		} finally {
+			agents.dispose();
+		}
+	});
+	test('C2: Java calls after the window moved are routed per call by the forwarder, so the agent\'s engine address does not change on a later look', async function () {
+		if (process.platform === 'win32') { this.skip(); }
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-agent-c2-'));
+		cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+		const out = path.join(dir, 'env.json');
+		const agent = { command: process.execPath, args: ['-e', 'require("fs").writeFileSync(process.argv[1], JSON.stringify([process.env.JAWATA_URL, process.env.JAWATA_KEY]))', out], env: { JAWATA_URL: 'http://127.0.0.1:1', JAWATA_KEY: 'plain' } };
+		const first = { kind: 'answers', why: 'first', engine: { url: 'http://a.test:1', key: 'KEYA' } } as never;
+		const laterOutcome = { kind: 'answers', why: 'later', engine: { url: 'http://b.test:2', key: 'KEYB' } } as never;
+		const fakeStudio = { ensure: async () => laterOutcome } as unknown as StudioStart;
+		const agents = new AgentProcesses();
+		try {
+			agents.holdUntil(Promise.resolve(first));
+			await agents.ready();
+			await lookAfterStudio(fakeStudio, ['/w/two'], () => { /* the log is not read here */ }, { window: 'w', again: true });
+			agents.spawnAgent('agent', agent);
+			const deadline = Date.now() + 15000;
+			while (!fs.existsSync(out) && Date.now() < deadline) { await later(50); }
+			assert.deepStrictEqual(JSON.parse(fs.readFileSync(out, 'utf8')), ['http://a.test:1', 'KEYA'], 'a later look changed the engine address the agent is given');
 		} finally {
 			agents.dispose();
 		}

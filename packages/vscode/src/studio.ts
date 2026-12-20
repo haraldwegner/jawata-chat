@@ -407,18 +407,18 @@ export class StudioStart {
           ...(message !== '' ? { message } : {}),
         };
       case 'failed':
-        return this.goOn(address, { handoff: 'failed', warn: true, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'failed', warn: true, projectMarkers: h.projectMarkers, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true });
       case 'declined':
-        return this.goOn(address, { handoff: 'declined', said: `The jawata studio asked and the update of its jawata workspace was declined.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'declined', projectMarkers: h.projectMarkers, said: `The jawata studio asked and the update of its jawata workspace was declined.${said(message)}`, wait: true });
       default:
-        return this.goOn(address, { handoff: 'none', said: `The jawata studio has no jawata workspace for the folders of this window.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'none', projectMarkers: h.projectMarkers, said: `The jawata studio has no jawata workspace for the folders of this window.${said(message)}`, wait: true });
     }
   }
 
   /** The engine of the agent setting, as before the folders were handed over: asked, and waited for when `wait` (the studio is not given a second two minutes after it already used one). */
-  private async goOn(address: string | undefined, why: { handoff: HandoffState | 'late' | 'unanswered'; said: string; warn?: boolean; kind?: StudioOutcome['kind']; wait: boolean }): Promise<StudioOutcome> {
+  private async goOn(address: string | undefined, why: { handoff: HandoffState | 'late' | 'unanswered'; said: string; warn?: boolean; kind?: StudioOutcome['kind']; wait: boolean; projectMarkers?: Handoff['projectMarkers'] }): Promise<StudioOutcome> {
     const rest = await this.engineOfSetting(address, why.wait);
-    return { ...rest, ...(why.kind === undefined ? {} : { kind: why.kind }), handoff: why.handoff, ...(why.warn || rest.warn ? { warn: true } : {}), why: `${why.said} Going on with the engine address of the agent setting. ${rest.why}` };
+    return { ...rest, ...(why.kind === undefined ? {} : { kind: why.kind }), handoff: why.handoff, ...(why.projectMarkers !== undefined && why.projectMarkers.length > 0 ? { projectMarkers: why.projectMarkers } : {}),...(why.warn || rest.warn ? { warn: true } : {}), why: `${why.said} Going on with the engine address of the agent setting. ${rest.why}` };
   }
 
   private async engineOfSetting(address: string | undefined, wait: boolean): Promise<StudioOutcome> {

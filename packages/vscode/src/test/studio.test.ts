@@ -342,10 +342,10 @@ suite('The chat hands the window\'s folders to the studio', () => {
 
 	test('ready with projectMarkers: the outcome carries the markers the answer named', async () => {
 			const service = await engine();
-			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['pom.xml'] }]);
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
 			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
 			assert.strictEqual(outcome.kind, 'ready', outcome.why);
-			assert.deepStrictEqual(outcome.projectMarkers, ['pom.xml']);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
 		});
 
 		test('ready without projectMarkers: the outcome has no markers', async () => {

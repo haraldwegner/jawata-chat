@@ -33,15 +33,25 @@ export interface ProjectMarkerWatch {
   dispose(): void;
 }
 
+/** One watch of one project-marker glob, made by the factory (the editor's file-system watcher by default), creates only. */
+export function createMarkerWatch(
+  marker: string,
+  factory: (glob: string, ignoreCreateEvents: boolean, ignoreChangeEvents: boolean, ignoreDeleteEvents: boolean) => ProjectMarkerWatch =
+    (glob, ignoreCreate, ignoreChange, ignoreDelete) => vscode.workspace.createFileSystemWatcher(glob, ignoreCreate, ignoreChange, ignoreDelete),
+): ProjectMarkerWatch {
+  return factory(marker, false, true, true);
+}
+
 /**
- * Hands the window to the studio again when a project marker (such as a pom.xml) is created in it, so a project made after the editor
- * opened is reached at once. Only creates are watched; a create whose base name is not one of the markers is ignored. Creates within
+ * Hands the window to the studio again when a project marker is created in it, so a project made after the editor opened is reached at once.
+ * Each entry of the markers is a glob (the studio writes them so: a double star, a slash, then the file or folder name) and is watched as it is: the
+ * glob alone selects what is watched, and a create on a watch gives a look. Creates within
  * the quiet period restart one timer, and the look runs once when it fires, not awaited. The disposable stops every watch and the timer.
  */
 export function handOnEveryProjectMarker(
   studio: StudioStart,
   markers: readonly string[],
-  watch: (marker: string) => ProjectMarkerWatch = (marker) => vscode.workspace.createFileSystemWatcher(`**/${marker}`, false, true, true),
+  watch: (marker: string) => ProjectMarkerWatch = (marker) => createMarkerWatch(marker),
   look: (studio: StudioStart, folders: readonly string[], ask: Ask) => Promise<StudioOutcome> = (s, f, ask) => lookAfterStudio(s, f, log, ask),
   folders: () => string[] = windowFolders,
   quietMs = 1500,
@@ -49,8 +59,7 @@ export function handOnEveryProjectMarker(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const watches = markers.map(marker => {
     const one = watch(marker);
-    const listener = one.onDidCreate(uri => {
-      if (!markers.includes(basenameOf(uri.fsPath))) { return; }
+    const listener = one.onDidCreate(() => {
       if (timer !== undefined) { clearTimeout(timer); }
       timer = setTimeout(() => {
         timer = undefined;
@@ -64,10 +73,6 @@ export function handOnEveryProjectMarker(
     if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
     for (const w of watches) { w.listener.dispose(); w.one.dispose(); }
   });
-}
-
-function basenameOf(path: string): string {
-  return path.split(/[\\/]/).pop() ?? path;
 }
 
 /** Tells the studio this window holds no folder any more (it closed, or its last folder went), so its agents stop reaching them. */

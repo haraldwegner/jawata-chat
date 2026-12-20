@@ -454,6 +454,189 @@ suite('A folder created in the window is searched for the markers when the quiet
     listening.dispose();
     assert.strictEqual(watch.made(), 1, `a non-empty list of markers made ${watch.made()} watches, not one`);
   });
+  function fakeMarkerIo() {
+    const dirs: Record<string, { name: string; isDirectory: boolean }[]> = {
+      '/w/one/x': [{ name: 'build', isDirectory: true }],
+      '/w/one/x/build': [{ name: 'pom.xml', isDirectory: false }],
+    };
+    return {
+      stat: async (p: string) => {
+        if (dirs[p] !== undefined) { return { isDirectory: () => true }; }
+        throw new Error(`ENOENT ${p}`);
+      },
+      readdir: async (p: string) => {
+        const entries = dirs[p];
+        if (entries === undefined) { throw new Error(`ENOENT ${p}`); }
+        return entries.map(e => ({ name: e.name, isDirectory: () => e.isDirectory }));
+      },
+    };
+  }
+
+  test('an exclusion given to the trigger reaches the marker search: a create whose only marker is under an excluded folder gives no look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const excluded = (p: string) => p === '/w/one/x/build';
+    const holdsMarker = (p: string, m: readonly string[], options?: { excluded?: (fullPath: string) => boolean }) =>
+      folderHoldsMarker(p, m, { ...options, io: fakeMarkerIo() });
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker, excluded);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/x'));
+      await wait(150);
+      assert.strictEqual(calls.length, 0, `a marker under an excluded folder gave ${calls.length} looks, not none`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('with nothing excluded the same search finds the marker and gives exactly one look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const excluded = (_p: string) => false;
+    const holdsMarker = (p: string, m: readonly string[], options?: { excluded?: (fullPath: string) => boolean }) =>
+      folderHoldsMarker(p, m, { ...options, io: fakeMarkerIo() });
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker, excluded);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/x'));
+      await wait(150);
+      assert.strictEqual(calls.length, 1, `a marker with nothing excluded gave ${calls.length} looks, not one`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('at most one decision is in flight: a burst that arrives while a look is deciding waits for that look to settle', async () => {
+    const watch = oneWatch();
+    const starts: number[] = [];
+    const settled: number[] = [];
+    const t0 = Date.now();
+    const holdsMarker = async () => { starts.push(Date.now() - t0); await wait(200); return true; };
+    const look = async () => { await wait(50); settled.push(Date.now() - t0); return { kind: 'answers', why: 'test' } as never; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, look as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/a'));
+      await wait(100);
+      watch.emitter.fire(vscode.Uri.file('/w/one/b'));
+      await wait(800);
+      assert.strictEqual(starts.length, 2, `${starts.length} holdsMarker calls, not two`);
+      assert.strictEqual(settled.length, 2, `${settled.length} looks settled, not two`);
+      assert.ok(starts[1] >= settled[0], `the second decision started at ${starts[1]} ms, before the first look settled at ${settled[0]} ms`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a rejecting look does not stop the next burst: the burst fired 300 ms later is decided and gives its look, with no unhandled rejection', async () => {
+    const watch = oneWatch();
+    const looks: number[] = [];
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+    const look = async () => {
+      looks.push(looks.length + 1);
+      if (looks.length === 1) { throw new Error('the first look failed'); }
+      return { kind: 'answers', why: 'test' } as never;
+    };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, look as never, () => ['/w/one'], 40, undefined, async () => true);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/a'));
+      await wait(300);
+      watch.emitter.fire(vscode.Uri.file('/w/one/b'));
+      await wait(200);
+      assert.strictEqual(looks.length, 2, `${looks.length} looks in all, not two`);
+      assert.strictEqual(unhandled.length, 0, `${unhandled.length} unhandled rejections`);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      listening.dispose();
+    }
+  });
+
+  test('a dispose while the first decision is in flight, with a second burst pending, starts no later holdsMarker call and gives no look', async () => {
+    const watch = oneWatch();
+    const starts: number[] = [];
+    const looks: unknown[] = [];
+    const t0 = Date.now();
+    const holdsMarker = async () => { starts.push(Date.now() - t0); await wait(200); return true; };
+    const look = async () => { looks.push(true); return { kind: 'answers', why: 'test' } as never; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, look as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    watch.emitter.fire(vscode.Uri.file('/w/one/a'));
+    await wait(100);
+    watch.emitter.fire(vscode.Uri.file('/w/one/b'));
+    await wait(50);
+    const disposeAt = Date.now() - t0;
+    listening.dispose();
+    await wait(400);
+    const after = starts.filter(s => s > disposeAt);
+    assert.strictEqual(after.length, 0, `${after.length} holdsMarker calls started after the dispose at ${disposeAt} ms`);
+    assert.strictEqual(looks.length, 0, `${looks.length} looks came after the dispose`);
+  });
+
+  test('a burst of 6000 distinct paths gives at most 5000 offers to the marker test and exactly one look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return false; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      for (let i = 0; i < 6000; i++) { watch.emitter.fire(vscode.Uri.file(`/w/one/d${i}/f`)); }
+      await wait(300);
+      assert.ok(offered.length <= 5000, `${offered.length} offers, not at most 5000`);
+      assert.strictEqual(calls.length, 1, `${calls.length} looks, not one`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a burst of exactly 5000 distinct paths gives 5000 offers and no look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return false; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      for (let i = 0; i < 5000; i++) { watch.emitter.fire(vscode.Uri.file(`/w/one/d${i}/f`)); }
+      await wait(300);
+      assert.strictEqual(offered.length, 5000, `${offered.length} offers, not 5000`);
+      assert.strictEqual(calls.length, 0, `${calls.length} looks, not none`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('after a burst of 6000 that gave one look, a later burst of 3 distinct paths is searched and gives no look when the search answers false', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return false; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      for (let i = 0; i < 6000; i++) { watch.emitter.fire(vscode.Uri.file(`/w/one/d${i}/f`)); }
+      await wait(300);
+      offered.length = 0;
+      for (let i = 0; i < 3; i++) { watch.emitter.fire(vscode.Uri.file(`/w/one/e${i}/f`)); }
+      await wait(150);
+      assert.strictEqual(offered.length, 3, `${offered.length} offers for the later burst, not 3`);
+      assert.strictEqual(calls.length, 1, `${calls.length} looks in all, not one`);
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('an arrival under a pending path never counts toward the budget: 5000 distinct paths and 100 paths under them give 5000 offers and no look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return false; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      for (let i = 0; i < 5000; i++) { watch.emitter.fire(vscode.Uri.file(`/w/one/g${i}/f`)); }
+      for (let j = 0; j < 100; j++) { watch.emitter.fire(vscode.Uri.file(`/w/one/g${j}/f/x`)); }
+      await wait(300);
+      assert.strictEqual(offered.length, 5000, `${offered.length} offers, not 5000`);
+      assert.strictEqual(calls.length, 0, `${calls.length} looks, not none`);
+    } finally {
+      listening.dispose();
+    }
+  });
 });
 
 suite('A project marker that appears hands the window to the studio again', () => {

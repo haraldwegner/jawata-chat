@@ -168,7 +168,7 @@ export async function folderHoldsMarker(folder: string, markers: readonly string
  * One watch on every create under the window (the catch-all glob of every path) is the only trigger: a create the editor's files.watcherExclude excludes is
  * ignored, and the others are kept as pending paths, the top-most only. The decision is taken from the disk when the quiet period runs out
  * (holdsMarker asked of each pending path until one holds a marker), and a burst of creates gives one look at most MARKER_CEILING_MS after its
- * first create, however long the creates keep coming. The disposable stops the watch, the timer and any look still deciding.
+ * first create, however long the creates keep coming. The exclusion is read when the watch is installed and again at every fire, and the same reading filters the arrivals and the search. At most one decision is in flight, and it ends when its look has settled; a burst that arrives meanwhile is decided when it ends. A burst of more than MARKER_ENTRY_BUDGET separate paths is not searched, it gives a look. The disposable stops the watch, the timer and any look still deciding.
  */
 export function handOnEveryProjectMarker(
   studio: StudioStart,
@@ -178,35 +178,57 @@ export function handOnEveryProjectMarker(
   folders: () => string[] = windowFolders,
   quietMs = 1500,
   ceilingMs = MARKER_CEILING_MS,
-  holdsMarker: (folder: string, markers: readonly string[]) => Promise<boolean> = folderHoldsMarker,
-  excluded: (fullPath: string) => boolean = watcherExcluded(),
+  holdsMarker: (folder: string, markers: readonly string[], options?: MarkerSearch) => Promise<boolean> = folderHoldsMarker,
+  excluded?: (fullPath: string) => boolean,
 ): vscode.Disposable {
   if (markers.length === 0) { return new vscode.Disposable(() => { /* nothing was watched */ }); }
   let pending: string[] = [];
+  let exclusion = excluded ?? watcherExcluded();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let burstStart = 0;
   let disposed = false;
+  let overflowed = false;
   const addPending = (created: string): void => {
     if (pending.some(p => created === p || created.startsWith(p + path.sep))) { return; }
     pending = pending.filter(p => !p.startsWith(created + path.sep));
+    if (pending.length >= MARKER_ENTRY_BUDGET) { overflowed = true; return; }
     pending.push(created);
   };
-  const decide = async (taken: string[]): Promise<void> => {
-    for (const p of taken) {
-      if (disposed) { return; }
-      if (await holdsMarker(p, markers)) {
+  let inFlight = false;
+  const decide = async (taken: string[], overflow: boolean): Promise<void> => {
+    try {
+      if (overflow) {
         if (disposed) { return; }
         const now = folders();
-        if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
+        if (now.length > 0) { await look(studio, now, { again: true, window: windowName() }); }
         return;
       }
+      for (const p of taken) {
+        if (disposed) { return; }
+        if (await holdsMarker(p, markers, { excluded: exclusion })) {
+          if (disposed) { return; }
+          const now = folders();
+          if (now.length > 0) { await look(studio, now, { again: true, window: windowName() }); }
+          return;
+        }
+      }
+    } catch {
+      // the look reports its own failure
+    } finally {
+      inFlight = false;
+      if (!disposed && pending.length > 0) { fire(); }
     }
   };
   const fire = (): void => {
     timer = undefined;
+    if (inFlight) { return; }
+    exclusion = excluded ?? watcherExcluded();
     const taken = pending;
+    const overflow = overflowed;
     pending = [];
-    void decide(taken);
+    overflowed = false;
+    inFlight = true;
+    void decide(taken, overflow);
   };
   const schedule = (): void => {
     const now = Date.now();
@@ -217,7 +239,7 @@ export function handOnEveryProjectMarker(
   const listener = one.onDidCreate(uri => {
     if (disposed) { return; }
     const created = uri.fsPath;
-    if (excluded(created)) { return; }
+    if (exclusion(created)) { return; }
     addPending(created);
     schedule();
   });
@@ -225,6 +247,7 @@ export function handOnEveryProjectMarker(
     disposed = true;
     if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
     pending = [];
+    overflowed = false;
     listener.dispose();
     one.dispose();
   });

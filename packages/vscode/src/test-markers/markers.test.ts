@@ -13,6 +13,26 @@ suite('A project marker made in a real window gives one look of the studio', () 
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   // the quiet period of the chat is 1500 ms after the last create; the margin is for the look itself
   const settle = 3500;
+  // polls until the studio's look has landed (the count is above `before`), then waits one more `settle` for the look itself
+  const waitForLook = async (before: number) => {
+    const end = Date.now() + 20000;
+    while (count() <= before && Date.now() < end) { await wait(100); }
+    await wait(settle);
+  };
+
+  // before each test: waits until the count has not changed for `settle` ms, so a late look of an earlier test cannot fall into this one
+  setup(async function () {
+    this.timeout(40000);
+    let last = count();
+    let quietSince = Date.now();
+    const end = Date.now() + 20000;
+    while (Date.now() < end) {
+      await wait(100);
+      const now = count();
+      if (now !== last) { last = now; quietSince = Date.now(); }
+      else if (Date.now() - quietSince >= settle) { return; }
+    }
+  });
 
   suiteSetup(async function () {
     this.timeout(90000);
@@ -25,15 +45,15 @@ suite('A project marker made in a real window gives one look of the studio', () 
   });
 
   test('a pom.xml created in an existing folder of the window gives exactly one look', async function () {
-    this.timeout(30000);
+    this.timeout(60000);
     const before = count();
     fs.writeFileSync(path.join(dir, 'pom.xml'), '<project/>');
-    await wait(settle);
+    await waitForLook(before);
     assert.strictEqual(count() - before, 1, `a pom.xml created in the window gave ${count() - before} looks, not one`);
   });
 
   test('a project made in one go (mkdir -p, its pom.xml and a source file) gives exactly one look', async function () {
-    this.timeout(30000);
+    this.timeout(60000);
     const before = count();
     const project = path.join(dir, 'made', 'x');
     fs.mkdirSync(path.join(project, 'src', 'main', 'java', 'com', 'example'), { recursive: true });
@@ -41,12 +61,12 @@ suite('A project marker made in a real window gives one look of the studio', () 
     await wait(500);
     fs.writeFileSync(path.join(project, 'pom.xml'), '<project/>');
     fs.writeFileSync(path.join(project, 'src', 'main', 'java', 'com', 'example', 'App.java'), 'package com.example; class App {}');
-    await wait(settle);
+    await waitForLook(before);
     assert.strictEqual(count() - before, 1, `a project made in one go gave ${count() - before} looks, not one`);
   });
 
   test('a project copied in from outside the window gives exactly one look', async function () {
-    this.timeout(30000);
+    this.timeout(60000);
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-markers-outside-'));
     const source = path.join(outside, 'y');
     fs.mkdirSync(path.join(source, 'src', 'main', 'java'), { recursive: true });
@@ -54,7 +74,25 @@ suite('A project marker made in a real window gives one look of the studio', () 
     fs.writeFileSync(path.join(source, 'src', 'main', 'java', 'App.java'), 'class App {}');
     const before = count();
     fs.cpSync(source, path.join(dir, 'copied'), { recursive: true });
-    await wait(settle);
+    await waitForLook(before);
     assert.strictEqual(count() - before, 1, `a project copied in gave ${count() - before} looks, not one`);
+  });
+
+  test('a project copied in while the studio answers 2600 ms late gives exactly one look', async function () {
+    this.timeout(60000);
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-markers-outside-'));
+    const source = path.join(outside, 'z');
+    fs.mkdirSync(path.join(source, 'src', 'main', 'java'), { recursive: true });
+    fs.writeFileSync(path.join(source, 'pom.xml'), '<project/>');
+    fs.writeFileSync(path.join(source, 'src', 'main', 'java', 'App.java'), 'class App {}');
+    const before = count();
+    fs.writeFileSync(path.join(dir, 'studio-delay-ms'), '2600');
+    try {
+      fs.cpSync(source, path.join(dir, 'copied-late'), { recursive: true });
+      await waitForLook(before);
+      assert.strictEqual(count() - before, 1, `a project copied in with a slow studio gave ${count() - before} looks, not one`);
+    } finally {
+      fs.rmSync(path.join(dir, 'studio-delay-ms'), { force: true });
+    }
   });
 });

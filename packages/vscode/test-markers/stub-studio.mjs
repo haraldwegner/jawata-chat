@@ -12,6 +12,12 @@ const folders = [];
 for (let i = 0; i < rest.length; i++) {
   if (rest[i] === '--editor-folder' && i + 1 < rest.length) { folders.push(rest[i + 1]); }
 }
+// A test may make this stub answer late: a file `studio-delay-ms` next to the log holds the milliseconds to wait before the first append.
+const delayFile = path.join(path.dirname(logFile), 'studio-delay-ms');
+if (fs.existsSync(delayFile)) {
+  const delayMs = Number(fs.readFileSync(delayFile, 'utf8').trim());
+  if (Number.isFinite(delayMs) && delayMs > 0) { await new Promise(resolve => setTimeout(resolve, delayMs)); }
+}
 fs.appendFileSync(logFile, JSON.stringify({ folders, argv: rest }) + '\n');
 
 const sorted = folders.map(f => Buffer.from(f, 'utf8')).sort(Buffer.compare);

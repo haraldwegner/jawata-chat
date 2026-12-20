@@ -44,30 +44,120 @@ export function createMarkerWatch(
   return factory(marker, false, true, true);
 }
 
+/** The longest a look waits after the first create of a burst, however long the creates keep coming. */
+export const MARKER_CEILING_MS = 10000;
+
+/** The most directory entries one marker search looks at before it answers that a look is safe. */
+export const MARKER_ENTRY_BUDGET = 5000;
+
+/** The file-system reads a marker search makes; the editor's own file system by default. */
+export interface MarkerIo {
+  stat(path: string): Promise<{ isDirectory(): boolean }>;
+  readdir(path: string): Promise<{ name: string; isDirectory(): boolean }[]>;
+}
+
+/** What a marker search may be given: its reads, its entry budget and the paths the watcher excludes. */
+export interface MarkerSearch {
+  io?: MarkerIo;
+  budget?: number;
+  excluded?: (fullPath: string) => boolean;
+}
+
+/** The editor's own file system, which a marker search reads by default. */
+const realIo: MarkerIo = {
+  stat: p => fs.promises.stat(p),
+  readdir: p => fs.promises.readdir(p, { withFileTypes: true }),
+};
+
+/** The deepest folder a marker search enters, counted from the folder it was given as 1. */
+export const MARKER_DEPTH = 8;
+
+/** The editor's watcher exclusions, the keys whose value is true; none when the setting is absent. */
+function editorWatcherExcludes(): Record<string, boolean> {
+  return vscode.workspace.getConfiguration('files').get<Record<string, boolean>>('watcherExclude') ?? {};
+}
+
+/** The regular-expression body of one glob over a full path with `/` separators: `**` any segments, `*` and `?` within one, `{a,b}` alternatives. */
+function globBody(glob: string): string {
+  let out = '';
+  let i = 0;
+  while (i < glob.length) {
+    if (glob.startsWith('**/', i)) { out += '(?:.*/)?'; i += 3; }
+    else if (glob.startsWith('/**', i) && i + 3 === glob.length) { out += '(?:/.*)?'; i += 3; }
+    else if (glob.startsWith('**', i)) { out += '.*'; i += 2; }
+    else if (glob[i] === '*') { out += '[^/]*'; i++; }
+    else if (glob[i] === '?') { out += '[^/]'; i++; }
+    else if (glob[i] === '{' && glob.indexOf('}', i) > i) {
+      const close = glob.indexOf('}', i);
+      out += '(?:' + glob.slice(i + 1, close).split(',').map(globBody).join('|') + ')';
+      i = close + 1;
+    }
+    else { out += glob[i].replace(/[.+^${}()|[\]\\]/g, '\\$&'); i++; }
+  }
+  return out;
+}
+
+/** One exclusion glob as a whole-path expression; a glob not starting with a double star or a slash is taken as if it started with a double star. */
+function globRegExp(glob: string): RegExp {
+  const anchored = glob.startsWith('**/') || glob.startsWith('/') ? glob : '**/' + glob;
+  return new RegExp('^' + globBody(anchored) + '$');
+}
+
 /**
- * Whether the folder, or anything under it to a depth of eight (not entering node_modules or .git), holds one of the markers. A marker is a glob
- * of the form double star, slash, tail: an entry matches when its path, relative to the parent of the folder, equals the tail or ends with a slash
- * and the tail. A marker without the double star matches by exact equality. Never throws: any file-system error answers false.
+ * Whether the editor's watcher excludes a full path. Given patterns, those are the globs (only the ones whose value is true count); with none
+ * given, the editor's `files.watcherExclude` setting is read now. The check is on the full path with `/` separators.
  */
-export function folderHoldsMarker(folder: string, markers: readonly string[]): boolean {
+export function watcherExcluded(patterns?: Record<string, boolean>): (fullPath: string) => boolean {
+  const globs = Object.entries(patterns ?? editorWatcherExcludes()).filter(([, on]) => on === true).map(([glob]) => globRegExp(glob));
+  return fullPath => {
+    const slashed = fullPath.split(path.sep).join('/');
+    return globs.some(glob => glob.test(slashed));
+  };
+}
+
+/**
+ * Whether the path is a folder that holds one of the markers, or a file that is one itself. A marker is a glob of the form double star, slash,
+ * tail: an entry matches when its full path, with `/` separators, equals the tail or ends with a slash and the tail; a marker without the double
+ * star matches by exact equality of the full path. The folder is searched breadth-first to a depth of MARKER_DEPTH: each folder taken from the queue
+ * is listed with one read and its entries are checked as markers before any of its sub-folders is queued; the entries looked at are counted,
+ * and when the count reaches the budget the answer is true, since a look is then safe. Paths the editor's files.watcherExclude setting excludes
+ * are neither checked, entered nor counted. An error on the folder answers false, an error on a sub-folder skips that sub-folder.
+ */
+export async function folderHoldsMarker(folder: string, markers: readonly string[], options: MarkerSearch = {}): Promise<boolean> {
+  const matches = (full: string): boolean => {
+    const slashed = full.split(path.sep).join('/');
+    return markers.some(marker => marker.startsWith('**/')
+      ? slashed === marker.slice(3) || slashed.endsWith('/' + marker.slice(3))
+      : slashed === marker);
+  };
+  const io = options.io ?? realIo;
+  const budget = options.budget ?? MARKER_ENTRY_BUDGET;
+  const excluded = options.excluded ?? watcherExcluded();
   try {
-    if (!fs.statSync(folder).isDirectory()) { return false; }
-    const base = path.dirname(folder);
-    const holds = (full: string): boolean => {
-      const rel = path.relative(base, full).split(path.sep).join('/');
-      return markers.some(marker => marker.startsWith('**/')
-        ? rel === marker.slice(3) || rel.endsWith('/' + marker.slice(3))
-        : rel === marker);
-    };
-    const walk = (dir: string, depth: number): boolean => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (holds(full)) { return true; }
-        if (entry.isDirectory() && depth < 8 && entry.name !== 'node_modules' && entry.name !== '.git' && walk(full, depth + 1)) { return true; }
+    if (!(await io.stat(folder)).isDirectory()) { return matches(folder); }
+    if (matches(folder)) { return true; }
+    const queue: { dir: string; depth: number }[] = [{ dir: folder, depth: 1 }];
+    let looked = 0;
+    for (let next = 0; next < queue.length; next++) {
+      const { dir, depth } = queue[next];
+      let listing: { name: string; isDirectory(): boolean }[];
+      try {
+        listing = await io.readdir(dir);
+      } catch {
+        if (next === 0) { return false; }
+        continue;
       }
-      return false;
-    };
-    return holds(folder) || walk(folder, 1);
+      const entries = listing.filter(entry => !excluded(path.join(dir, entry.name)));
+      if (entries.some(entry => matches(path.join(dir, entry.name)))) { return true; }
+      looked += entries.length;
+      if (looked >= budget) { return true; }
+      if (depth < MARKER_DEPTH) {
+        for (const entry of entries) {
+          if (entry.isDirectory()) { queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 }); }
+        }
+      }
+    }
+    return false;
   } catch {
     return false;
   }
@@ -75,54 +165,68 @@ export function folderHoldsMarker(folder: string, markers: readonly string[]): b
 
 /**
  * Hands the window to the studio again when a project marker is created in it, so a project made after the editor opened is reached at once.
- * Each entry of the markers is a glob (the studio writes them so: a double star, a slash, then the file or folder name) and is watched as it is: the
- * glob alone selects what is watched, and a create on a watch gives a look. Creates within
- * the quiet period restart one timer, and the look runs once when it fires, not awaited. A folder created in the window is searched for the markers
- * when the quiet period runs out, because the editor's watcher gives only the folder's create for a tree made at once. The disposable stops every watch and the timer.
+ * One watch on every create under the window (the catch-all glob of every path) is the only trigger: a create the editor's files.watcherExclude excludes is
+ * ignored, and the others are kept as pending paths, the top-most only. The decision is taken from the disk when the quiet period runs out
+ * (holdsMarker asked of each pending path until one holds a marker), and a burst of creates gives one look at most MARKER_CEILING_MS after its
+ * first create, however long the creates keep coming. The disposable stops the watch, the timer and any look still deciding.
  */
 export function handOnEveryProjectMarker(
   studio: StudioStart,
   markers: readonly string[],
-  watch: (marker: string) => ProjectMarkerWatch = (marker) => createMarkerWatch(marker),
+  watch: () => ProjectMarkerWatch = () => createMarkerWatch('**/*'),
   look: (studio: StudioStart, folders: readonly string[], ask: Ask) => Promise<StudioOutcome> = (s, f, ask) => lookAfterStudio(s, f, log, ask),
   folders: () => string[] = windowFolders,
   quietMs = 1500,
-  watchFolders: () => ProjectMarkerWatch = () => createMarkerWatch('**/*'),
-  holdsMarker: (folder: string, markers: readonly string[]) => boolean = folderHoldsMarker,
+  ceilingMs = MARKER_CEILING_MS,
+  holdsMarker: (folder: string, markers: readonly string[]) => Promise<boolean> = folderHoldsMarker,
+  excluded: (fullPath: string) => boolean = watcherExcluded(),
 ): vscode.Disposable {
+  if (markers.length === 0) { return new vscode.Disposable(() => { /* nothing was watched */ }); }
+  let pending: string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let hit = false;
-  const pending = new Set<string>();
-  const restart = (): void => {
-    if (timer !== undefined) { clearTimeout(timer); }
-    timer = setTimeout(fire, quietMs);
+  let burstStart = 0;
+  let disposed = false;
+  const addPending = (created: string): void => {
+    if (pending.some(p => created === p || created.startsWith(p + path.sep))) { return; }
+    pending = pending.filter(p => !p.startsWith(created + path.sep));
+    pending.push(created);
   };
-  function fire(): void {
+  const decide = async (taken: string[]): Promise<void> => {
+    for (const p of taken) {
+      if (disposed) { return; }
+      if (await holdsMarker(p, markers)) {
+        if (disposed) { return; }
+        const now = folders();
+        if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
+        return;
+      }
+    }
+  };
+  const fire = (): void => {
     timer = undefined;
-    const paths = [...pending];
-    const markerCreated = hit;
-    pending.clear();
-    hit = false;
-    if (!markerCreated && !paths.some(p => holdsMarker(p, markers))) { return; }
-    const now = folders();
-    if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
-  }
-  const watches = markers.map(marker => {
-    const one = watch(marker);
-    const listener = one.onDidCreate(() => { hit = true; restart(); });
-    return { one, listener };
-  });
-  const folderWatch = markers.length > 0 ? watchFolders() : undefined;
-  const folderListener = folderWatch?.onDidCreate(uri => {
-    if (uri.fsPath.split(/[\\/]/).some(segment => segment === 'node_modules' || segment === '.git')) { return; }
-    pending.add(uri.fsPath);
-    restart();
+    const taken = pending;
+    pending = [];
+    void decide(taken);
+  };
+  const schedule = (): void => {
+    const now = Date.now();
+    if (timer === undefined) { burstStart = now; } else { clearTimeout(timer); }
+    timer = setTimeout(fire, Math.max(0, Math.min(quietMs, burstStart + ceilingMs - now)));
+  };
+  const one = watch();
+  const listener = one.onDidCreate(uri => {
+    if (disposed) { return; }
+    const created = uri.fsPath;
+    if (excluded(created)) { return; }
+    addPending(created);
+    schedule();
   });
   return new vscode.Disposable(() => {
+    disposed = true;
     if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
-    for (const w of watches) { w.listener.dispose(); w.one.dispose(); }
-    folderListener?.dispose();
-    folderWatch?.dispose();
+    pending = [];
+    listener.dispose();
+    one.dispose();
   });
 }
 
@@ -135,16 +239,25 @@ export function onEveryOutcome(listener: (outcome: StudioOutcome) => void): vsco
   return new vscode.Disposable(() => { outcomeListeners.delete(listener); });
 }
 
-/** Installs the project-marker watch once, from the first outcome that names markers; the disposable stops the subscription and the watch. */
+/**
+ * The project-marker watch follows the latest list of markers an outcome names: a list that differs from the installed one, as a whole and in
+ * order, disposes the installed watch and installs again for the new list; an outcome without markers, or with an empty list, changes nothing.
+ * The disposable stops the subscription and the latest watch.
+ */
 export function handOnEveryProjectMarkerOnce(
   studio: StudioStart,
   subscribe: (listener: (outcome: StudioOutcome) => void) => vscode.Disposable = onEveryOutcome,
   watchOne: (studio: StudioStart, markers: readonly string[]) => vscode.Disposable = (s, m) => handOnEveryProjectMarker(s, m),
 ): vscode.Disposable {
   let installed: vscode.Disposable | undefined;
+  let installedFor: readonly string[] = [];
   const subscription = subscribe(outcome => {
-    if (installed !== undefined || outcome.projectMarkers === undefined || outcome.projectMarkers.length === 0) { return; }
-    installed = watchOne(studio, outcome.projectMarkers);
+    const markers = outcome.projectMarkers;
+    if (markers === undefined || markers.length === 0) { return; }
+    if (installed !== undefined && installedFor.length === markers.length && installedFor.every((marker, i) => marker === markers[i])) { return; }
+    installed?.dispose();
+    installedFor = [...markers];
+    installed = watchOne(studio, markers);
   });
   return new vscode.Disposable(() => {
     subscription.dispose();

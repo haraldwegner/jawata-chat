@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createMarkerWatch, folderHoldsMarker, handOnEveryProjectMarker, handOnEveryProjectMarkerOnce, lookAfterStudio, onEveryOutcome, windowName } from '../host/lookAfterStudio';
+import { createMarkerWatch, folderHoldsMarker, handOnEveryProjectMarker, handOnEveryProjectMarkerOnce, lookAfterStudio, onEveryOutcome, watcherExcluded, windowName } from '../host/lookAfterStudio';
 import type { StudioOutcome, StudioStart } from '../studio';
 
 // jawata-studio src-tauri/src/manager_service.rs PROJECT_MARKERS, rendered by editor_launch.rs project_marker_globs, at b9ddc146
@@ -12,7 +12,7 @@ const STUDIO_MARKER_GLOBS = [
   '**/src/test/java', '**/.project', '**/.classpath', '**/META-INF/MANIFEST.MF', '**/plugin.xml', '**/feature.xml',
 ];
 
-suite('The watch is installed once, from the first outcome that names markers', () => {
+suite('The watch follows the latest list of markers an outcome names', () => {
   const outcomeOf = (projectMarkers?: string[]) => ({ kind: 'none', why: 'test', ...(projectMarkers === undefined ? {} : { projectMarkers }) }) as unknown as StudioOutcome;
 
   function capturedSubscription() {
@@ -54,17 +54,87 @@ suite('The watch is installed once, from the first outcome that names markers', 
     }
   });
 
-  test('a second outcome with markers after the watch is installed installs no second one', () => {
+  function watchesOf() {
+    const installed: string[][] = [];
+    const disposes: number[] = [];
+    const watchOne = (_s: StudioStart, markers: readonly string[]) => {
+      const index = installed.length;
+      installed.push([...markers]);
+      disposes.push(0);
+      return new vscode.Disposable(() => { disposes[index]++; });
+    };
+    return { installed, disposes, watchOne };
+  }
+
+  test('a second outcome with a different list reaches the watch install, and the first watch is disposed once', () => {
     const sub = capturedSubscription();
-    const fake = fakeWatchOne();
-    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, fake.watchOne);
+    const w = watchesOf();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, w.watchOne);
     try {
       sub.fire(outcomeOf(['**/pom.xml']));
       sub.fire(outcomeOf(['**/pom.xml', '**/build.gradle']));
-      assert.strictEqual(fake.installed.length, 1, `a second outcome with markers installed a second watch (${fake.installed.length} in all)`);
+      assert.deepStrictEqual(w.installed, [['**/pom.xml'], ['**/pom.xml', '**/build.gradle']], 'the second list did not reach the watch install');
+      assert.deepStrictEqual(w.disposes, [1, 0], 'the first watch was not disposed exactly once');
     } finally {
       listening.dispose();
     }
+  });
+
+  test('a second outcome with the same list installs no second watch and disposes none', () => {
+    const sub = capturedSubscription();
+    const w = watchesOf();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, w.watchOne);
+    try {
+      sub.fire(outcomeOf(['**/pom.xml']));
+      sub.fire(outcomeOf(['**/pom.xml']));
+      assert.deepStrictEqual(w.installed, [['**/pom.xml']], 'the same list installed a second watch');
+      assert.deepStrictEqual(w.disposes, [0], 'the same list disposed the installed watch');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a list that differs only in order counts as different: it installs again and disposes the first watch', () => {
+    const sub = capturedSubscription();
+    const w = watchesOf();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, w.watchOne);
+    try {
+      sub.fire(outcomeOf(['**/pom.xml', '**/build.gradle']));
+      sub.fire(outcomeOf(['**/build.gradle', '**/pom.xml']));
+      assert.strictEqual(w.installed.length, 2, 'a list differing only in order did not install again');
+      assert.deepStrictEqual(w.disposes, [1, 0], 'a list differing only in order did not dispose the first watch');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('an outcome without markers or with an empty list changes nothing after a first list', () => {
+    const sub = capturedSubscription();
+    const w = watchesOf();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, w.watchOne);
+    try {
+      sub.fire(outcomeOf(['**/pom.xml']));
+      sub.fire(outcomeOf());
+      sub.fire(outcomeOf([]));
+      assert.deepStrictEqual(w.installed, [['**/pom.xml']], 'an outcome without markers or with an empty list installed a watch');
+      assert.deepStrictEqual(w.disposes, [0], 'an outcome without markers or with an empty list disposed the watch');
+      sub.fire(outcomeOf(['**/pom.xml']));
+      assert.strictEqual(w.installed.length, 1, 'the same first list after the empty outcomes installed again');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('disposing after two installs disposes the latest watch, and an outcome after the dispose installs nothing', () => {
+    const sub = capturedSubscription();
+    const w = watchesOf();
+    const listening = handOnEveryProjectMarkerOnce({} as StudioStart, sub.subscribe, w.watchOne);
+    sub.fire(outcomeOf(['**/pom.xml']));
+    sub.fire(outcomeOf(['**/pom.xml', '**/build.gradle']));
+    listening.dispose();
+    assert.deepStrictEqual(w.disposes, [1, 1], 'after the dispose the watches were not each disposed exactly once');
+    sub.fire(outcomeOf(['**/build.gradle']));
+    assert.strictEqual(w.installed.length, 2, 'an outcome after the dispose installed a watch');
   });
 
   test('outcomes with an empty list of markers install none', () => {
@@ -111,56 +181,65 @@ suite('The watch is installed once, from the first outcome that names markers', 
 });
 
 suite('The studio project markers are globs, used as they are', () => {
-  function fakeWatches() {
-    const emitters: vscode.EventEmitter<vscode.Uri>[] = [];
-    const made: string[] = [];
-    const watch = (glob: string) => {
-      made.push(glob);
-      const emitter = new vscode.EventEmitter<vscode.Uri>();
-      emitters.push(emitter);
-      return { onDidCreate: emitter.event, dispose() { emitter.dispose(); } };
-    };
-    return { emitters, made, watch };
-  }
-
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-  test('the twelve globs reach the watcher factory unchanged, in order, with the create flag only', () => {
+  function oneWatch() {
+    const emitter = new vscode.EventEmitter<vscode.Uri>();
+    let made = 0;
+    const watch = () => { made++; return { onDidCreate: emitter.event, dispose() { emitter.dispose(); } }; };
+    return { emitter, watch, made: () => made };
+  }
+
+  function recordingLook(calls: unknown[]) {
+    return async (_s: StudioStart, _f: readonly string[], ask: unknown) => { calls.push(ask); return { kind: 'answers', why: 'test' } as never; };
+  }
+
+  test('the one watch is made with the create flag only, and the glob of every create is **/*', () => {
     const asked: { glob: string; create: boolean; change: boolean; del: boolean }[] = [];
-    for (const glob of STUDIO_MARKER_GLOBS) {
-      createMarkerWatch(glob, (g, create, change, del) => {
-        asked.push({ glob: g, create, change, del });
-        return { onDidCreate: new vscode.EventEmitter<vscode.Uri>().event, dispose() { /* nothing to stop */ } };
-      });
-    }
-    assert.deepStrictEqual(asked.map(a => a.glob), STUDIO_MARKER_GLOBS, 'the factory was not asked with the globs as they are');
+    createMarkerWatch('**/*', (g, create, change, del) => {
+      asked.push({ glob: g, create, change, del });
+      return { onDidCreate: new vscode.EventEmitter<vscode.Uri>().event, dispose() { /* nothing to stop */ } };
+    });
+    assert.deepStrictEqual(asked.map(a => a.glob), ['**/*'], 'the factory was not asked with the catch-all glob');
     assert.ok(asked.every(a => a.create === false && a.change === true && a.del === true), 'the flags are not false, true, true');
-    assert.ok(asked.every(a => !a.glob.startsWith('**/**/')), 'a glob was wrapped a second time');
   });
 
-  test('one pom.xml create through the first glob gives exactly one look after the quiet period', async () => {
-    const { emitters, watch } = fakeWatches();
-    const calls: unknown[] = [];
-    const look = async (_s: StudioStart, _f: readonly string[], _ask: unknown) => { calls.push(_ask); return { kind: 'answers', why: 'test' } as never; };
-    const listening = handOnEveryProjectMarker({} as StudioStart, STUDIO_MARKER_GLOBS, watch, look as never, () => ['/w/one'], 40);
+  test('each of the twelve studio globs, made as a real path of a project, gives one look through the default folderHoldsMarker', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-globs-'));
     try {
-      emitters[0].fire(vscode.Uri.file('/w/one/pom.xml'));
+      for (const glob of STUDIO_MARKER_GLOBS) {
+        const tail = glob.slice(3);
+        const made = path.join(root, tail);
+        if (tail === 'src/main/java' || tail === 'src/test/java') {
+          fs.mkdirSync(made, { recursive: true });
+        } else {
+          fs.mkdirSync(path.dirname(made), { recursive: true });
+          fs.writeFileSync(made, '');
+        }
+        const watch = oneWatch();
+        const calls: unknown[] = [];
+        const listening = handOnEveryProjectMarker({} as StudioStart, [glob], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+        try {
+          watch.emitter.fire(vscode.Uri.file(made));
+          await wait(150);
+          assert.strictEqual(calls.length, 1, `${glob}: a real ${tail} gave ${calls.length} looks, not one`);
+        } finally {
+          listening.dispose();
+        }
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('one pom.xml create through the one watch gives exactly one look after the quiet period', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const listening = handOnEveryProjectMarker({} as StudioStart, STUDIO_MARKER_GLOBS, watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => true);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/pom.xml'));
       await wait(150);
       assert.strictEqual(calls.length, 1, `one pom.xml create gave ${calls.length} looks, not one`);
-    } finally {
-      listening.dispose();
-    }
-  });
-
-  test('one create of the folder src/main/java through its glob gives exactly one look', async () => {
-    const { emitters, watch } = fakeWatches();
-    const calls: unknown[] = [];
-    const look = async (_s: StudioStart, _f: readonly string[], _ask: unknown) => { calls.push(_ask); return { kind: 'answers', why: 'test' } as never; };
-    const listening = handOnEveryProjectMarker({} as StudioStart, STUDIO_MARKER_GLOBS, watch, look as never, () => ['/w/one'], 40);
-    try {
-      emitters[STUDIO_MARKER_GLOBS.indexOf('**/src/main/java')].fire(vscode.Uri.file('/w/one/src/main/java'));
-      await wait(150);
-      assert.strictEqual(calls.length, 1, `a create of the folder src/main/java gave ${calls.length} looks, not one`);
     } finally {
       listening.dispose();
     }
@@ -170,67 +249,107 @@ suite('The studio project markers are globs, used as they are', () => {
 suite('A folder created in the window is searched for the markers when the quiet period runs out', () => {
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-  function markerWatches() {
-    const emitters: vscode.EventEmitter<vscode.Uri>[] = [];
-    const watch = (_marker: string) => {
-      const emitter = new vscode.EventEmitter<vscode.Uri>();
-      emitters.push(emitter);
-      return { onDidCreate: emitter.event, dispose() { emitter.dispose(); } };
-    };
-    return { emitters, watch };
-  }
-
-  function folderWatch() {
+  function oneWatch() {
     const emitter = new vscode.EventEmitter<vscode.Uri>();
     let made = 0;
     let disposed = 0;
-    const watchFolders = () => { made++; return { onDidCreate: emitter.event, dispose() { disposed++; emitter.dispose(); } }; };
-    return { emitter, watchFolders, made: () => made, disposed: () => disposed };
+    const watch = () => { made++; return { onDidCreate: emitter.event, dispose() { disposed++; emitter.dispose(); } }; };
+    return { emitter, watch, made: () => made, disposed: () => disposed };
   }
 
   function recordingLook(calls: unknown[]) {
     return async (_s: StudioStart, _f: readonly string[], ask: unknown) => { calls.push(ask); return { kind: 'answers', why: 'test' } as never; };
   }
 
-  test('a folder create whose folder holds a marker gives one look after the quiet period, searched for the markers given', async () => {
-    const markers = markerWatches();
-    const folder = folderWatch();
+  test('a steady stream of creates under the quiet period gives its look within the ceiling, not after the stream ends', async () => {
+    const watch = oneWatch();
     const calls: unknown[] = [];
-    const asked: string[][] = [];
-    const holdsMarker = (_f: string, m: readonly string[]) => { asked.push([...m]); return true; };
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook(calls) as never, () => ['/w/one'], 40, folder.watchFolders, holdsMarker);
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, 200, async () => true);
     try {
-      folder.emitter.fire(vscode.Uri.file('/w/one/made'));
-      await wait(150);
-      assert.strictEqual(calls.length, 1, `a folder create whose folder holds a marker gave ${calls.length} looks, not one`);
-      assert.deepStrictEqual(asked, [['**/pom.xml']], 'the created folder was not searched for the markers given');
+      const t0 = Date.now();
+      watch.emitter.fire(vscode.Uri.file('/w/one/a/pom.xml'));
+      let seenMid = -1;
+      let i = 0;
+      while (Date.now() - t0 < 800) {
+        await wait(20);
+        watch.emitter.fire(vscode.Uri.file(`/w/one/s/f${i++}`));
+        if (seenMid < 0 && Date.now() - t0 >= 350) { seenMid = calls.length; }
+      }
+      assert.strictEqual(seenMid, 1, `by 350 ms into a steady stream the look had not come: ${seenMid} looks, not one`);
     } finally {
       listening.dispose();
     }
   });
 
-  test('a folder create whose folder holds no marker gives no look', async () => {
-    const markers = markerWatches();
-    const folder = folderWatch();
+  test('the ceiling is measured from the first create of a burst: a steady stream gives a look at about 200 ms, and the burst after it starts a new one', async () => {
+    const watch = oneWatch();
     const calls: unknown[] = [];
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook(calls) as never, () => ['/w/one'], 40, folder.watchFolders, () => false);
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, 200, async () => true);
     try {
-      folder.emitter.fire(vscode.Uri.file('/w/one/empty'));
-      await wait(150);
-      assert.strictEqual(calls.length, 0, `a folder create holding no marker gave ${calls.length} looks`);
+      const t0 = Date.now();
+      watch.emitter.fire(vscode.Uri.file('/w/one/d/pom.xml'));
+      let i = 0;
+      let seenMid = -1;
+      while (Date.now() - t0 < 800) {
+        await wait(20);
+        watch.emitter.fire(vscode.Uri.file(`/w/one/d/f${i++}`));
+        if (seenMid < 0 && Date.now() - t0 >= 350) { seenMid = calls.length; }
+      }
+      await wait(250);
+      assert.strictEqual(seenMid, 1, `by 350 ms the stream had ${seenMid} looks, not one`);
+      assert.ok(calls.length >= 2, `the burst after the first ceiling did not start a new one: ${calls.length} looks in all`);
     } finally {
       listening.dispose();
+    }
+  });
+
+  test('a folder create and a file create under it in one burst keep one pending path, the folder', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return false; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/s'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/s/a.txt'));
+      await wait(150);
+      assert.deepStrictEqual(offered, ['/w/one/s'], 'the file under the folder was offered, not only the folder');
+      offered.length = 0;
+      watch.emitter.fire(vscode.Uri.file('/w/one/t/u.txt'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/t'));
+      await wait(150);
+      assert.deepStrictEqual(offered, ['/w/one/t'], 'a file that arrived before its folder was not replaced by the folder');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a created file that is itself a marker gives one look without any folder create', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-marker-file-'));
+    try {
+      fs.writeFileSync(path.join(root, 'pom.xml'), '<project/>');
+      const watch = oneWatch();
+      const calls: unknown[] = [];
+      const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+      try {
+        watch.emitter.fire(vscode.Uri.file(path.join(root, 'pom.xml')));
+        await wait(150);
+        assert.strictEqual(calls.length, 1, `a created pom.xml gave ${calls.length} looks, not one`);
+      } finally {
+        listening.dispose();
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 
   test('a marker create and a folder create in the same quiet period give exactly one look', async () => {
-    const markers = markerWatches();
-    const folder = folderWatch();
+    const watch = oneWatch();
     const calls: unknown[] = [];
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook(calls) as never, () => ['/w/one'], 40, folder.watchFolders, () => true);
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => true);
     try {
-      markers.emitters[0].fire(vscode.Uri.file('/w/one/a/pom.xml'));
-      folder.emitter.fire(vscode.Uri.file('/w/one/a'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/a/pom.xml'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/a'));
       await wait(150);
       assert.strictEqual(calls.length, 1, `a marker and a folder in one quiet period gave ${calls.length} looks, not one`);
     } finally {
@@ -238,28 +357,29 @@ suite('A folder created in the window is searched for the markers when the quiet
     }
   });
 
-  test('an empty list of markers makes no folder watch, and a non-empty list makes exactly one', () => {
-    const markers = markerWatches();
-    const emptyFolder = folderWatch();
-    const listeningEmpty = handOnEveryProjectMarker({} as StudioStart, [], markers.watch, recordingLook([]) as never, () => ['/w/one'], 40, emptyFolder.watchFolders);
-    listeningEmpty.dispose();
-    assert.strictEqual(emptyFolder.made(), 0, 'an empty list of markers made a folder watch');
-    const folder = folderWatch();
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook([]) as never, () => ['/w/one'], 40, folder.watchFolders);
-    listening.dispose();
-    assert.strictEqual(folder.made(), 1, `a non-empty list of markers made ${folder.made()} folder watches, not one`);
+  test('a folder create whose folder holds no marker gives no look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => false);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/empty'));
+      await wait(150);
+      assert.strictEqual(calls.length, 0, `a folder create holding no marker gave ${calls.length} looks`);
+    } finally {
+      listening.dispose();
+    }
   });
 
   test('a folder create inside a node_modules or .git path is not offered to the marker test', async () => {
-    const markers = markerWatches();
-    const folder = folderWatch();
+    const watch = oneWatch();
     const calls: unknown[] = [];
     const offered: string[] = [];
-    const holdsMarker = (f: string) => { offered.push(f); return true; };
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook(calls) as never, () => ['/w/one'], 40, folder.watchFolders, holdsMarker);
+    const holdsMarker = async (p: string) => { offered.push(p); return true; };
+    const excluded = watcherExcluded({ '**/node_modules/*/**': true, '**/.git/objects/**': true });
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker, excluded);
     try {
-      folder.emitter.fire(vscode.Uri.file('/w/one/node_modules/pkg'));
-      folder.emitter.fire(vscode.Uri.file('/w/one/.git/objects'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/node_modules/pkg'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/.git/objects'));
       await wait(150);
       assert.deepStrictEqual(offered, [], 'a folder inside node_modules or .git was offered to the marker test');
       assert.strictEqual(calls.length, 0, 'a folder inside node_modules or .git gave a look');
@@ -268,78 +388,80 @@ suite('A folder created in the window is searched for the markers when the quiet
     }
   });
 
-  test('disposing the handoff stops the folder watch and the pending timer', async () => {
-    const markers = markerWatches();
-    const folder = folderWatch();
+  test('a create inside a folder the watcher excludes is not offered to the marker test, and gives no look', async () => {
+    const watch = oneWatch();
     const calls: unknown[] = [];
-    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], markers.watch, recordingLook(calls) as never, () => ['/w/one'], 40, folder.watchFolders, () => true);
-    folder.emitter.fire(vscode.Uri.file('/w/one/made'));
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return true; };
+    const excluded = watcherExcluded({ '**/node_modules/*/**': true, '**/.git/objects/**': true });
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker, excluded);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/node_modules/pkg'));
+      watch.emitter.fire(vscode.Uri.file('/w/one/.git/objects'));
+      await wait(150);
+      assert.deepStrictEqual(offered, [], 'a create the watcher excludes was offered to the marker test');
+      assert.strictEqual(calls.length, 0, 'a create the watcher excludes gave a look');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('the excluded predicate decides the arrival: a path the watcher excludes is dropped even when no hand-written rule would drop it', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const offered: string[] = [];
+    const holdsMarker = async (p: string) => { offered.push(p); return true; };
+    const excluded = watcherExcluded({ '**/build/**': true });
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, holdsMarker, excluded);
+    try {
+      watch.emitter.fire(vscode.Uri.file('/w/one/build/out'));
+      await wait(150);
+      assert.deepStrictEqual(offered, [], 'a create under build, which the watcher excludes, was offered to the marker test');
+    } finally {
+      listening.dispose();
+    }
+  });
+
+  test('a dispose during the quiet period stops the pending look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => true);
+    watch.emitter.fire(vscode.Uri.file('/w/one/made'));
     listening.dispose();
     await wait(150);
-    assert.strictEqual(calls.length, 0, 'a folder create fired before the dispose gave a look after it');
-    assert.strictEqual(folder.disposed(), 1, 'dispose did not stop the folder watch');
-  });
-});
-
-suite('folderHoldsMarker finds a marker under a folder made in the window', () => {
-  function tree(files: string[], dirs: string[] = []): string {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-holds-'));
-    for (const d of dirs) { fs.mkdirSync(path.join(root, d), { recursive: true }); }
-    for (const f of files) {
-      fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
-      fs.writeFileSync(path.join(root, f), '');
-    }
-    return root;
-  }
-
-  function withTree(files: string[], dirs: string[], run: (root: string) => void): void {
-    const root = tree(files, dirs);
-    try { run(root); } finally { fs.rmSync(root, { recursive: true, force: true }); }
-  }
-
-  test('a folder holding pom.xml at depth three is found for the glob **/pom.xml', () => {
-    withTree(['c/a/b/pom.xml'], [], root => {
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'c'), ['**/pom.xml']), true, 'pom.xml at depth three was not found');
-    });
+    assert.strictEqual(calls.length, 0, 'a create fired before the dispose gave a look after it');
+    assert.strictEqual(watch.disposed(), 1, 'dispose did not stop the watch');
   });
 
-  test('a folder holding src/main/java is found for the glob **/src/main/java, the created folder being its parent', () => {
-    withTree([], ['x/src/main/java'], root => {
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'x'), ['**/src/main/java']), true, 'src/main/java under the created folder was not found');
-    });
+  test('a dispose during the asynchronous decision gives no look', async () => {
+    const watch = oneWatch();
+    const calls: unknown[] = [];
+    const slowHolds = async () => { await wait(50); return true; };
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, slowHolds);
+    watch.emitter.fire(vscode.Uri.file('/w/one/made'));
+    await wait(60);
+    listening.dispose();
+    await wait(150);
+    assert.strictEqual(calls.length, 0, 'a look followed a dispose made during the decision');
   });
 
-  test('a file named xpom.xml does not match the glob **/pom.xml', () => {
-    withTree(['x/xpom.xml'], [], root => {
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'x'), ['**/pom.xml']), false, 'xpom.xml matched **/pom.xml');
-    });
-  });
-
-  test('a pom.xml that sits only inside node_modules is not found', () => {
-    withTree(['x/node_modules/pom.xml'], [], root => {
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'x'), ['**/pom.xml']), false, 'a pom.xml inside node_modules was found');
-    });
-  });
-
-  test('a path that is a file, or does not exist, holds no marker', () => {
-    withTree(['pom.xml'], [], root => {
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'pom.xml'), ['**/pom.xml']), false, 'a file was taken for a folder');
-      assert.strictEqual(folderHoldsMarker(path.join(root, 'missing'), ['**/pom.xml']), false, 'a path that does not exist held a marker');
-    });
+  test('the one watch is made once for a non-empty list of markers, and not at all for an empty list', () => {
+    const watch = oneWatch();
+    const listeningEmpty = handOnEveryProjectMarker({} as StudioStart, [], watch.watch, recordingLook([]) as never, () => ['/w/one'], 40);
+    listeningEmpty.dispose();
+    assert.strictEqual(watch.made(), 0, 'an empty list of markers made a watch');
+    const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml', '**/build.gradle'], watch.watch, recordingLook([]) as never, () => ['/w/one'], 40);
+    listening.dispose();
+    assert.strictEqual(watch.made(), 1, `a non-empty list of markers made ${watch.made()} watches, not one`);
   });
 });
 
 suite('A project marker that appears hands the window to the studio again', () => {
 	function watches() {
-		const emitters: vscode.EventEmitter<vscode.Uri>[] = [];
-		const made: string[] = [];
-		const watch = (marker: string) => {
-			made.push(marker);
-			const emitter = new vscode.EventEmitter<vscode.Uri>();
-			emitters.push(emitter);
-			return { onDidCreate: emitter.event, dispose() { emitter.dispose(); } };
-		};
-		return { emitters, made, watch };
+		const emitter = new vscode.EventEmitter<vscode.Uri>();
+		let made = 0;
+		const watch = () => { made++; return { onDidCreate: emitter.event, dispose() { emitter.dispose(); } }; };
+		return { emitter, watch, made: () => made };
 	}
 
 	function recordingLook(calls: { studio: unknown; folders: readonly string[]; ask: unknown }[]) {
@@ -352,13 +474,13 @@ suite('A project marker that appears hands the window to the studio again', () =
 	const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 	test('one pom.xml created in a folder of the window is handed once, with again and the window, after the quiet period', async () => {
-		const { emitters, watch } = watches();
+		const watch = watches();
 		const calls: { studio: unknown; folders: readonly string[]; ask: unknown }[] = [];
 		const studio = {} as StudioStart;
-		const listening = handOnEveryProjectMarker(studio, ['**/pom.xml'], watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+		const listening = handOnEveryProjectMarker(studio, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => true);
 		try {
-			assert.strictEqual(emitters.length, 1, 'no watcher was made for the marker');
-				emitters[0].fire(vscode.Uri.file('/w/one/pom.xml'));
+			assert.strictEqual(watch.made(), 1, 'no watch was made for the markers');
+			watch.emitter.fire(vscode.Uri.file('/w/one/pom.xml'));
 			await wait(10);
 			assert.strictEqual(calls.length, 0, 'the look ran before the quiet period ended');
 			await wait(150);
@@ -372,13 +494,12 @@ suite('A project marker that appears hands the window to the studio again', () =
 	});
 
 	test('twenty marker creates in a burst give one look', async () => {
-		const { emitters, watch } = watches();
+		const watch = watches();
 		const calls: { studio: unknown; folders: readonly string[]; ask: unknown }[] = [];
-		const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+		const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => true);
 		try {
-			assert.strictEqual(emitters.length, 1, 'no watcher was made for the marker');
-				for (let i = 0; i < 20; i++) {
-				emitters[0].fire(vscode.Uri.file(`/w/one/m${i}/pom.xml`));
+			for (let i = 0; i < 20; i++) {
+				watch.emitter.fire(vscode.Uri.file(`/w/one/m${i}/pom.xml`));
 				await wait(5);
 			}
 			await wait(150);
@@ -388,28 +509,151 @@ suite('A project marker that appears hands the window to the studio again', () =
 		}
 	});
 
-	test('a create on the watch of a listed glob gives a look: the glob alone selects what is watched', async () => {
-		const { emitters, watch } = watches();
+	test('a create that holds no marker gives no look: the decision is taken from the disk, not from the glob', async () => {
+		const watch = watches();
 		const calls: { studio: unknown; folders: readonly string[]; ask: unknown }[] = [];
-		const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+		const listening = handOnEveryProjectMarker({} as StudioStart, ['**/pom.xml'], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40, undefined, async () => false);
 		try {
-			assert.strictEqual(emitters.length, 1, 'no watcher was made for the marker');
-				emitters[0].fire(vscode.Uri.file('/w/one/Foo.java'));
+			watch.emitter.fire(vscode.Uri.file('/w/one/Foo.java'));
 			await wait(150);
-			assert.strictEqual(calls.length, 1, 'a create on the watch of a listed glob gave no look');
+			assert.strictEqual(calls.length, 0, 'a create that holds no marker gave a look');
 		} finally {
 			listening.dispose();
 		}
 	});
 
-	test('an empty list of markers makes no watcher at all', async () => {
-		const { made, watch } = watches();
+	test('an empty list of markers makes no watch at all', () => {
+		const watch = watches();
 		const calls: { studio: unknown; folders: readonly string[]; ask: unknown }[] = [];
-		const listening = handOnEveryProjectMarker({} as StudioStart, [], watch, recordingLook(calls) as never, () => ['/w/one'], 40);
+		const listening = handOnEveryProjectMarker({} as StudioStart, [], watch.watch, recordingLook(calls) as never, () => ['/w/one'], 40);
 		try {
-			assert.deepStrictEqual(made, [], 'a handoff without projectMarkers made a watcher');
+			assert.strictEqual(watch.made(), 0, 'a handoff without projectMarkers made a watch');
 		} finally {
 			listening.dispose();
 		}
 	});
+});
+
+suite('folderHoldsMarker finds a marker under a folder made in the window', () => {
+  function tree(files: string[], dirs: string[] = []): string {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-holds-'));
+    for (const d of dirs) { fs.mkdirSync(path.join(root, d), { recursive: true }); }
+    for (const f of files) {
+      fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+      fs.writeFileSync(path.join(root, f), '');
+    }
+    return root;
+  }
+
+  async function withTree(files: string[], dirs: string[], run: (root: string) => Promise<void>): Promise<void> {
+    const root = tree(files, dirs);
+    try { await run(root); } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
+
+  test('a folder holding pom.xml at depth three is found for the glob **/pom.xml', async () => {
+    await withTree(['c/a/b/pom.xml'], [], async root => {
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'c'), ['**/pom.xml']), true, 'pom.xml at depth three was not found');
+    });
+  });
+
+  test('a folder holding src/main/java is found for the glob **/src/main/java, the created folder being its parent', async () => {
+    await withTree([], ['x/src/main/java'], async root => {
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'x'), ['**/src/main/java']), true, 'src/main/java under the created folder was not found');
+    });
+  });
+
+  test('a file named xpom.xml does not match the glob **/pom.xml', async () => {
+    await withTree(['x/xpom.xml'], [], async root => {
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'x'), ['**/pom.xml']), false, 'xpom.xml matched **/pom.xml');
+    });
+  });
+
+  test('a pom.xml that sits only inside node_modules is not found', async () => {
+    await withTree(['x/node_modules/pom.xml'], [], async root => {
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'x'), ['**/pom.xml'], { excluded: watcherExcluded({ '**/node_modules/*/**': true }) }), false, 'a pom.xml inside node_modules was found');
+    });
+  });
+
+  function fakeTree(dirs: Record<string, { folders?: string[]; files?: string[] }>, broken: string[] = []) {
+    const reads: string[] = [];
+    const isFile = (p: string) => {
+      const parent = dirs[path.posix.dirname(p)];
+      return parent !== undefined && (parent.files ?? []).includes(path.posix.basename(p));
+    };
+    const io = {
+      stat: async (p: string) => {
+        if (dirs[p] !== undefined) { return { isDirectory: () => true }; }
+        if (isFile(p)) { return { isDirectory: () => false }; }
+        throw new Error(`ENOENT ${p}`);
+      },
+      readdir: async (p: string) => {
+        reads.push(p);
+        if (broken.includes(p)) { throw new Error(`EACCES ${p}`); }
+        const d = dirs[p];
+        if (d === undefined) { throw new Error(`ENOENT ${p}`); }
+        return [
+          ...(d.folders ?? []).map(name => ({ name, isDirectory: () => true })),
+          ...(d.files ?? []).map(name => ({ name, isDirectory: () => false })),
+        ];
+      },
+    };
+    return { io, reads };
+  }
+
+  test('a search of 20 000 empty files, past the budget, answers true and reads only a few folders', async () => {
+    const dirs: Record<string, { folders?: string[]; files?: string[] }> = { '/r': { folders: Array.from({ length: 400 }, (_, i) => `d${i}`) } };
+    for (let i = 0; i < 400; i++) { dirs[`/r/d${i}`] = { files: Array.from({ length: 50 }, (_, j) => `f${j}`) }; }
+    const { io, reads } = fakeTree(dirs);
+    const answer = await folderHoldsMarker('/r', ['**/pom.xml'], { io, budget: 1000, excluded: () => false });
+    assert.strictEqual(answer, true, 'a search past the budget did not answer that a look is safe');
+    assert.ok(reads.length < 40, `the search read ${reads.length} folders, not fewer than 40`);
+  });
+
+  test('a pom.xml listed at the top is found before any sub-folder is entered', async () => {
+    const dirs: Record<string, { folders?: string[]; files?: string[] }> = { '/r': { folders: Array.from({ length: 50 }, (_, i) => `d${i}`), files: ['pom.xml'] } };
+    for (let i = 0; i < 50; i++) { dirs[`/r/d${i}`] = {}; }
+    const { io, reads } = fakeTree(dirs);
+    const answer = await folderHoldsMarker('/r', ['**/pom.xml'], { io, excluded: () => false });
+    assert.strictEqual(answer, true, 'the pom.xml at the top was not found');
+    assert.strictEqual(reads.length, 1, `the search read ${reads.length} folders before the pom.xml, not one`);
+  });
+
+  test('a tree under the budget with no marker answers false, and a tree of exactly the budget answers true', async () => {
+    const small = fakeTree({ '/r': { files: Array.from({ length: 30 }, (_, i) => `x${i}.txt`) } });
+    assert.strictEqual(await folderHoldsMarker('/r', ['**/pom.xml'], { io: small.io, budget: 100, excluded: () => false }), false, 'a tree under the budget answered a look');
+    const exact = fakeTree({ '/r': { files: Array.from({ length: 100 }, (_, i) => `x${i}.txt`) } });
+    assert.strictEqual(await folderHoldsMarker('/r', ['**/pom.xml'], { io: exact.io, budget: 100, excluded: () => false }), true, 'a tree of exactly the budget did not answer a look');
+  });
+
+  test('watcherExcluded: only the patterns whose value is true exclude, a /** pattern also excludes its own folder', () => {
+    const excluded = watcherExcluded({ '**/node_modules/*/**': true, '**/target': true, '**/.hg/store/**': false });
+    assert.strictEqual(excluded('/w/one/node_modules/pkg/x.js'), true, 'a file under node_modules/pkg was not excluded');
+    assert.strictEqual(excluded('/w/one/node_modules/pkg'), true, 'the folder node_modules/pkg itself was not excluded');
+    assert.strictEqual(excluded('/w/one/a/b/target'), true, 'a target folder was not excluded');
+    assert.strictEqual(excluded('/w/one/a/targets'), false, 'targets was excluded by the pattern for target');
+    assert.strictEqual(excluded('/w/one/.hg/store/data'), false, 'a pattern with the value false excluded a path');
+    assert.strictEqual(excluded('/w/one/pom.xml'), false, 'pom.xml was excluded');
+  });
+
+  test('a pom.xml inside a folder the watcher excludes is not found, and one beside it is', async () => {
+    const excluded = watcherExcluded({ '**/target': true });
+    const inside = fakeTree({ '/r': { folders: ['x'] }, '/r/x': { folders: ['target'] }, '/r/x/target': { files: ['pom.xml'] } });
+    assert.strictEqual(await folderHoldsMarker('/r', ['**/pom.xml'], { io: inside.io, excluded }), false, 'a pom.xml inside an excluded folder was found');
+    const beside = fakeTree({ '/r': { folders: ['x'] }, '/r/x': { folders: ['sub'] }, '/r/x/sub': { files: ['pom.xml'] } });
+    assert.strictEqual(await folderHoldsMarker('/r', ['**/pom.xml'], { io: beside.io, excluded }), true, 'a pom.xml beside an excluded folder was not found');
+  });
+
+  test('a sub-folder that cannot be read is skipped, the search goes on, and a path that does not exist answers false', async () => {
+    const tree = fakeTree({ '/r': { folders: ['bad', 'good'] }, '/r/good': { files: ['pom.xml'] } }, ['/r/bad']);
+    assert.strictEqual(await folderHoldsMarker('/r', ['**/pom.xml'], { io: tree.io, excluded: () => false }), true, 'the search stopped at a folder it could not read');
+    assert.strictEqual(await folderHoldsMarker('/nope', ['**/pom.xml'], { io: tree.io, excluded: () => false }), false, 'a path that does not exist held a marker');
+  });
+
+  test('a file that is itself a marker holds it, and a file that is not one, or a path that does not exist, holds none', async () => {
+    await withTree(['pom.xml', 'notes.txt'], [], async root => {
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'pom.xml'), ['**/pom.xml']), true, 'a file that is a marker was not found');
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'notes.txt'), ['**/pom.xml']), false, 'a file that is no marker was found');
+      assert.strictEqual(await folderHoldsMarker(path.join(root, 'missing'), ['**/pom.xml']), false, 'a path that does not exist held a marker');
+    });
+  });
 });

@@ -85,6 +85,9 @@ export function windowFolders(): string[] {
   return editorFoldersOf((vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath));
 }
 
+/** The outcomes whose studio message has been shown, so the same outcome (the studio's cache hands it back) is not shown again. */
+const shownOutcomes = new WeakSet<StudioOutcome>();
+
 /**
  * At activation: reads the engine address from the agent setting and the studio from `jawataChat.studio`, hands the window's folders to the
  * studio when the setting carries `handoffDir` (the studio then says which engine this window uses, see {@link StudioStart.ensure}), and
@@ -93,10 +96,14 @@ export function windowFolders(): string[] {
  * engine's key: it is not written down here, only handed to whoever starts the agent.
  */
 export async function lookAfterStudio(studio: StudioStart, folders: readonly string[] = windowFolders(), write: (line: string) => void = log,
-  ask: Ask = { window: windowName() }): Promise<StudioOutcome> {
+  ask: Ask = { window: windowName() }, inform: (text: string) => void = text => { void vscode.window.showInformationMessage(text); }): Promise<StudioOutcome> {
   const config = vscode.workspace.getConfiguration('jawataChat');
   const outcome = await studio.ensure(addressOf(config.get<AgentConfigEntry>('agent')), config.get<StudioSetting>('studio'), folders, ask);
   write(`studio: ${outcome.kind}: ${outcome.why}`);
+  if (outcome.kind === 'ready' && outcome.message && !shownOutcomes.has(outcome)) {
+    shownOutcomes.add(outcome);
+    inform(`jawata chat: ${outcome.message}`);
+  }
   if (toldToThePerson(outcome)) { void vscode.window.showWarningMessage(`jawata chat: ${outcome.why}`); }
   return outcome;
 }

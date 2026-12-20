@@ -356,6 +356,42 @@ suite('The chat hands the window\'s folders to the studio', () => {
 			assert.strictEqual(outcome.projectMarkers, undefined);
 		});
 
+		test('a ready answer with a message: the outcome carries the message', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', message: 'Updated the jawata workspace proj.' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.strictEqual(outcome.message, 'Updated the jawata workspace proj.');
+		});
+
+		test('a ready outcome with a message is shown once as information', async () => {
+			const outcome: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' }, message: 'Updated the jawata workspace proj.' };
+			const shown: string[] = [];
+			await lookAfterStudio({ ensure: async () => outcome } as unknown as StudioStart, ['/w/one'], () => undefined, { window: 'w' }, text => { shown.push(text); });
+			assert.strictEqual(shown.length, 1, `shown: ${JSON.stringify(shown)}`);
+			assert.ok(shown[0].includes('Updated the jawata workspace proj.'), shown[0]);
+		});
+
+		test('the same ready outcome object is not shown a second time', async () => {
+			const outcome: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' }, message: 'Updated the jawata workspace proj.' };
+			const studio = { ensure: async () => outcome } as unknown as StudioStart;
+			const shown: string[] = [];
+			const inform = (text: string): void => { shown.push(text); };
+			await lookAfterStudio(studio, ['/w/one'], () => undefined, { window: 'w' }, inform);
+			await lookAfterStudio(studio, ['/w/one'], () => undefined, { window: 'w' }, inform);
+			assert.strictEqual(shown.length, 1, `shown after two looks: ${JSON.stringify(shown)}`);
+		});
+
+		test('a ready outcome with no message, or an empty one, shows nothing', async () => {
+			const bare: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' } };
+			const empty: StudioOutcome = { ...bare, message: '' };
+			for (const outcome of [bare, empty]) {
+				const shown: string[] = [];
+				await lookAfterStudio({ ensure: async () => outcome } as unknown as StudioStart, ['/w/one'], () => undefined, { window: 'w' }, text => { shown.push(text); });
+				assert.strictEqual(shown.length, 0, `shown: ${JSON.stringify(shown)}`);
+			}
+		});
+
 		/** Until the file holds other text or is gone. Read in one step: a file checked and then read can be removed in between by the fake studio. */
 	const untilChanged = async (file: string, text: string): Promise<void> => {
 		const end = Date.now() + 10000;

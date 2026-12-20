@@ -45,6 +45,8 @@ export interface StudioOutcome {
   readonly engine?: EngineAnswer;
   /** The project markers (such as pom.xml) the studio's answer named, when it answered `ready` with any. */
   readonly projectMarkers?: readonly string[];
+  /** The studio's word for the person, without the engine key, when it answered `ready` with one. */
+  readonly message?: string;
   /** What the studio's answer file said, when this window's folders were handed to it (`late`: no answer came in time, `gone`: the file went away while the studio was asking). */
   readonly handoff?: HandoffState | 'late' | 'unanswered';
   /** The person is told this outcome besides the log. */
@@ -402,6 +404,7 @@ export class StudioStart {
           kind: 'ready', handoff: 'ready', engine: { url: h.url, key: h.key },
           why: `The jawata studio runs ${h.workspace === '' ? 'a jawata workspace' : `the jawata workspace ${withoutKey(h.workspace, h.key)}`} for the folders of this window, and its engine is used for this window.`,
           ...(h.projectMarkers.length > 0 ? { projectMarkers: h.projectMarkers } : {}),
+          ...(message !== '' ? { message } : {}),
         };
       case 'failed':
         return this.goOn(address, { handoff: 'failed', warn: true, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true });

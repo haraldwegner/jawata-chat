@@ -23,7 +23,7 @@ import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
 import { ChosenModeState } from './host/ChosenModeState';
 import { nodePorts, StudioStart } from './studio';
-import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
+import { forgetWindow, handOnEveryFolderChange, handOnEveryProjectMarker, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
@@ -71,7 +71,13 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   // the engine's service must answer before an agent that talks to it is started: if it does not, the studio is started and waited for here,
   // in the background, and the first agent start waits for it (28h S21 (d))
   const studioStart = new StudioStart(nodePorts((text, job) => host.notifier.progress(text, job), undefined, text => { void vscode.window.showInformationMessage(`jawata chat: ${text}`); }));
-  host.agents.holdUntil(lookAfterStudio(studioStart));
+  const lookedAfter = lookAfterStudio(studioStart);
+  host.agents.holdUntil(lookedAfter);
+  void lookedAfter.then(outcome => {
+    if (outcome.projectMarkers !== undefined && outcome.projectMarkers.length > 0) {
+      context.subscriptions.push(handOnEveryProjectMarker(studioStart, outcome.projectMarkers));
+    }
+  });
   // a folder the window opens or closes later is handed too, so access follows the window without a restart (his word 2026-11-20)
   context.subscriptions.push(handOnEveryFolderChange(studioStart));
   // and when the window closes (the extension's disposables go with it), its folders are forgotten, so its agents stop reaching them

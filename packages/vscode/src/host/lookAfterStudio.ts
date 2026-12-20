@@ -27,6 +27,49 @@ export function handOnEveryFolderChange(
   });
 }
 
+/** One watch of one project marker: its create events, and the disposal that stops it. */
+export interface ProjectMarkerWatch {
+  readonly onDidCreate: vscode.Event<vscode.Uri>;
+  dispose(): void;
+}
+
+/**
+ * Hands the window to the studio again when a project marker (such as a pom.xml) is created in it, so a project made after the editor
+ * opened is reached at once. Only creates are watched; a create whose base name is not one of the markers is ignored. Creates within
+ * the quiet period restart one timer, and the look runs once when it fires, not awaited. The disposable stops every watch and the timer.
+ */
+export function handOnEveryProjectMarker(
+  studio: StudioStart,
+  markers: readonly string[],
+  watch: (marker: string) => ProjectMarkerWatch = (marker) => vscode.workspace.createFileSystemWatcher(`**/${marker}`, false, true, true),
+  look: (studio: StudioStart, folders: readonly string[], ask: Ask) => Promise<StudioOutcome> = (s, f, ask) => lookAfterStudio(s, f, log, ask),
+  folders: () => string[] = windowFolders,
+  quietMs = 1500,
+): vscode.Disposable {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watches = markers.map(marker => {
+    const one = watch(marker);
+    const listener = one.onDidCreate(uri => {
+      if (!markers.includes(basenameOf(uri.fsPath))) { return; }
+      if (timer !== undefined) { clearTimeout(timer); }
+      timer = setTimeout(() => {
+        timer = undefined;
+        const now = folders();
+        if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
+      }, quietMs);
+    });
+    return { one, listener };
+  });
+  return new vscode.Disposable(() => {
+    if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+    for (const w of watches) { w.listener.dispose(); w.one.dispose(); }
+  });
+}
+
+function basenameOf(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
 /** Tells the studio this window holds no folder any more (it closed, or its last folder went), so its agents stop reaching them. */
 export function forgetWindow(studio: StudioStart): Promise<void> {
   return studio.forget(vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio'), windowName());

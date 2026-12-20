@@ -43,6 +43,8 @@ export interface StudioOutcome {
   readonly why: string;
   /** Set when the studio answered `ready`: the address and key this window's agent and Java server use instead of the settings'. */
   readonly engine?: EngineAnswer;
+  /** The project markers (such as pom.xml) the studio's answer named, when it answered `ready` with any. */
+  readonly projectMarkers?: readonly string[];
   /** What the studio's answer file said, when this window's folders were handed to it (`late`: no answer came in time, `gone`: the file went away while the studio was asking). */
   readonly handoff?: HandoffState | 'late' | 'unanswered';
   /** The person is told this outcome besides the log. */
@@ -138,6 +140,7 @@ interface Handoff {
   readonly url: string;
   readonly key: string;
   readonly message: string;
+  readonly projectMarkers: readonly string[];
 }
 
 /** Reads the answer file's text; undefined when it is not a JSON object with one of the five states (a file half written is treated as not there yet). */
@@ -148,7 +151,8 @@ function handoffOfText(text: string): Handoff | undefined {
   const o = value as Record<string, unknown>;
   if (typeof o.state !== 'string' || !HANDOFF_STATES.includes(o.state)) { return undefined; }
   const text0 = (x: unknown): string => typeof x === 'string' ? x : '';
-  return { state: o.state as HandoffState, workspace: text0(o.workspace), url: text0(o.url), key: text0(o.key), message: text0(o.message) };
+  const markers = Array.isArray(o.projectMarkers) ? o.projectMarkers.filter((m): m is string => typeof m === 'string') : [];
+  return { state: o.state as HandoffState, workspace: text0(o.workspace), url: text0(o.url), key: text0(o.key), message: text0(o.message), projectMarkers: markers };
 }
 
 /**
@@ -397,6 +401,7 @@ export class StudioStart {
         return {
           kind: 'ready', handoff: 'ready', engine: { url: h.url, key: h.key },
           why: `The jawata studio runs ${h.workspace === '' ? 'a jawata workspace' : `the jawata workspace ${withoutKey(h.workspace, h.key)}`} for the folders of this window, and its engine is used for this window.`,
+          ...(h.projectMarkers.length > 0 ? { projectMarkers: h.projectMarkers } : {}),
         };
       case 'failed':
         return this.goOn(address, { handoff: 'failed', warn: true, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true });

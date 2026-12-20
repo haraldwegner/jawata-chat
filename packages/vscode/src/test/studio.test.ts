@@ -340,7 +340,23 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		assert.strictEqual(toldToThePerson(outcome), false);
 	});
 
-	/** Until the file holds other text or is gone. Read in one step: a file checked and then read can be removed in between by the fake studio. */
+	test('ready with projectMarkers: the outcome carries the markers the answer named', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.deepStrictEqual(outcome.projectMarkers, ['pom.xml']);
+		});
+
+		test('ready without projectMarkers: the outcome has no markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.strictEqual(outcome.projectMarkers, undefined);
+		});
+
+		/** Until the file holds other text or is gone. Read in one step: a file checked and then read can be removed in between by the fake studio. */
 	const untilChanged = async (file: string, text: string): Promise<void> => {
 		const end = Date.now() + 10000;
 		const current = (): string | undefined => { try { return fs.readFileSync(file, 'utf8'); } catch { return undefined; } };

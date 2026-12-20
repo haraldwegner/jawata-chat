@@ -32,8 +32,7 @@ suite('A project marker made in a real window gives one look of the studio', () 
     assert.strictEqual(count() - before, 1, `a pom.xml created in the window gave ${count() - before} looks, not one`);
   });
 
-  // OPEN (evidence C1 OPEN3): the editor's watcher gives no create for a tree made by mkdir -p inside the window, also with 500 ms before the files; skipped until the cause is known
-  test.skip('a project made in one go (mkdir -p, its pom.xml and a source file) gives exactly one look', async function () {
+  test('a project made in one go (mkdir -p, its pom.xml and a source file) gives exactly one look', async function () {
     this.timeout(30000);
     const before = count();
     const project = path.join(dir, 'made', 'x');

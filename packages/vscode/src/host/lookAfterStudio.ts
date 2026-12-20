@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { AgentConfigEntry } from '@jawata/chat-core';
 import { addressOf, editorFoldersOf, StudioStart, toldToThePerson, type Ask, type StudioOutcome, type StudioSetting } from '../studio';
 import { log } from '../utils/Logger';
@@ -43,10 +45,40 @@ export function createMarkerWatch(
 }
 
 /**
+ * Whether the folder, or anything under it to a depth of eight (not entering node_modules or .git), holds one of the markers. A marker is a glob
+ * of the form double star, slash, tail: an entry matches when its path, relative to the parent of the folder, equals the tail or ends with a slash
+ * and the tail. A marker without the double star matches by exact equality. Never throws: any file-system error answers false.
+ */
+export function folderHoldsMarker(folder: string, markers: readonly string[]): boolean {
+  try {
+    if (!fs.statSync(folder).isDirectory()) { return false; }
+    const base = path.dirname(folder);
+    const holds = (full: string): boolean => {
+      const rel = path.relative(base, full).split(path.sep).join('/');
+      return markers.some(marker => marker.startsWith('**/')
+        ? rel === marker.slice(3) || rel.endsWith('/' + marker.slice(3))
+        : rel === marker);
+    };
+    const walk = (dir: string, depth: number): boolean => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (holds(full)) { return true; }
+        if (entry.isDirectory() && depth < 8 && entry.name !== 'node_modules' && entry.name !== '.git' && walk(full, depth + 1)) { return true; }
+      }
+      return false;
+    };
+    return holds(folder) || walk(folder, 1);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Hands the window to the studio again when a project marker is created in it, so a project made after the editor opened is reached at once.
  * Each entry of the markers is a glob (the studio writes them so: a double star, a slash, then the file or folder name) and is watched as it is: the
  * glob alone selects what is watched, and a create on a watch gives a look. Creates within
- * the quiet period restart one timer, and the look runs once when it fires, not awaited. The disposable stops every watch and the timer.
+ * the quiet period restart one timer, and the look runs once when it fires, not awaited. A folder created in the window is searched for the markers
+ * when the quiet period runs out, because the editor's watcher gives only the folder's create for a tree made at once. The disposable stops every watch and the timer.
  */
 export function handOnEveryProjectMarker(
   studio: StudioStart,
@@ -55,23 +87,42 @@ export function handOnEveryProjectMarker(
   look: (studio: StudioStart, folders: readonly string[], ask: Ask) => Promise<StudioOutcome> = (s, f, ask) => lookAfterStudio(s, f, log, ask),
   folders: () => string[] = windowFolders,
   quietMs = 1500,
+  watchFolders: () => ProjectMarkerWatch = () => createMarkerWatch('**/*'),
+  holdsMarker: (folder: string, markers: readonly string[]) => boolean = folderHoldsMarker,
 ): vscode.Disposable {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let hit = false;
+  const pending = new Set<string>();
+  const restart = (): void => {
+    if (timer !== undefined) { clearTimeout(timer); }
+    timer = setTimeout(fire, quietMs);
+  };
+  function fire(): void {
+    timer = undefined;
+    const paths = [...pending];
+    const markerCreated = hit;
+    pending.clear();
+    hit = false;
+    if (!markerCreated && !paths.some(p => holdsMarker(p, markers))) { return; }
+    const now = folders();
+    if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
+  }
   const watches = markers.map(marker => {
     const one = watch(marker);
-    const listener = one.onDidCreate(() => {
-      if (timer !== undefined) { clearTimeout(timer); }
-      timer = setTimeout(() => {
-        timer = undefined;
-        const now = folders();
-        if (now.length > 0) { void look(studio, now, { again: true, window: windowName() }); }
-      }, quietMs);
-    });
+    const listener = one.onDidCreate(() => { hit = true; restart(); });
     return { one, listener };
+  });
+  const folderWatch = markers.length > 0 ? watchFolders() : undefined;
+  const folderListener = folderWatch?.onDidCreate(uri => {
+    if (uri.fsPath.split(/[\\/]/).some(segment => segment === 'node_modules' || segment === '.git')) { return; }
+    pending.add(uri.fsPath);
+    restart();
   });
   return new vscode.Disposable(() => {
     if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
     for (const w of watches) { w.listener.dispose(); w.one.dispose(); }
+    folderListener?.dispose();
+    folderWatch?.dispose();
   });
 }
 

@@ -339,7 +339,7 @@
           "document" : "",
           "documentMissing" : false,
           "documentStep" : "SPEC",
-          "lock" : "the spec of 28h-bugfixes cannot be signed: its raw → spec audit is not audited; /override 28h-bugfixes spec",
+          "lock" : "the spec of 28h-bugfixes cannot be signed: its raw → spec audit is not audited; hire the spec-auditor with audit={\"sprint\":\"28h-bugfixes\",\"gate\":\"RAW_SPEC\"}, or /override 28h-bugfixes spec",
           "state" : "NOT_STARTED"
         },
         {
@@ -373,7 +373,7 @@
           "document" : "",
           "documentMissing" : false,
           "documentStep" : "PLAN",
-          "lock" : "the plan of 28h-bugfixes cannot be approved: its spec → plan audit is not audited; /override 28h-bugfixes plan",
+          "lock" : "the plan of 28h-bugfixes cannot be approved: its spec → plan audit is not audited; hire the spec-auditor with audit={\"sprint\":\"28h-bugfixes\",\"gate\":\"SPEC_PLAN\"}, or /override 28h-bugfixes plan",
           "state" : "NOT_STARTED"
         }
       ],

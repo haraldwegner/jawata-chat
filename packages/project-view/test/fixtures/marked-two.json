@@ -225,7 +225,7 @@
           "document" : "",
           "documentMissing" : false,
           "documentStep" : "SPEC",
-          "lock" : "the spec of 28j cannot be signed: its raw → spec audit is not audited; /override 28j spec",
+          "lock" : "the spec of 28j cannot be signed: its raw → spec audit is not audited; hire the spec-auditor with audit={\"sprint\":\"28j\",\"gate\":\"RAW_SPEC\"}, or /override 28j spec",
           "state" : "NOT_STARTED"
         },
         {
@@ -259,7 +259,7 @@
           "document" : "",
           "documentMissing" : false,
           "documentStep" : "PLAN",
-          "lock" : "the plan of 28j cannot be approved: its spec → plan audit is not audited; /override 28j plan",
+          "lock" : "the plan of 28j cannot be approved: its spec → plan audit is not audited; hire the spec-auditor with audit={\"sprint\":\"28j\",\"gate\":\"SPEC_PLAN\"}, or /override 28j plan",
           "state" : "NOT_STARTED"
         }
       ],

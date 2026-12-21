@@ -52,7 +52,7 @@ async function mount(source) {
 
 const STATES = ['empty.json', 'marked-two.json', 'marked-three.json', 'stages-28h-bugfixes.json', 'release-waiting.json', 'single-paused.json'];
 // The element children a stage line may hold: the mark box (a label), and the roles the line draws; the row menu and an open question are left out.
-const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu', 'question']);
+const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu', 'question']);
 
 test('in every stage row of every fixture the line holds only the mark box and the line roles', async () => {
   for (const name of STATES) {

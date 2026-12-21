@@ -150,9 +150,9 @@ test('an audit with a file draws the audit-file button with the last segment, an
   } finally { w.unmount(); }
 });
 
-test('a stage row with an audit draws no stage-audit words in its menu (P17)', async () => {
+test('a stage row with an audit draws its audit state beside the checkpoint mark, not in its menu (P17, D19)', async () => {
   const stages = stagesOf(snap());
-  stages[2] = { ...stages[2], audit: audit({ state: 'missing', text: 'not audited', against: 'plan.md at 0123456789ab', hireId: null, round: null, file: 'R1-audit.md' }) };
+  stages[2] = { ...stages[2], checkpoint: stages[2].checkpoint || 'checkpoint 1', audit: audit({ state: 'missing', text: 'not audited', against: 'plan.md at 0123456789ab', hireId: null, round: null, file: 'R1-audit.md' }) };
   const { source } = stubSource(snap({ stages }));
   const v = await mount(source);
   try {
@@ -161,6 +161,9 @@ test('a stage row with an audit draws no stage-audit words in its menu (P17)', a
     assert.ok(row.querySelector('[data-role="stage-audit-against"]') === null, 'no stage-audit-against element');
     assert.ok(row.querySelector('[data-role="stage-audit-file"]') === null, 'no stage-audit-file element');
     assert.equal(row.querySelector('[data-role="row-menu"]')?.textContent.includes('not audited') ?? false, false, 'the audit words are not in the stage menu');
+    const drawn = row.querySelector('[data-role="checkpoint-audit"]');
+    assert.ok(drawn, 'the checkpoint row draws its audit beside the mark');
+    assert.equal(drawn.textContent, 'not audited');
   } finally { v.unmount(); }
 });
 
@@ -298,4 +301,74 @@ test('an old snapshot (the marked-two fixture without its audit and lock keys) d
       assert.equal(v.$(`[data-role="${role}"]`) === null, true, `no ${role}`);
     }
   } finally { v.unmount(); }
+});
+
+const WARN = 'color: var(--jc-warn, #b58900)';
+const UNAUDITED_TITLE = 'Audits that are missing, refused or of an older version. Open the documents to see which.';
+
+test('the folded Documents line counts its missing, refused and older audits right after the fold button, in the warning colour, outside the hidden list (D19)', async () => {
+  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'missing' }) }), phase('PLAN', { audit: audit({ state: 'refused' }) }), phase('AUDIT', { audit: audit({ state: 'signed' }) })] }));
+  const v = await mount(source);
+  try {
+    const fold = v.$('[data-role="fold-documents"]');
+    assert.equal(fold.textContent, '▸ Documents (3)', 'the fold button text is unchanged');
+    const count = fold.nextElementSibling;
+    assert.ok(count && count.getAttribute('data-role') === 'documents-unaudited', 'the count sits right after the fold button');
+    assert.equal(count.textContent, '2 not audited');
+    assert.ok((count.getAttribute('style') ?? '').includes(WARN), 'the count is in the warning colour');
+    assert.equal(count.getAttribute('title'), UNAUDITED_TITLE);
+    assert.equal(count.closest('ul[data-role="phases"]'), null, 'the count is not inside the hidden list');
+  } finally { v.unmount(); }
+});
+
+test('no document in a warning state draws no count beside the Documents fold button (a count of 0 draws nothing)', async () => {
+  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'signed' }) }), phase('PLAN', { audit: null })] }));
+  const v = await mount(source);
+  try {
+    assert.equal(v.$('[data-role="documents-unaudited"]'), null, 'no count element');
+    assert.equal(v.$('[data-role="fold-documents"]').textContent, '▸ Documents (2)', 'the fold button text is unchanged');
+  } finally { v.unmount(); }
+});
+
+test('a checkpoint row draws its audit state beside the checkpoint mark, in the warning colour only for the four warning states (D19)', async () => {
+  const warn = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
+  const plain = ['signed', 'imported', 'overridden'];
+  for (const word of [...warn, ...plain]) {
+    const stages = stagesOf(snap());
+    stages[2] = { ...stages[2], checkpoint: 'checkpoint 1', audit: audit({ state: word, text: 'not audited' }) };
+    const { source } = stubSource(snap({ stages }));
+    const v = await mount(source);
+    try {
+      const row = v.row('3');
+      const mark = row.querySelector('[data-role="checkpoint-mark"]');
+      assert.equal(mark.textContent, '◆ checkpoint 1', 'the mark text is unchanged');
+      const drawn = mark.nextElementSibling;
+      if (warn.includes(word)) {
+        assert.ok(drawn && drawn.getAttribute('data-role') === 'checkpoint-audit', `${word} draws the audit beside the mark`);
+        assert.equal(drawn.textContent, 'not audited');
+        assert.equal(drawn.getAttribute('data-audit-state'), word);
+        assert.equal(drawn.getAttribute('data-warning'), 'true', `${word} carries data-warning`);
+        assert.ok((drawn.getAttribute('style') ?? '').includes(WARN), `${word} carries the warning colour`);
+      } else {
+        assert.equal(row.querySelector('[data-role="checkpoint-audit"]'), null, `${word} draws no audit word beside the mark`);
+      }
+    } finally { v.unmount(); }
+  }
+});
+
+test('a stage with no checkpoint, or with no audit, draws no checkpoint-audit', async () => {
+  const noCheckpoint = stagesOf(snap());
+  noCheckpoint[2] = { ...noCheckpoint[2], checkpoint: '', audit: audit({ state: 'missing', text: 'not audited' }) };
+  const a = stubSource(snap({ stages: noCheckpoint }));
+  const v1 = await mount(a.source);
+  try {
+    assert.equal(v1.row('3').querySelector('[data-role="checkpoint-audit"]'), null, 'no checkpoint draws none');
+  } finally { v1.unmount(); }
+  const noAudit = stagesOf(snap());
+  noAudit[2] = { ...noAudit[2], checkpoint: 'checkpoint 1', audit: null };
+  const b = stubSource(snap({ stages: noAudit }));
+  const v2 = await mount(b.source);
+  try {
+    assert.equal(v2.row('3').querySelector('[data-role="checkpoint-audit"]'), null, 'no audit draws none');
+  } finally { v2.unmount(); }
 });

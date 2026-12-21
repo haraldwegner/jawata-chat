@@ -297,6 +297,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             <button type="button" data-role="fold-documents" aria-expanded={docsShown} onClick={() => toggleDocs(docsKey)}>
               {`${docsShown ? '▾' : '▸'} Documents (${sprint.documentSteps.length})`}
             </button>
+            {(() => {
+              const unaudited = sprint.documentSteps.filter(p => p.audit && WARNING_STATES.includes(p.audit.state)).length;
+              return unaudited > 0 ? <span data-role="documents-unaudited" style={WARNING_STYLE} title="Audits that are missing, refused or of an older version. Open the documents to see which.">{`${unaudited} not audited`}</span> : null;
+            })()}
             <ul data-role="phases" hidden={!docsShown}>
               {sprint.documentSteps.map(p => {
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
@@ -680,7 +684,8 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
       <span data-role="stage-id">{stage.id}</span>{' '}
       <span data-role="stage-title">{stage.title}</span>{' '}
       {typeof stage.noPlan === 'string' && stage.noPlan !== '' && <><span data-role="no-plan">{stage.noPlan}</span>{' '}</>}
-      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={`Ends in checkpoint ${stage.checkpoint}: audited before its release.`}>{`◆ ${stage.checkpoint}`}</span>}{' '}
+      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={`Ends in checkpoint ${stage.checkpoint}: audited before its release.`}>{`◆ ${stage.checkpoint}`}</span>}
+      {stage.checkpoint !== '' && stage.audit && WARNING_STATES.includes(stage.audit.state) && <span data-role="checkpoint-audit" data-audit-state={stage.audit.state} data-warning="true" style={WARNING_STYLE}>{stage.audit.text}</span>}{' '}
       <label title="Marked stages are worked, in order, when you press Run. The work stops at every step that is yours.">
         <input type="checkbox" data-role="mark" checked={stage.mark}
           onChange={() => onCommand({ name: stage.mark ? 'unmark' : 'mark', arguments: args })} />

@@ -514,6 +514,12 @@
           },
           "checkpoint" : "checkpoint 1",
           "id" : "1b",
+          "lock" : "Checkpoint checkpoint 1 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 1b to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 1",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28h-bugfixes"
+          },
           "mark" : false,
           "noPlan" : "28h-bugfixes 1b has no plan yet",
           "order" : 2,
@@ -693,6 +699,12 @@
           },
           "checkpoint" : "checkpoint 2",
           "id" : "2b_2",
+          "lock" : "Checkpoint checkpoint 2 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 2b_2 to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 2",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28h-bugfixes"
+          },
           "mark" : false,
           "noPlan" : "28h-bugfixes 2b_2 has no plan yet",
           "order" : 8,
@@ -787,6 +799,12 @@
           },
           "checkpoint" : "checkpoint 3",
           "id" : "2e",
+          "lock" : "Checkpoint checkpoint 3 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 2e to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 3",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28h-bugfixes"
+          },
           "mark" : false,
           "noPlan" : "28h-bugfixes 2e has no plan yet",
           "order" : 11,
@@ -848,6 +866,12 @@
           },
           "checkpoint" : "checkpoint 4",
           "id" : "4",
+          "lock" : "Checkpoint checkpoint 4 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 4 to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 4",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28h-bugfixes"
+          },
           "mark" : false,
           "noPlan" : "28h-bugfixes 4 has no plan yet",
           "order" : 13,

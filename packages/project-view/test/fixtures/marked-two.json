@@ -389,6 +389,12 @@
           },
           "checkpoint" : "checkpoint 1",
           "id" : "3",
+          "lock" : "Checkpoint checkpoint 1 of 28j waits for its audit: not audited. Type /override 28j checkpoint 3 to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 1",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28j"
+          },
           "mark" : false,
           "noPlan" : "28j 3 has no plan yet",
           "order" : 2,
@@ -450,6 +456,12 @@
           },
           "checkpoint" : "checkpoint 2",
           "id" : "5",
+          "lock" : "Checkpoint checkpoint 2 of 28j waits for its audit: not audited. Type /override 28j checkpoint 5 to let it through.",
+          "lockHire" : {
+            "checkpoint" : "checkpoint 2",
+            "gate" : "CHECKPOINT",
+            "sprint" : "28j"
+          },
           "mark" : false,
           "noPlan" : "28j 5 has no plan yet",
           "order" : 4,

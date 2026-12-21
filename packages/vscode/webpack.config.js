@@ -36,6 +36,8 @@ const extension = bundle({
   extensions: ['.ts', '.js'],
   extra: {
     output: { path: dist, filename: 'extension.js', libraryTarget: 'commonjs2' },
+    // a host module the plain tests compile alone names its sibling with the extension the compiled file has (`./realPlace.js`)
+    resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } },
     externals: { vscode: 'commonjs vscode' },
   },
 });

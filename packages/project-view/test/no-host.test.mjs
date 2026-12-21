@@ -25,7 +25,7 @@ test('the project page imports nothing but React and its own files', () => {
 
 test('the port names the two choosers, each optional, and neither mentions a host', () => {
   const port = sources.find(f => f.name === 'ProjectSource.ts').text;
-  assert.match(port, /choosePlansFolder\?\(\)\s*:\s*Promise<string \| null>/);
+  assert.match(port, /choosePlansFolder\?\(\)\s*:\s*Promise<PlansFolderAnswer \| null>/);
   assert.match(port, /chooseFile\?\(title: string\)\s*:\s*Promise<string \| null>/);
   assert.doesNotMatch(port, /\bvscode\b/i);
 });

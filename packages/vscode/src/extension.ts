@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 
 import { AGENT_KEY, createChat, type ChatController, type HostPorts, type SessionManager } from '@jawata/chat-core';
-import { createProjectSource } from '@jawata/project-view';
+import { createProjectSource, type PersonCommand } from '@jawata/project-view';
 import { ProjectViewProvider, registerProjectView } from './ui/ProjectViewProvider';
 import { connectsAtStart } from './startup';
 import { chatCommands } from './commands';
@@ -25,6 +25,11 @@ import { ChosenModeState } from './host/ChosenModeState';
 import { nodePorts, StudioStart } from './studio';
 import { forgetWindow, handOnEveryFolderChange, handOnEveryProjectMarkerOnce, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
+import { nameThePlansFolder, startSprint, useAsPlansFolder, type EntryDeps } from './host/plansFolderEntries';
+import { importExistingSprintsNow, readRefreshRunning, refreshProjectNow, type TitleBarDeps } from './host/titleBarCommands';
+import { PathMarksView, followMarks } from './host/pathMarks';
+import { listPlansFolderPaths } from './host/plansFolderPaths';
+import { createRecordWatcher } from './host/recordWatcher';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -118,8 +123,18 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   };
   const agentsPanel = new AgentsPanel(context.extensionUri, mountAgents);
 
-  // the project page's source: the window's one connection to the engine, through the chat's own sessions; a prompt goes to the chat, shown first
-  const choosers = createProjectChoosers(vscode.window, folder => launchWithPlansFolder(studioStart, folder));
+  // the project page's source: the window's one connection to the engine, through the chat's own sessions
+  // the plans folder the engine last named (set by the marks' follow below), read by the refresh
+  let plansFolderNow: string | null = null;
+  // what the right-click entries and the folder chooser need: the studio is told first, the engine second, the page last; the engine's command is read at call time
+  const entryDeps: EntryDeps = {
+    tellPage: answer => { projectSource.plansFolderAnswered?.(answer); },
+    confirm: (question, button) => Promise.resolve(vscode.window.showInformationMessage(question, { modal: true }, button)).then(chosen => chosen === button),
+    say: message => { void vscode.window.showInformationMessage(message); },
+    command: c => projectSource.command(c as PersonCommand),
+    tellStudio: folder => launchWithPlansFolder(studioStart, folder),
+  };
+  const choosers = createProjectChoosers(vscode.window, folder => nameThePlansFolder(entryDeps, folder));
   const projectSource = createProjectSource({
     choosePlansFolder: () => choosers.choosePlansFolder(),
     chooseFile: title => choosers.chooseFile(title),
@@ -127,9 +142,75 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     isConnected: () => sessionManager.isConnected(),
     activeSessionId: () => sessionManager.getActiveSessionId(),
     onSessionUpdate: listener => built.onSessionUpdate(listener),
-    prompt: text => { void showChat().then(() => chat.sendPrompt(text)); },
     open: file => { void openInEditor(file); },
   });
+
+  // the marks of the sprints in the Explorer's tree: the engine's report, drawn as file decorations; a change of the record file asks the engine again
+  const decorationChanged = new vscode.EventEmitter<vscode.Uri[]>();
+  const marksView = new PathMarksView(paths => decorationChanged.fire(paths.map(p => vscode.Uri.file(p))));
+  const marksRegistration = vscode.window.registerFileDecorationProvider({
+    onDidChangeFileDecorations: decorationChanged.event,
+    provideFileDecoration: uri => {
+      const d = marksView.decorationFor(uri.fsPath);
+      if (!d) { return undefined; }
+      const decoration = new vscode.FileDecoration(d.badge, d.tooltip, new vscode.ThemeColor(d.colour));
+      decoration.propagate = d.propagate;
+      return decoration;
+    },
+  });
+  const recordWatcher = createRecordWatcher({
+    watch: (file, onChange) => {
+      const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
+      w.onDidChange(onChange);
+      w.onDidCreate(onChange);
+      w.onDidDelete(onChange);
+      return w;
+    },
+    changed: () => projectSource.changed?.(),
+  });
+  // the paths the right-click entry Start a sprint shows on: the plans folder, its sub-folders and its documents, kept as the context list its `when` reads;
+  // renewed 500 ms after the last file or folder that came or went
+  const plansPaths = (() => {
+    let folder: string | null = null;
+    let started = false;
+    let watcher: vscode.FileSystemWatcher | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const publish = (): void => { void vscode.commands.executeCommand('setContext', 'jawataChat.plansFolderPaths', listPlansFolderPaths(folder)); };
+    const renew = (): void => { if (timer !== undefined) { clearTimeout(timer); } timer = setTimeout(publish, 500); };
+    return {
+      follow(next: string | null): void {
+        if (started && next === folder) { return; }
+        started = true;
+        folder = next;
+        watcher?.dispose();
+        watcher = undefined;
+        if (next !== null && next !== '') {
+          watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(next), '**'));
+          watcher.onDidCreate(renew);
+          watcher.onDidDelete(renew);
+        }
+        publish();
+      },
+      dispose(): void {
+        if (timer !== undefined) { clearTimeout(timer); }
+        watcher?.dispose();
+      },
+    };
+  })();
+  const marksFollowing = followMarks(projectSource, marksView, folder => { plansFolderNow = folder; recordWatcher.follow(folder); plansPaths.follow(folder); });
+  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths);
+
+  // the title bar's refresh and import actions (src/host/titleBarCommands.ts) over these deps; the context key follows the refresh state
+  const titleBarDeps: TitleBarDeps = {
+    plansFolder: () => plansFolderNow,
+    command: c => projectSource.command(c as PersonCommand),
+    confirm: entryDeps.confirm,
+    snapshot: () => projectSource.snapshot(),
+    setRefreshRunning: running => { void vscode.commands.executeCommand('setContext', 'jawataChat.refreshRunning', running); },
+  };
+  readRefreshRunning(titleBarDeps);
+  const offRefreshRunning = projectSource.onChanged(() => { readRefreshRunning(titleBarDeps); });
+  context.subscriptions.push({ dispose: () => offRefreshRunning() });
 
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
   void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
@@ -151,6 +232,17 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       VIEW_OF[place], new ChatWebviewProvider(context.extensionUri, host => (place === 'left' ? mountLeft(host) : pages.mount(place, host))), { webviewOptions: { retainContextWhenHidden: true } })),
     vscode.window.registerWebviewViewProvider('jawata-agents-view', new ChatWebviewProvider(context.extensionUri, mountAgents, 'agents'), { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('jawataChat.openAgentControl', () => agentsPanel.open()),
+    vscode.commands.registerCommand('jawataChat.startSprint', (uri?: vscode.Uri) => {
+      if (uri) { return startSprint(entryDeps, uri.fsPath); }
+      entryDeps.say('Right-click a document or a folder in the Explorer and choose Start a sprint.');
+    }),
+    vscode.commands.registerCommand('jawataChat.usePlansFolder', (uri?: vscode.Uri) => {
+      if (uri) { return useAsPlansFolder(entryDeps, uri.fsPath); }
+      entryDeps.say('Right-click a folder in the Explorer and choose Use as plans folder.');
+    }),
+    vscode.commands.registerCommand('jawataChat.refreshProject', () => refreshProjectNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.refreshProjectRunning', () => refreshProjectNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.importExistingSprints', () => importExistingSprintsNow(titleBarDeps)),
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),

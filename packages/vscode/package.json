@@ -197,10 +197,47 @@
       {
         "command": "jawataChat.openAgentControl",
         "title": "jawata chat: Open Agent Control in Editor"
+      },
+      {
+        "command": "jawataChat.startSprint",
+        "title": "Start a sprint"
+      },
+      {
+        "command": "jawataChat.usePlansFolder",
+        "title": "Use as plans folder"
+      },
+      {
+        "command": "jawataChat.refreshProject",
+        "title": "Ask main to bring the project status up to date",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "jawataChat.refreshProjectRunning",
+        "title": "Ask main to bring the project status up to date",
+        "icon": "$(sync~spin)"
+      },
+      {
+        "command": "jawataChat.importExistingSprints",
+        "title": "Import existing sprints…"
       }
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "jawataChat.refreshProject",
+          "when": "view == jawataChat.project && !jawataChat.refreshRunning",
+          "group": "navigation"
+        },
+        {
+          "command": "jawataChat.refreshProjectRunning",
+          "when": "view == jawataChat.project && jawataChat.refreshRunning",
+          "group": "navigation"
+        },
+        {
+          "command": "jawataChat.importExistingSprints",
+          "when": "view == jawataChat.project",
+          "group": "jawata@1"
+        },
         {
           "command": "jawataChat.closeSide",
           "when": "view == jawata-btw-view",
@@ -242,6 +279,40 @@
         {
           "command": "jawataChat.restartAgent",
           "when": "view =~ /^jawata-chat-view/"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "jawataChat.startSprint",
+          "when": "resourcePath in jawataChat.plansFolderPaths && (explorerResourceIsFolder || resourceExtname == .md)",
+          "group": "jawata@1"
+        },
+        {
+          "command": "jawataChat.usePlansFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "jawata@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "jawataChat.startSprint",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.usePlansFolder",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.refreshProject",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.refreshProjectRunning",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.importExistingSprints",
+          "when": "false"
         }
       ]
     },

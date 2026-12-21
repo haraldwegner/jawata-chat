@@ -33,9 +33,9 @@ const flush = () => act(async () => { await new Promise(resolve => setTimeout(re
 function everythingAsks() {
   const snap = structuredClone(fixture('release-waiting.json'));
   const open = snap.sprints[0];
-  for (const p of open.phases) { p.lock = null; }
-  open.phases.find(p => p.phase === 'SPEC').document = 'docs/SPEC.md';
-  open.phases.find(p => p.phase === 'PLAN').document = 'docs/PLAN.md';
+  for (const p of open.documentSteps) { p.lock = null; }
+  open.documentSteps.find(p => p.documentStep === 'SPEC').document = 'docs/SPEC.md';
+  open.documentSteps.find(p => p.documentStep === 'PLAN').document = 'docs/PLAN.md';
   const stage = open.stages[0];
   stage.mark = true;
   stage.checkpoint = 'C1';
@@ -48,11 +48,11 @@ function everythingAsks() {
   snap.notInTheRecordYet = {
     count: 1,
     plans: [],
-    sprints: [{ name: '28k', documents: { raw: '', brainstorm: '', spec: '/p/28k/spec.md', plan: '', design: '' }, stageCount: 3, progress: { passed: 1, entered: 4 }, unread: [] }],
+    sprints: [{ name: '28k', documents: { raw: '', brainstorm: '', spec: '/p/28k/spec.md', plan: '', design: '' }, stageCount: 3, progress: { passed: 1, entered: 4 }, unread: [], unplaced: [], phases: [], deliverables: [] }],
   };
   snap.waitingForYou = [
-    { kind: 'signOff', sprint: '28j', phase: 'SPEC' },
-    { kind: 'approvePlan', sprint: '28j', phase: 'PLAN' },
+    { kind: 'signOff', sprint: '28j', documentStep: 'SPEC' },
+    { kind: 'approvePlan', sprint: '28j', documentStep: 'PLAN' },
     { kind: 'release', sprint: '28j', stage: '1', state: 'ready' },
   ];
   return snap;
@@ -67,7 +67,6 @@ async function shown(snapshot) {
     root.render(createElement(ProjectView, {
       snapshot,
       onCommand: (command) => { sent.commands.push(command); },
-      onPrompt: (text) => { sent.prompts.push(text); },
       onOpen: () => {},
       onChooseFile: () => Promise.resolve('/p/audits/audit.md'),
     }));
@@ -98,24 +97,18 @@ const QUESTIONS = '[data-role="question"], [data-role="release-question"], [data
 
 /** Each question the page asks: its name, the button that opens it, and the words it asks with. */
 const ASKED = [
-  ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off SPEC of 28j?'],
-  ['Approve plan', v => v.sprint('28j').querySelector('[data-role="approve-plan"]'), 'Approve the plan of 28j?'],
-  ['Close sprint', v => v.sprint('28j').querySelector('[data-role="close-sprint"]'), 'Close 28j?'],
+  ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off the spec of 28j?'],
+  ['Close sprint, in the sprint ⋯', v => v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close 28j?'],
   ['Sign off import', v => v.sprint('28h').querySelector('[data-role="sign-import-sprint"]'), 'Sign off the import of 28h?'],
   ['Close plan', v => v.stage('28j', '1').querySelector('[data-role="close-plan"]'), 'Close plan the release of the page?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
-  ['Run the marked stages, in a row\'s menu', v => v.stage('28j', '1').querySelector('[data-role="row-run-marked"]'), 'Run the marked stages (1)?'],
-  ['Override… of the spec audit', v => v.phase('28j', 'SPEC').querySelector('[data-role="override"]'), 'Override the spec audit of 28j?'],
-  ['Override… of the plan audit', v => v.phase('28j', 'PLAN').querySelector('[data-role="override"]'), 'Override the plan audit of 28j?'],
-  ['Override… of a checkpoint audit', v => v.stage('28j', '1').querySelector('[data-role="override"]'), 'Override the checkpoint audit of 1 of 28j?'],
   ['Add audit from file… on the SPEC step', v => v.phase('28j', 'SPEC').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
   ['Add audit from file… on a stage\'s checkpoint', v => v.stage('28j', '1').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
   ['Import of a found sprint', v => v.$('[data-role="import-sprint"]'), 'Import 28k?'],
   ['Close sprint of a found sprint', v => v.$('[data-role="close-found-sprint"]'), 'Close 28k?'],
-  ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off SPEC of 28j?'],
+  ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off the spec of 28j?'],
   ['Approve plan in a waiting row', v => v.$('[data-role="waiting-approve-plan"]'), 'Approve the plan of 28j?'],
   ['Release… in a waiting row', v => v.waiting('ready to release').querySelector('button'), 'Release 28j 1?'],
-  ['Release… in the header\'s menu', v => v.$('[data-role="menu-release"]'), 'Release 28j 1?'],
   ['Remove stage', v => v.stage('28j', '1').querySelector('[data-role="remove-stage"]'), 'Confirm remove stage'],
 ];
 
@@ -140,10 +133,19 @@ for (const [name, opener, words] of ASKED) {
   });
 }
 
+test('the page draws no Approve plan in a sprint head and no header menu with Release… (P10, P3): both questions are asked in their waiting rows', async () => {
+  const v = await shown(everythingAsks());
+  try {
+    assert.ok(v.$('[data-role="approve-plan"]') === null, 'no Approve plan in a sprint head');
+    assert.ok(v.$('[data-role="menu-release"]') === null, 'no Release… in a header menu');
+    assert.ok(v.$('[data-role="header-menu"]') === null, 'no header menu');
+  } finally { v.dispose(); }
+});
+
 test('one question is open at a time: asking in another row moves it there', async () => {
   const v = await shown(everythingAsks());
   try {
-    await v.click(v.sprint('28j').querySelector('[data-role="close-sprint"]'));
+    await v.click(v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'));
     await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
     const open = v.$$('[data-role="question"]');
     assert.equal(open.length, 1, 'one question');

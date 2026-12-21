@@ -29,7 +29,6 @@ function stubSource(snapshot) {
     snapshot: () => Promise.resolve(snapshot),
     onChanged: () => () => {},
     command: () => Promise.resolve({ ok: true }),
-    prompt() {},
     open() {},
   };
 }
@@ -51,10 +50,10 @@ async function mount(snapshot) {
 // The marked-two fixture with the documentMissing field of the first sprint's phase rows set by the given function (undefined deletes it).
 const withMissing = (flagOf, documentOf) => {
   const snapshot = structuredClone(fixture('marked-two.json'));
-  for (const phase of snapshot.sprints[0].phases) {
-    const flag = flagOf(phase.phase);
+  for (const phase of snapshot.sprints[0].documentSteps) {
+    const flag = flagOf(phase.documentStep);
     if (flag === undefined) { delete phase.documentMissing; } else { phase.documentMissing = flag; }
-    if (documentOf) { phase.document = documentOf(phase.phase, phase.document); }
+    if (documentOf) { phase.document = documentOf(phase.documentStep, phase.document); }
   }
   return snapshot;
 };
@@ -92,10 +91,11 @@ test('with documentMissing false on every phase there is no mark and the words d
   } finally { v.unmount(); }
 });
 
-test('with the documentMissing field absent on every phase (an old snapshot) there is no mark and the words do not appear', async () => {
+test('with the documentMissing field absent on every phase (format 2 requires it, so the snapshot is refused) there is no mark, no phase row and the words do not appear', async () => {
   const v = await mount(withMissing(() => undefined));
   try {
     assert.equal(v.marks().length, 0, 'no mark is drawn');
+    assert.equal(v.container.querySelectorAll('[data-role="phase"]').length, 0, 'no phase row is drawn');
     assert.equal(v.text().includes('document missing'), false, 'the words are not on the page');
   } finally { v.unmount(); }
 });

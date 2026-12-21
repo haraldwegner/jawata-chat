@@ -53,7 +53,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Fake deps: request answers by the state's answer function; the subscription's listener is kept for firing. */
 function fakeDeps(over = {}) {
-  const log = { requests: [], prompts: [], opened: [], subscribes: 0, disposes: 0, updateListeners: [] };
+  const log = { requests: [], opened: [], subscribes: 0, disposes: 0, updateListeners: [] };
   const state = { connected: true, active: 'sess-1', answer: () => ({ ok: true }) };
   const deps = {
     request: async (method, params) => {
@@ -67,7 +67,6 @@ function fakeDeps(over = {}) {
       log.updateListeners.push(listener);
       return { dispose() { log.disposes++; } };
     },
-    prompt: text => { log.prompts.push(text); },
     open: p => { log.opened.push(p); },
     waitMs: 200,
     pollMs: 5,
@@ -135,6 +134,16 @@ describe('project plug', () => {
     assert.equal('arguments' in log.requests[0].params, false);
   });
 
+  it('a command without arguments is sent without an arguments key', async () => {
+    const { deps, log } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    assert.deepEqual(await src.command({ name: 'retry_push' }), { ok: true });
+    assert.deepEqual(log.requests[0], { method: '_jawata/project/command', params: { name: 'retry_push' } });
+    assert.equal('arguments' in log.requests[0].params, false);
+    await src.command({ name: 'mark', arguments: { sprint: 's', stage: '1' } });
+    assert.deepEqual(log.requests[1], { method: '_jawata/project/command', params: { name: 'mark', arguments: { sprint: 's', stage: '1' } } });
+  });
+
   it('command run with no active session answers refused without sending', async () => {
     const { deps, log, state } = fakeDeps();
     state.active = null;
@@ -149,6 +158,20 @@ describe('project plug', () => {
     const src = plug.createProjectSource(deps);
     assert.deepEqual(await src.command({ name: 'close_plan', arguments: { plan: 'P1' } }),
       { ok: false, refused: 'the record is closed' });
+  });
+
+  it('an engine answer with said and sprintsLeftBehind is passed on', async () => {
+    const { deps, state } = fakeDeps();
+    state.answer = () => ({ ok: true, said: 'S', sprintsLeftBehind: 2 });
+    const src = plug.createProjectSource(deps);
+    assert.deepEqual(await src.command({ name: 'run' }), { ok: true, said: 'S', sprintsLeftBehind: 2 });
+  });
+
+  it('an engine {ok:true} with no said keys gives exactly {ok:true}', async () => {
+    const { deps, state } = fakeDeps();
+    state.answer = () => ({ ok: true });
+    const src = plug.createProjectSource(deps);
+    assert.deepEqual(await src.command({ name: 'run' }), { ok: true });
   });
 
   it('a rejected request answers {ok:false, refused: its message}', async () => {
@@ -204,13 +227,27 @@ describe('project plug', () => {
     assert.equal(count, 0);
   });
 
-  it('prompt and open pass through to the host', () => {
+  it('open passes through to the host, and the plug has no prompt channel', () => {
     const { deps, log } = fakeDeps();
     const src = plug.createProjectSource(deps);
-    src.prompt('go on');
     src.open('/work/plan.md');
-    assert.deepEqual(log.prompts, ['go on']);
     assert.deepEqual(log.opened, ['/work/plan.md']);
+    assert.equal('prompt' in src, false);
+  });
+
+  it('plansFolderAnswered, which the host calls, tells every plans-folder listener the answer once; the unsubscribe stops only that listener', () => {
+    const { deps } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    const seen = [];
+    const stopFirst = src.onPlansFolderAnswer(answer => { seen.push(['first', answer]); });
+    src.onPlansFolderAnswer(answer => { seen.push(['second', answer]); });
+    const answer = { path: '/x/other-plans', refusal: 'a run is open' };
+    src.plansFolderAnswered(answer);
+    assert.deepEqual(seen, [['first', answer], ['second', answer]]);
+    stopFirst();
+    seen.length = 0;
+    src.plansFolderAnswered(answer);
+    assert.deepEqual(seen, [['second', answer]]);
   });
 
   it('a plug built without a chooser has neither choosePlansFolder nor chooseFile', () => {
@@ -218,6 +255,15 @@ describe('project plug', () => {
     const src = plug.createProjectSource(deps);
     assert.equal('choosePlansFolder' in src, false);
     assert.equal('chooseFile' in src, false);
+  });
+
+  it('choosePlansFolder answers the dep\'s answer unchanged: a path with no refusal, a path with a refusal, and null', async () => {
+    const answers = [{ path: '/p/plans', refusal: null }, { path: '/p/plans', refusal: 'a run exists' }, null];
+    for (const answer of answers) {
+      const { deps } = fakeDeps({ choosePlansFolder: async () => answer });
+      const src = plug.createProjectSource(deps);
+      assert.deepEqual(await src.choosePlansFolder(), answer);
+    }
   });
 
   it('with the choosers each is offered and answers the dep\'s answer unchanged, chooseFile passing its title', async () => {
@@ -231,5 +277,41 @@ describe('project plug', () => {
     assert.equal(await src.chooseFile('Pick'), '/notes.md');
     assert.equal(await src.chooseFile('Cancel me'), null);
     assert.deepEqual(titles, ['Pick', 'Cancel me']);
+  });
+
+  it('changed() calls every registered listener once', () => {
+    const { deps } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    let a = 0;
+    let b = 0;
+    src.onChanged(() => { a++; });
+    src.onChanged(() => { b++; });
+    src.changed();
+    assert.equal(a, 1);
+    assert.equal(b, 1);
+  });
+
+  it('changed() does not call a listener that has been unsubscribed', () => {
+    const { deps } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    let calls = 0;
+    const stop = src.onChanged(() => { calls++; });
+    stop();
+    src.changed();
+    assert.equal(calls, 0);
+  });
+
+  it('changed() with no listener does nothing and throws nothing', () => {
+    const { deps } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    assert.doesNotThrow(() => src.changed());
+  });
+
+  it('changed() sends no request to the engine by itself', () => {
+    const { deps, log } = fakeDeps();
+    const src = plug.createProjectSource(deps);
+    src.onChanged(() => {});
+    src.changed();
+    assert.equal(log.requests.length, 0);
   });
 });

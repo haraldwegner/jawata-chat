@@ -139,7 +139,7 @@ const RULES: Rule[] = [
   ['.hire-brief-label', 'color: var(--jc-quiet);'],
   ['.hire-refusal', 'grid-column: 2; margin-top: 1px;'],
   ['.hire-ended', 'grid-column: 2; margin-top: 1px;'],
-  ['.hire-cmd', 'font-family: var(--jc-mono, monospace); font-size: 0.9em; font-weight: 400; color: var(--jc-quiet);'],
+  ['.hire-cmd', 'font-family: var(--jc-host-mono, ui-monospace, monospace); font-size: 0.9em; font-weight: 400; color: var(--jc-quiet);'],
   ['.hire-task', 'display: flex; align-items: baseline; gap: 8px;'],
   ['.hire-task-words', 'min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
   ['.hire-new-task', 'flex: none; font-size: 0.85em; padding: 0 6px; border-radius: 8px; color: var(--jc-accent); border: 1px solid var(--jc-accent);'],
@@ -292,7 +292,7 @@ const RULES: Rule[] = [
   ['.side-thread', 'display: flex; flex-direction: column; gap: 4px; margin: 4px 8px; padding: 6px 8px; border: 1px solid var(--jc-edge); border-radius: 6px; background: var(--jc-raised); max-height: 40%;'],
   ['.side-thread.side-panel', 'flex: 1; min-height: 0; max-height: none; height: 100%; margin: 0; border: 0; border-radius: 0;'],
   ['.side-panel .side-entries', 'flex: 1;'],
-  ['.consult-agent', 'font-size: 11px; color: var(--jc-muted);'],
+  ['.consult-agent', 'font-size: 11px; color: var(--jc-quiet);'],
   // the quiet button; every button of the Jawata Project Manager's page is one, whatever class it has, so none there can keep the browser's look
   ['.tool-btn, .project-view button, .project-note button', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.tool-btn:hover, .project-view button:hover, .project-note button:hover', 'background: var(--jc-mine);'],

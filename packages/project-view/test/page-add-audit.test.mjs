@@ -40,7 +40,6 @@ function stubSource(snapshot, answers = []) {
       if (next instanceof Error) { return Promise.reject(next); }
       return Promise.resolve(next);
     },
-    prompt(text) { state.prompts.push(text); },
     open() {},
   };
   return { source, state };
@@ -65,7 +64,7 @@ async function mount(source) {
 
 const audit = (id, gate, checkpoint, round) => ({
   id, gate, checkpoint, round, verdict: 'SIGN_OFF', kind: 'hire', hireId: `hire-${id}`, file: null,
-  baseline: '', audited: '', counts: true, signedAt: null,
+  baseline: '', audited: '', counts: true, signedAt: null, awaitsSignature: false,
 });
 
 // The open sprint 28j of marked-two, with the audits the tests count from: one RAW_SPEC round 1, one SPEC_PLAN round 2, one CHECKPOINT

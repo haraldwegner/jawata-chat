@@ -34,7 +34,6 @@ function stubSource(snapshot) {
       return () => { state.listeners.delete(listener); };
     },
     command(command) { state.commands.push(command); return Promise.resolve({ ok: true }); },
-    prompt(text) { state.prompts.push(text); },
     open(path) { state.opened.push(path); },
   };
   const notify = () => { for (const listener of [...state.listeners]) { listener(); } };
@@ -62,15 +61,17 @@ async function mount(source) {
   };
 }
 
-test('Approve plan on a sprint sends approve_plan with that sprint', async () => {
+test('Approve plan of a sprint sends approve_plan with that sprint, from the Waiting-for-you row (the sprint head has none)', async () => {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0].name;
-  for (const p of snapshot.sprints[0].phases) { delete p.lock; } // the engine locks Approve plan in this fixture; the lock is pinned in audit-rows.test.mjs
+  for (const p of snapshot.sprints[0].documentSteps) { delete p.lock; } // the engine locks Approve plan in this fixture; the lock is pinned in audit-rows.test.mjs
+  snapshot.waitingForYou = [{ kind: 'approvePlan', sprint, documentStep: 'PLAN' }];
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
   try {
     const button = v.buttons('Approve plan');
-    assert.equal(button.length, 1, 'the sprint has one Approve plan button');
+    assert.equal(button.length, 1, 'the page has one Approve plan button, the waiting row\'s');
+    assert.ok(button[0].closest('[data-role="waiting-row"]') !== null, 'it is in the Waiting-for-you row');
     await v.click(button[0]);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint } }]);
@@ -80,10 +81,11 @@ test('Approve plan on a sprint sends approve_plan with that sprint', async () =>
 test('a phase with a document shows Sign off and Open, a phase with none shows neither; Sign off sends sign_off with that phase, Open opens the path and sends nothing', async () => {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0].name;
-  const phases = snapshot.sprints[0].phases;
+  const phases = snapshot.sprints[0].documentSteps;
   assert.equal(phases.length, 6, 'the fixture has six phases');
   phases.forEach(p => { p.document = ''; delete p.lock; }); // the engine locks Sign off in this fixture; the lock is pinned in audit-rows.test.mjs
-  phases.find(p => p.phase === 'SPEC').document = 'docs/SPEC.md';
+  phases.find(p => p.documentStep === 'SPEC').document = 'docs/SPEC.md';
+  snapshot.waitingForYou = [{ kind: 'signOff', sprint, documentStep: 'SPEC' }]; // Sign off is drawn on the document that waits for it
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
   try {
@@ -96,7 +98,7 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
     assert.equal(v.$$('[data-role="phase"]').filter(li => li.textContent.includes('Sign off')).length, 1, 'one phase in all has Sign off');
     await v.click(v.within(spec, 'Sign off')[0]);
     await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint, phase: 'SPEC' } }]);
+    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint, documentStep: 'SPEC' } }]);
     await v.click(v.within(spec, 'Open')[0]);
     assert.deepEqual(state.opened, ['docs/SPEC.md'], 'Open calls open with the path');
     assert.equal(state.commands.length, 1, 'Open sends no command');

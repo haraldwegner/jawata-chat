@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ProjectSource } from './ProjectSource.js';
-import type { PersonCommand, ProjectSnapshot } from './types.js';
+import type { PersonCommand, PlansFolderAnswer, ProjectSnapshot } from './types.js';
 import { formatOf, isProjectSnapshot } from './guard.js';
 import { ProjectView } from './ProjectView.js';
 
@@ -12,7 +12,7 @@ type PageState =
 
 function classify(value: unknown): PageState {
   const format = formatOf(value);
-  if (format !== null && format !== 1) { return { kind: 'mismatch', format }; }
+  if (format !== null && format !== 2) { return { kind: 'mismatch', format }; }
   if (!isProjectSnapshot(value)) { return { kind: 'failed', reason: 'the answer is not a project snapshot' }; }
   return { kind: 'ready', snapshot: value };
 }
@@ -37,7 +37,9 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
       (error: unknown) => { setNotice(`The command could not be sent: ${reasonOf(error)}`); },
     );
   };
-  const onPrompt = (text: string): void => { source.prompt(text); };
+  // The answer of a plans-folder move the host made itself (the right click), told through the source; the page holds the last one.
+  const [told, setTold] = useState<PlansFolderAnswer | null>(null);
+  useEffect(() => source.onPlansFolderAnswer?.(answer => { setTold(answer); }), [source]);
 
   useEffect(() => {
     let alive = true;
@@ -68,7 +70,7 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
         <ProjectView
           snapshot={state.snapshot}
           onCommand={onCommand}
-          onPrompt={onPrompt}
+          toldPlansFolder={told}
           onOpen={(path) => { source.open(path); }}
           onChoosePlansFolder={source.choosePlansFolder ? () => source.choosePlansFolder!().catch((error: unknown) => {
             setNotice(`The plans folder could not be chosen: ${reasonOf(error)}`);
@@ -80,12 +82,15 @@ export function ProjectPage({ source }: { source: ProjectSource }) {
     );
   }
   if (state.kind === 'mismatch') {
-    return <p className="project-note" role="alert">The page and the engine disagree on the snapshot format: the engine sent format {state.format}, the page reads format 1.</p>;
+    if (state.format === 1) {
+      return <p className="project-note" role="alert">This jawata is older than the chat: it sends snapshot format 1 and the chat reads format 2. Update jawata.</p>;
+    }
+    return <p className="project-note" role="alert">The page and the engine disagree on the snapshot format: the engine sent format {state.format}, the page reads format 2.</p>;
   }
   return (
     <div className="project-note" role="alert">
       <p>The project could not be read: {state.reason}</p>
-      <button type="button" onClick={() => { setState({ kind: 'loading' }); setAttempt(a => a + 1); }}>Try again</button>
+      <button type="button" title="Reads the project again. It changes nothing." onClick={() => { setState({ kind: 'loading' }); setAttempt(a => a + 1); }}>Read again</button>
     </div>
   );
 }

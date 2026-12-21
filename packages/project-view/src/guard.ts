@@ -1,12 +1,17 @@
-// The wire check of the engine's project snapshot (format 1, '## Snapshot format 1' of 1.4-evidence.md). A value that does not hold every key of the
+// The wire check of the engine's project snapshot (format 2, ProjectSnapshot.java FORMAT 2). A value that does not hold every key of the
 // format, with the type the format states, is refused: the page then shows nothing rather than a half-read record.
-// Accepted now: the format 1 keys; the optional additive keys of the project-manager shape (Part 5) when present, each checked for its type:
+// Format 2 requires: at the top fileNote and orders (rows id, kind, state, words, waits, withdrawable); on a sprint documentSteps (rows documentStep,
+// state, document, documentMissing; audit and lock when present), phases (his phases: name, plan, approved), deliverables and unplaced; on a stage its phase;
+// on a found sprint unplaced, phases and deliverables; on a waiting signOff or approvePlan row its documentStep. Also format 2: `marks` is an
+// array whose every row has a text path, a mark of the five words, a text meaning and a boolean propagate (a snapshot lacking marks is refused).
+// Accepted now: the format 2 keys; the optional additive keys of the project-manager shape (Part 5) when present, each checked for its type:
 // a sprint's standing (open | imported | closed, absent reads as open), cutFrom, unread and audits; an audit's kind, gate, verdict, hireId or file
 // (by kind), counts and signedAt; notInTheRecordYet.sprints with each found sprint's name, documents, stageCount, progress and unread. A field that
-// is absent is accepted, so an old snapshot (engine fixtures 1 to 5, with or without the new keys) still passes.
-// Also accepted, when present: a phase row's audit (an AuditState, or null) and lock (text, or null), and a stage row's audit (an AuditState, or
-// null). An AuditState needs its state word of the seven, text for text and against, file and hireId null or text, round null or a number,
-// and overridable as a boolean; a phase row that is not a record is accepted as before.
+// is absent is accepted.
+// Also accepted, when present: a document step row's audit (an AuditState, or null) and lock (text, or null), and a stage row's audit (an AuditState,
+// or null). An AuditState needs its state word of the seven, text for text and against, file and hireId null or text, round null or a number,
+// and overridable as a boolean. An audit row's awaitsSignature, a boolean, is required. The engine's orderWords, when present, is a record of the words of each order kind (IMPORT, STARTUP_DOCUMENT,
+// RELEASE as text, PHASES as rows of sprint and words); an absent orderWords is accepted.
 import type { ProjectSnapshot } from './types.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -34,16 +39,33 @@ function isPlan(v: unknown): boolean {
 
 function isStage(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isNumber(v.order) && isText(v.title) && isText(v.origin) && isText(v.checkpoint)
-    && typeof v.mark === 'boolean' && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
+    && typeof v.mark === 'boolean' && isText(v.phase) && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
-    && (v.audit === undefined || v.audit === null || isAuditState(v.audit));
+    && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
+    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'));
+}
+
+const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];
+const isNumberOrNull = (v: unknown): boolean => v === null || isNumber(v);
+const isTextOrNull = (v: unknown): boolean => v === null || isText(v);
+
+/** A progress row of a sprint (PM12): one of the four row words, text name and said, numbers passed and total, percent, changedAt and changedBy null or typed, stages a list of text. */
+function isProgressRow(v: unknown): boolean {
+  return isRecord(v) && oneOf(PROGRESS_ROWS)(v.row) && isText(v.name) && isText(v.said) && isNumber(v.passed) && isNumber(v.total)
+    && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt) && isNumberOrNull(v.changedBy) && isTextList(v.stages);
+}
+
+/** The whole of a sprint's progress (PM12). */
+function isProgressWhole(v: unknown): boolean {
+  return isRecord(v) && isNumber(v.passed) && isNumber(v.total) && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt)
+    && isNumberOrNull(v.changedBy) && isText(v.said);
 }
 
 /** An audit row (Part 5): kind decides which source key must be text; an absent or wrong-typed key is refused. */
 function isAudit(v: unknown): boolean {
   if (!isRecord(v) || !isText(v.id) || !oneOf(GATES)(v.gate) || !isText(v.checkpoint) || !isNumber(v.round)
     || !oneOf(VERDICTS)(v.verdict) || !oneOf(KINDS)(v.kind) || !isText(v.baseline) || !isText(v.audited)
-    || typeof v.counts !== 'boolean' || !(v.signedAt === null || isText(v.signedAt))) {
+    || typeof v.counts !== 'boolean' || !(v.signedAt === null || isText(v.signedAt)) || typeof v.awaitsSignature !== 'boolean') {
     return false;
   }
   if (v.kind === 'hire') { return isText(v.hireId); }
@@ -57,22 +79,51 @@ function isAuditState(v: unknown): boolean {
     && (v.round === null || isNumber(v.round)) && typeof v.overridable === 'boolean';
 }
 
-/** A phase row's audit and lock, when present: the audit an AuditState or null, the lock text or null. A row that is not a record is accepted as before. */
-function isPhaseRow(v: unknown): boolean {
-  if (!isRecord(v)) { return true; }
+/** A document step row (format 2): the step, its state and document as text, documentMissing a boolean; the audit an AuditState or null and the lock text or null when present. */
+function isDocumentStepRow(v: unknown): boolean {
+  if (!isRecord(v) || !isText(v.documentStep) || !isText(v.state) || !isText(v.document) || typeof v.documentMissing !== 'boolean') { return false; }
   if (v.audit !== undefined && v.audit !== null && !isAuditState(v.audit)) { return false; }
   return v.lock === undefined || v.lock === null || isText(v.lock);
 }
 
-/** A sprint: the format 1 keys, and each present new key with its type. An absent standing is accepted (it reads as open). */
+/** One of his phases: name and plan as text; approved a boolean on a sprint of the record, and a found sprint's phases carry none. */
+const isHisPhase = (withApproval: boolean) => (v: unknown): boolean =>
+  isRecord(v) && isText(v.name) && isText(v.plan) && (withApproval ? typeof v.approved === 'boolean' : v.approved === undefined || typeof v.approved === 'boolean');
+
+/** An order row (format 2): id, kind, state, words and waits as text, withdrawable a boolean. */
+function isOrder(v: unknown): boolean {
+  return isRecord(v) && isText(v.id) && isText(v.kind) && isText(v.state) && isText(v.words) && isText(v.waits) && typeof v.withdrawable === 'boolean';
+}
+
+/** A waiting row: a signOff row holds its documentStep, an approvePlan row its documentStep (and phase and reason as text when present); any other row is a release row. */
+function isWaitingRow(v: unknown): boolean {
+  if (!isRecord(v)) { return false; }
+  if (v.kind === 'signOff') { return isText(v.sprint) && isText(v.documentStep); }
+  if (v.kind === 'approvePlan') {
+    return isText(v.sprint) && isText(v.documentStep) && (v.phase === undefined || isText(v.phase)) && (v.reason === undefined || isText(v.reason));
+  }
+  if (v.kind === 'showstopper') {
+    return isText(v.sprint) && isText(v.id) && (v.stage === null || isText(v.stage)) && (v.documentStep === null || isText(v.documentStep))
+      && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && isText(v.step.phase)
+      && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
+      && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind));
+  }
+  return true;
+}
+
+/** A sprint: the format 2 keys, and each present optional key with its type. An absent standing is accepted (it reads as open). */
 function isSprint(v: unknown): boolean {
-  if (!isRecord(v) || !isText(v.name) || !Array.isArray(v.phases) || !v.phases.every(isPhaseRow) || !Array.isArray(v.stages) || !v.stages.every(isStage)) {
+  if (!isRecord(v) || !isText(v.name) || !Array.isArray(v.documentSteps) || !v.documentSteps.every(isDocumentStepRow)
+    || !Array.isArray(v.phases) || !v.phases.every(isHisPhase(true)) || !isTextList(v.deliverables) || !isTextList(v.unplaced)
+    || !Array.isArray(v.stages) || !v.stages.every(isStage)) {
     return false;
   }
   if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }
   if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
   if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
   if (v.audits !== undefined && !(Array.isArray(v.audits) && v.audits.every(isAudit))) { return false; }
+  if (v.progress !== undefined && !(Array.isArray(v.progress) && v.progress.every(isProgressRow))) { return false; }
+  if (v.whole !== undefined && !isProgressWhole(v.whole)) { return false; }
   return true;
 }
 
@@ -81,7 +132,7 @@ function isFoundSprint(v: unknown): boolean {
   return isRecord(v) && isText(v.name) && isRecord(v.documents)
     && ['raw', 'brainstorm', 'spec', 'plan', 'design'].every(k => isText((v.documents as Record<string, unknown>)[k]))
     && isNumber(v.stageCount) && isRecord(v.progress) && isNumber(v.progress.passed) && isNumber(v.progress.entered)
-    && isTextList(v.unread);
+    && isTextList(v.unread) && isTextList(v.unplaced) && Array.isArray(v.phases) && v.phases.every(isHisPhase(false)) && isTextList(v.deliverables);
 }
 
 /** notInTheRecordYet: count and plans as format 1 states them; sprints is optional, and when present each entry is a found sprint. */
@@ -91,13 +142,39 @@ function isNotInTheRecord(v: unknown): boolean {
   return true;
 }
 
-/** Whether a wire value is a format 1 project snapshot: the number 1, and every key of the format with its type. */
+/** Whether a wire value is a format 2 project snapshot: the number 2, and every key of the format with its type. */
 export function isProjectSnapshot(value: unknown): value is ProjectSnapshot {
-  if (formatOf(value) !== 1 || !isRecord(value)) { return false; }
-  return isText(value.fileState) && isRecord(value.pushState) && (value.plansFolder === null || isText(value.plansFolder))
+  if (formatOf(value) !== 2 || !isRecord(value)) { return false; }
+  return isText(value.fileState) && isText(value.fileNote) && isRecord(value.pushState) && (value.pushState.retry === undefined || typeof value.pushState.retry === 'boolean') && (value.plansFolder === null || isText(value.plansFolder))
     && Array.isArray(value.sprints) && value.sprints.every(isSprint)
-    && Array.isArray(value.releases) && Array.isArray(value.waitingForYou) && Array.isArray(value.closed)
-    && isNotInTheRecord(value.notInTheRecordYet) && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo);
+    && Array.isArray(value.releases) && Array.isArray(value.waitingForYou) && value.waitingForYou.every(isWaitingRow) && Array.isArray(value.closed)
+    && isNotInTheRecord(value.notInTheRecordYet) && Array.isArray(value.orders) && value.orders.every(isOrder)
+    && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo)
+    && Array.isArray(value.marks) && value.marks.every(isPathMark) && isOrderWords(value.orderWords)
+    && isRefreshState(value.refresh);
+}
+
+/** The engine's refresh: absent or null, or a record whose order is text and whose state is exactly waiting or running. */
+function isRefreshState(v: unknown): boolean {
+  return v === undefined || v === null || (isRecord(v) && isText(v.order) && (v.state === 'waiting' || v.state === 'running'));
+}
+
+/** The engine's orderWords, when present: a record whose IMPORT, STARTUP_DOCUMENT and RELEASE, when present, are text, and whose PHASES, when present, is an array of records with text sprint and words. */
+function isOrderWords(v: unknown): boolean {
+  if (v === undefined) { return true; }
+  if (!isRecord(v)) { return false; }
+  for (const key of ['IMPORT', 'STARTUP_DOCUMENT', 'RELEASE', 'REFRESH'] as const) {
+    if (v[key] !== undefined && !isText(v[key])) { return false; }
+  }
+  if (v.PHASES !== undefined && !(Array.isArray(v.PHASES) && v.PHASES.every(r => isRecord(r) && isText(r.sprint) && isText(r.words)))) { return false; }
+  return true;
+}
+
+const MARK_WORDS = ['REFUSED', 'WAITS', 'RUNNING', 'BREAK', 'DONE'];
+
+/** One mark row: a text path, one of the five mark words, a text meaning and a boolean propagate. */
+function isPathMark(v: unknown): boolean {
+  return isRecord(v) && isText(v.path) && oneOf(MARK_WORDS)(v.mark) && isText(v.meaning) && typeof v.propagate === 'boolean';
 }
 
 /** The engine's releaseWordBindsTo: absent or null, or a record whose sprint and stage are both text; anything else is refused. */

@@ -1,6 +1,6 @@
 // The project proxy: the project page's ProjectSource, answered over messages. The page in a webview cannot hold the host's source.
 import type { ProjectSource } from './ProjectSource.js';
-import type { CommandResult, PersonCommand, ProjectSnapshot } from './types.js';
+import type { CommandResult, PersonCommand, PlansFolderAnswer, ProjectSnapshot } from './types.js';
 import type { BridgeToPage, PageToBridge } from './project-bridge.js';
 
 /**
@@ -11,6 +11,7 @@ export function createProxySource(post: (message: PageToBridge) => void): { sour
   let nextId = 1;
   const waiting = new Map<number, (answer: BridgeToPage) => void>();
   const listeners = new Set<() => void>();
+  const answerListeners = new Set<(answer: PlansFolderAnswer) => void>();
 
   const source: ProjectSource = {
     snapshot(): Promise<ProjectSnapshot> {
@@ -39,11 +40,11 @@ export function createProxySource(post: (message: PageToBridge) => void): { sour
       });
     },
 
-    choosePlansFolder(): Promise<string | null> {
+    choosePlansFolder(): Promise<PlansFolderAnswer | null> {
       return new Promise(resolve => {
         const id = nextId++;
         waiting.set(id, answer => {
-          if (answer.type === 'chosen') { resolve(answer.path); }
+          if (answer.type === 'chosen') { resolve(answer.path as PlansFolderAnswer | null); }
         });
         post({ type: 'choosePlansFolder', id });
       });
@@ -53,18 +54,25 @@ export function createProxySource(post: (message: PageToBridge) => void): { sour
       return new Promise(resolve => {
         const id = nextId++;
         waiting.set(id, answer => {
-          if (answer.type === 'chosen') { resolve(answer.path); }
+          if (answer.type === 'chosen') { resolve(answer.path as string | null); }
         });
         post({ type: 'chooseFile', id, title });
       });
     },
 
-    prompt(text: string): void { post({ type: 'prompt', text }); },
-
     open(path: string): void { post({ type: 'open', path }); },
+
+    onPlansFolderAnswer(listener: (answer: PlansFolderAnswer) => void): () => void {
+      answerListeners.add(listener);
+      return () => { answerListeners.delete(listener); };
+    },
   };
 
   function receive(message: BridgeToPage): void {
+    if (message.type === 'plansFolderAnswer') {
+      for (const listener of [...answerListeners]) { listener(message.answer); }
+      return;
+    }
     if (message.type === 'changed') {
       for (const listener of [...listeners]) { listener(); }
       return;

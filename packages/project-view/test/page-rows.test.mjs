@@ -31,7 +31,6 @@ async function shown(snapshot, extra = {}) {
   const sent = { prompts: [], commands: [] };
   const props = {
     snapshot,
-    onPrompt: (text) => { sent.prompts.push(text); },
     onCommand: (command) => { sent.commands.push(command); },
     onOpen: () => {},
     onChooseFile: async () => null,
@@ -69,7 +68,7 @@ test('every stage bar is a drawn bar: a fill whose width is the percent, a progr
       assert.equal(bar.getAttribute('aria-valuemin'), '0', `stage ${stage.id} aria min`);
       assert.equal(bar.getAttribute('aria-valuemax'), String(stage.bar.entered), `stage ${stage.id} aria max`);
       assert.equal(bar.getAttribute('aria-valuenow'), String(stage.bar.passed), `stage ${stage.id} aria now`);
-      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered}`, `stage ${stage.id} title`);
+      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered} checks passed`, `stage ${stage.id} title`);
       assert.equal(row.querySelector('[data-role="bar-text"]'), null, `stage ${stage.id} has no bar-text element`);
       assert.equal(bar.textContent, '', `stage ${stage.id} bar holds no text`);
     }
@@ -93,13 +92,13 @@ test('a stage with checkpoint "checkpoint 1" draws one diamond mark with its tex
     const marks = row.querySelectorAll('[data-role="checkpoint-mark"]');
     assert.equal(marks.length, 1, 'one checkpoint mark');
     assert.equal(marks[0].textContent, '◆ checkpoint 1');
-    assert.equal(marks[0].getAttribute('title'), 'checkpoint 1');
+    assert.equal(marks[0].getAttribute('title'), 'Ends in checkpoint checkpoint 1: audited before its release.');
     const plain = v.$(`[data-role="stage-row"][data-stage-id="${withoutMark.id}"]`);
     assert.equal(plain.querySelectorAll('[data-role="checkpoint-mark"]').length, 0, 'an empty checkpoint draws no mark');
   } finally { v.dispose(); }
 });
 
-test('every stage row holds exactly one row menu with the summary ⋯; a marked row holds row-run-marked inside its menu, an unmarked row does not, and no row-run-marked is outside a menu', async () => {
+test('every stage row holds exactly one row menu with the summary ⋯ and one remove-stage entry, and no row-run-marked is drawn anywhere, marked rows included', async () => {
   const snapshot = fixture('marked-two.json');
   const v = await shown(snapshot);
   try {
@@ -108,14 +107,9 @@ test('every stage row holds exactly one row menu with the summary ⋯; a marked 
       assert.equal(menus.length, 1, `stage ${row.getAttribute('data-stage-id')} holds one row menu`);
       assert.equal(menus[0].tagName, 'DETAILS');
       assert.equal(menus[0].querySelector('summary').textContent, '⋯');
-      const stage = stagesOf(snapshot).find(s => s.id === row.getAttribute('data-stage-id'));
-      const inMenu = menus[0].querySelectorAll('[data-role="row-run-marked"]').length;
-      assert.equal(inMenu, stage.mark ? 1 : 0, `row-run-marked in the menu of stage ${stage.id} follows its mark`);
-      assert.equal(menus[0].querySelectorAll('[data-role="remove-stage"]').length, 1, `remove-stage is in the menu of stage ${stage.id}`);
+      assert.equal(menus[0].querySelectorAll('[data-role="remove-stage"]').length, 1, `remove-stage is in the menu of stage ${row.getAttribute('data-stage-id')}`);
     }
-    for (const button of v.$$('[data-role="row-run-marked"]')) {
-      assert.ok(button.closest('[data-role="row-menu"]'), 'every row-run-marked sits inside a row menu');
-    }
+    assert.equal(v.$$('[data-role="row-run-marked"]').length, 0, 'no row-run-marked is drawn anywhere on the page');
   } finally { v.dispose(); }
 });
 
@@ -137,41 +131,36 @@ test('each prompt-sending control has a title equal to the prompt it sends, and 
   // the empty page: Start a sprint, Import existing sprints…, Set up this project, New start-up document
   const empty = await shown(fixture('empty.json'));
   try {
-    for (const role of ['import-existing', 'set-up-project', 'new-startup-document']) {
-      const button = empty.$(`[data-role="${role}"]`);
-      const before = empty.sent.prompts.length;
-      act(() => { button.click(); });
-      assert.equal(empty.sent.prompts.length, before + 1, `${role} sends one prompt`);
-      assert.equal(button.getAttribute('title'), empty.sent.prompts[before], `${role} title is the prompt it sends`);
+    for (const role of ['import-existing', 'new-startup-document']) {
+      act(() => { empty.$(`[data-role="${role}"]`).click(); });
+      assert.equal(empty.sent.prompts.length, 0, `${role} sends no prompt`);
     }
-    const start = empty.$('[data-role="empty-start"] button');
-    const beforeStart = empty.sent.prompts.length;
-    act(() => { start.click(); });
-    assert.equal(start.getAttribute('title'), empty.sent.prompts[beforeStart], 'Start a sprint title is the prompt it sends');
   } finally { empty.dispose(); }
 
-  // the header menu: Import existing sprints…
-  const withBinds = await shown(fixture('marked-two.json'));
+  // the header draws no menu any more (P3): no Import existing sprints… and no Release… in it
+  const noMenu = await shown(fixture('marked-two.json'));
   try {
-    const menuImport = withBinds.$('[data-role="menu-import-existing"]');
-    const before = withBinds.sent.prompts.length;
-    act(() => { menuImport.click(); });
-    assert.equal(menuImport.getAttribute('title'), withBinds.sent.prompts[before], 'menu-import-existing title is the prompt it sends');
+    assert.ok(noMenu.$('[data-role="menu-import-existing"]') === null, 'no menu-import-existing');
+    assert.ok(noMenu.$('[data-role="menu-release"]') === null, 'no menu-release');
+  } finally { noMenu.dispose(); }
 
-    // the release question: Release… opens it, Confirm sends the release word
-    act(() => { withBinds.$('[data-role="menu-release"]').click(); });
-    const confirm = withBinds.$('[data-role="confirm-release"]');
-    const beforeRelease = withBinds.sent.prompts.length;
+  const withBinds = await shown(fixture('release-waiting.json'));
+  try {
+    // the release question: the Release… of the Waiting-for-you row opens it, Confirm sends the release word
+    const releaseButton = [...withBinds.$('[data-role="waiting-row"]').querySelectorAll('button')].find(b => b.textContent === 'Release…');
+    assert.ok(releaseButton, 'the waiting row holds Release…');
+    act(() => { releaseButton.click(); });
+    const confirm = withBinds.$('[data-role="confirm-question"]');
     act(() => { confirm.click(); });
-    assert.equal(withBinds.sent.prompts.length, beforeRelease + 1, 'Confirm sends one prompt');
-    assert.equal(confirm.getAttribute('title'), withBinds.sent.prompts[beforeRelease], 'confirm-release title is the release word it sends');
+    assert.equal(withBinds.sent.commands.at(-1).name, 'give_order', 'Confirm sends the give_order command');
+    assert.equal(withBinds.sent.prompts.length, 0, 'Confirm sends no prompt');
   } finally { withBinds.dispose(); }
 
-  // a command button: the release-yes control sends a command, so it has no title
+  // a command button: the release entry sends a command; its title is the release sentence (no engine reason in this fixture), not the prompt it sends
   const commands = await shown(fixture('marked-two.json'));
   try {
     const releaseYes = commands.$('[data-role="release-yes"]');
-    assert.equal(releaseYes.hasAttribute('title'), false, 'a command button has no title');
+    assert.equal(releaseYes.getAttribute('title'), 'Whether this stage ends in a release of its own. A run stops before every release.', 'the release entry carries its mouseover');
   } finally { commands.dispose(); }
 });
 
@@ -201,8 +190,9 @@ test('the stage rows are drawn by stage order, whatever the snapshot order, and 
   } finally { tiedView.dispose(); }
 });
 
+import { importedState } from './imported-state.mjs';
 test('the sprints are drawn by name ascending, the found sprints too, numerically, and the snapshot is not mutated', async () => {
-  const snapshot = fixture('import-found.json');
+  const snapshot = importedState();
   const before = JSON.stringify(snapshot);
   const reversed = structuredClone(snapshot);
   reversed.sprints.reverse();
@@ -225,7 +215,7 @@ test('the sprints are drawn by name ascending, the found sprints too, numericall
   } finally { numeric.dispose(); }
 
   // the found sprints by name
-  const found = structuredClone(fixture('import-found.json'));
+  const found = importedState();
   found.notInTheRecordYet.sprints.reverse();
   const foundView = await shown(found);
   try {

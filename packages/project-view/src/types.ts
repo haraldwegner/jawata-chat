@@ -1,9 +1,11 @@
-// The engine's project snapshot, format 1, as it is on the wire (ProjectSnapshot.java; '## Snapshot format 1' of 1.4-evidence.md).
+// The engine's project snapshot, format 2, as it is on the wire (ProjectSnapshot.java, FORMAT 2 and of(...)).
 // Every count and every state word is made by the engine: the page draws them and counts nothing itself.
 
 export interface ProjectSnapshot {
-  format: 1;
+  format: 2;
   fileState: string;
+  /** What the engine says of the record's file, in words; "none" when it has nothing to say. */
+  fileNote: string;
   pushState: PushState;
   plansFolder: string | null;
   sprints: Sprint[];
@@ -11,10 +13,35 @@ export interface ProjectSnapshot {
   waitingForYou: WaitingRow[];
   closed: ClosedEntry[];
   notInTheRecordYet: { count: number; plans: PlanRow[]; sprints?: FoundSprint[] };
+  /** The orders, oldest first. */
+  orders: OrderRow[];
   run: { chat: string | null; paused: boolean; mode: string };
   history: CommandEntry[];
   /** The stage the release word binds to, as the engine reports it; missing counts as null. */
   releaseWordBindsTo?: { sprint: string; stage: string } | null;
+  /** The words the engine writes for each kind of order, for the mouseover of the entry that gives that order. */
+  orderWords?: OrderWords;
+  /** The refresh order, when one waits or is in work; null when none; missing counts as null. */
+  refresh?: RefreshState | null;
+  /** The per-path marks the engine writes (PathMarks): one row per path that carries a mark. */
+  marks: PathMark[];
+}
+
+/** The folder chooser's answer: the folder the person chose, and, when the engine refused to move the record there at once, its reason. */
+export interface PlansFolderAnswer {
+  path: string;
+  refusal: string | null;
+}
+
+/** The five words of a path mark (the engine's PathMarks). */
+export type PathMarkWord = 'REFUSED' | 'WAITS' | 'RUNNING' | 'BREAK' | 'DONE';
+
+/** One row of the snapshot's `marks`: the path, its mark word, the sentence the mouseover shows, and whether the mark propagates to its parents. */
+export interface PathMark {
+  path: string;
+  mark: PathMarkWord;
+  meaning: string;
+  propagate: boolean;
 }
 
 export interface PushState {
@@ -23,11 +50,60 @@ export interface PushState {
   commit: string;
   /** The ISO instant of the last push; absent when the engine does not send it. */
   at?: string;
+  /** True only for a push git refused; absent reads as false. */
+  retry?: boolean;
+}
+
+/** The refresh order the engine reports: its text and whether it still waits or is in work. */
+interface RefreshState {
+  order: string;
+  state: 'waiting' | 'running';
+}
+
+/** The engine's words for each kind of order: IMPORT, STARTUP_DOCUMENT, RELEASE and REFRESH, and for PHASES one row per sprint. */
+interface OrderWords {
+  REFRESH?: string;
+  IMPORT?: string;
+  STARTUP_DOCUMENT?: string;
+  RELEASE?: string;
+  PHASES?: { sprint: string; words: string }[];
+}
+
+/** The kinds of order the person may give (the engine's Order.Kind). */
+export type OrderKind = 'RELEASE' | 'IMPORT' | 'STARTUP_DOCUMENT' | 'PHASES' | 'DECISION' | 'REFRESH';
+
+/** How far an order has got (the engine's Order.State). */
+type OrderState = 'WAITING' | 'OPEN' | 'USED' | 'ENDED';
+
+/** One order of the engine: its words, why it waits when it does (empty when it does not), and whether the person can withdraw it. */
+export interface OrderRow {
+  id: string;
+  kind: OrderKind;
+  state: OrderState;
+  words: string;
+  waits: string;
+  withdrawable: boolean;
+}
+
+/** The six document steps of a sprint (the engine's DocumentStep). */
+export type DocumentStepName = 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN';
+
+/** One of the person's phases of a sprint: its name, its plan document (empty when the sprint's plan holds its stages), and whether that plan is approved. */
+export interface HisPhaseRow {
+  name: string;
+  plan: string;
+  /** Sent on a sprint of the record; a found sprint's phases carry no approval. */
+  approved?: boolean;
 }
 
 export interface Sprint {
   name: string;
-  phases: PhaseRow[];
+  /** The document steps of the sprint, in the engine's order. */
+  documentSteps: DocumentStepRow[];
+  /** His phases of the sprint. */
+  phases: HisPhaseRow[];
+  deliverables: string[];
+  unplaced: string[];
   stages: Stage[];
   /** Missing counts as "open" (the page's reading; the engine always sends it from the new shape on). */
   standing?: SprintStanding;
@@ -37,6 +113,33 @@ export interface Sprint {
   unread?: string[];
   /** The audits of an open or imported sprint; a closed sprint carries none. */
   audits?: AuditRow[];
+  /** The progress rows of the sprint in the engine's order (deliverables, fixes, not placed, release); absent reads as none. */
+  progress?: ProgressRow[];
+  /** The sprint's whole, counted by the engine over all its steps; absent reads as none. */
+  whole?: ProgressWhole;
+}
+
+/** One progress row of a sprint (PM12): the engine's counts, its percent (null when the total is 0) and its sentence for the bar's mouseover. */
+interface ProgressRow {
+  row: 'deliverable' | 'fixes' | 'unplaced' | 'release';
+  name: string;
+  passed: number;
+  total: number;
+  percent: number | null;
+  changedAt: string | null;
+  changedBy: number | null;
+  said: string;
+  stages: string[];
+}
+
+/** The whole of a sprint's progress (PM12), counted by the engine. */
+export interface ProgressWhole {
+  passed: number;
+  total: number;
+  percent: number | null;
+  changedAt: string | null;
+  changedBy: number | null;
+  said: string;
 }
 
 /** The standing of a sprint in the record (Part 5 of the 28i R1.1 project-manager architecture). */
@@ -64,6 +167,8 @@ export interface AuditRow {
   audited: string;
   counts: boolean;
   signedAt: string | null;
+  /** Written by the engine: true for exactly the imported audits that await the person's signature; the page asks its sign-off question for those rows. */
+  awaitsSignature: boolean;
 }
 
 /** A sprint the plans folder holds but the record does not yet (notInTheRecordYet.sprints, Part 5). */
@@ -73,6 +178,9 @@ export interface FoundSprint {
   stageCount: number;
   progress: { passed: number; entered: number };
   unread: string[];
+  unplaced: string[];
+  phases: HisPhaseRow[];
+  deliverables: string[];
 }
 
 /** The state word of an audit row on the page (design D19): what the audit of one step reads now. */
@@ -95,16 +203,16 @@ export interface AuditState {
   overridable: boolean;
 }
 
-export interface PhaseRow {
-  phase: string;
+export interface DocumentStepRow {
+  documentStep: DocumentStepName;
   state: 'NOT_STARTED' | 'IN_PROGRESS' | 'DONE';
   document: string;
-  /** The audit of this phase (SPEC and PLAN); absent or null reads as "no audit". */
+  /** The audit of this step (SPEC and PLAN); absent or null reads as "no audit". */
   audit?: AuditState | null;
   /** The reason this step is refused, in the person's words; absent or null reads as "no lock" (the step is open). */
   lock?: string | null;
-  /** True when the phase names a document path whose file is not on disk; absent reads as false (an old snapshot has no field). */
-  documentMissing?: boolean;
+  /** True when the step names a document path whose file is not on disk. */
+  documentMissing: boolean;
 }
 
 export interface Stage {
@@ -114,12 +222,18 @@ export interface Stage {
   origin: string;
   checkpoint: string;
   mark: boolean;
+  /** The phase of his that holds the stage; empty when none does. */
+  phase: string;
   release: { advice: boolean; reason: string; choice: 'yes' | 'no' | null; row: boolean };
   bar: { passed: number; entered: number };
   running: boolean;
   plans: PlanRow[];
   /** The audit of this stage's checkpoint, when it has one; absent or null reads as "no audit". */
   audit?: AuditState | null;
+  /** The deliverable this stage serves (null when none) and whether it is a fix that rides along; absent reads as neither. */
+  serves?: { deliverable: string | null; fix: boolean };
+  /** The engine's sentence why the stage has no plan yet (null when an approved plan holds it); absent, null or empty draws nothing. */
+  noPlan?: string | null;
 }
 
 export interface PlanRow {
@@ -137,21 +251,47 @@ export interface ReleaseRow {
   state: 'ordered' | 'ready' | 'waiting';
 }
 
-/** A waiting row: a sign-off of a phase of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
-type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow;
+/** A waiting row: a sign-off of a document step of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
+type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow;
 
-/** A waiting row that asks the person to sign off one phase of a sprint. */
+/** One choice of a showstopper: its 0-based index as the engine sent it, its label, what it means, and whether it is an ORDER or an OVERRIDE. */
+interface ShowstopperChoice {
+  index: number;
+  label: string;
+  means: string;
+  kind: string;
+}
+
+/** A waiting row for a showstopper: the engine's words (watch, requirement, said, the choices) are drawn as they are. */
+interface ShowstopperRow {
+  kind: 'showstopper';
+  sprint: string;
+  id: string;
+  stage: string | null;
+  documentStep: string | null;
+  step: { gate: string; checkpoint: string; phase: string };
+  rounds: number;
+  watch: string;
+  requirement: string;
+  noErrorFound: boolean;
+  said: string;
+  choices: ShowstopperChoice[];
+}
+
+/** A waiting row that asks the person to sign off one document step of a sprint. */
 interface SignOffRow {
   kind: 'signOff';
   sprint: string;
-  phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN';
+  documentStep: DocumentStepName;
 }
 
-/** A waiting row that asks the person to approve the plan of a sprint. */
+/** A waiting row that asks the person to approve the plan of a sprint, or of one phase of his (then `phase` and `reason` are sent). */
 interface ApprovePlanRow {
   kind: 'approvePlan';
   sprint: string;
-  phase: 'PLAN';
+  documentStep: 'PLAN';
+  phase?: string;
+  reason?: string;
 }
 
 export interface ClosedEntry {
@@ -169,15 +309,23 @@ export interface CommandEntry {
 
 /** The person's commands, as the engine's record names them (ProjectRecord#route). */
 export type PersonCommand =
-  | { name: 'mark' | 'unmark' | 'release_yes' | 'release_no' | 'remove_stage'; arguments: { sprint: string; stage: string } }
-  | { name: 'approve_plan'; arguments: { sprint: string } }
-  | { name: 'sign_off'; arguments: { sprint: string; phase: 'BRAINSTORM' | 'SPEC' | 'AUDIT' | 'SIGN_OFF' | 'DESIGN' | 'PLAN' } }
+  /** His box on one stage, on one phase, or with neither on the whole sprint; a stage and a phase together the engine refuses. */
+  | { name: 'mark' | 'unmark'; arguments: { sprint: string; stage: string } | { sprint: string; phase: string } | { sprint: string } }
+  | { name: 'release_yes' | 'release_no' | 'remove_stage'; arguments: { sprint: string; stage: string } }
+  | { name: 'approve_plan'; arguments: { sprint: string; phase?: string } }
+  | { name: 'sign_off'; arguments: { sprint: string; documentStep: DocumentStepName } }
   | { name: 'close_plan'; arguments: { plan: string } }
+  | { name: 'use_plans_folder'; arguments: { path: string } }
+  | { name: 'start_sprint'; arguments: { document: string } }
+  | { name: 'give_order'; arguments: { kind: OrderKind; subject: string } }
+  | { name: 'withdraw_order'; arguments: { order: string } }
   | { name: 'import_sprint' | 'close_sprint' | 'sign_import'; arguments: { sprint: string } }
   | { name: 'add_audit_from_file'; arguments: { sprint: string; gate: AuditGate; checkpoint: string; file: string; round: number } }
   /** Override a refused step (D18); `stage` is the stage id, given for the checkpoint step only. */
   | { name: 'override'; arguments: { sprint: string; step: 'spec' | 'plan' | 'checkpoint'; stage?: string } }
-  | { name: 'run' };
+  | { name: 'run' }
+  | { name: 'retry_push' }
+  | { name: 'decide'; arguments: { sprint: string; showstopper: string; choice: number } };
 
 /** The engine's answer to a command: applied, or refused with the reason. */
-export type CommandResult = { ok: true } | { ok: false; refused: string };
+export type CommandResult = { ok: true; said?: string; sprintsLeftBehind?: number } | { ok: false; refused: string };

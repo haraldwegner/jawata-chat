@@ -304,7 +304,7 @@ test('an old snapshot (the marked-two fixture without its audit and lock keys) d
 });
 
 const WARN = 'color: var(--jc-warn, #b58900)';
-const UNAUDITED_TITLE = 'Audits that are missing, refused or of an older version. Open the documents to see which.';
+const UNAUDITED_TITLE = 'Audits that are missing, refused, of an older version, or imported and not yet signed. Open the documents to see which.';
 
 test('the folded Documents line counts its missing, refused and older audits right after the fold button, in the warning colour, outside the hidden list (D19)', async () => {
   const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'missing' }) }), phase('PLAN', { audit: audit({ state: 'refused' }) }), phase('AUDIT', { audit: audit({ state: 'signed' }) })] }));
@@ -314,10 +314,23 @@ test('the folded Documents line counts its missing, refused and older audits rig
     assert.equal(fold.textContent, '▸ Documents (3)', 'the fold button text is unchanged');
     const count = fold.nextElementSibling;
     assert.ok(count && count.getAttribute('data-role') === 'documents-unaudited', 'the count sits right after the fold button');
-    assert.equal(count.textContent, '2 not audited');
+    assert.equal(count.textContent, '2 without an accepted audit');
     assert.ok((count.getAttribute('style') ?? '').includes(WARN), 'the count is in the warning colour');
     assert.equal(count.getAttribute('title'), UNAUDITED_TITLE);
     assert.equal(count.closest('ul[data-role="phases"]'), null, 'the count is not inside the hidden list');
+  } finally { v.unmount(); }
+});
+
+test('the Documents count counts a row that is imported and not yet signed (D19, R2-6)', async () => {
+  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'importedUnsigned' }) }), phase('PLAN', { audit: audit({ state: 'signed' }) })] }));
+  const v = await mount(source);
+  try {
+    const fold = v.$('[data-role="fold-documents"]');
+    const count = fold.nextElementSibling;
+    assert.ok(count && count.getAttribute('data-role') === 'documents-unaudited', 'the count sits right after the fold button');
+    assert.equal(count.textContent, '1 without an accepted audit');
+    assert.ok((count.getAttribute('style') ?? '').includes(WARN), 'the count is in the warning colour');
+    assert.equal(count.getAttribute('title'), UNAUDITED_TITLE);
   } finally { v.unmount(); }
 });
 

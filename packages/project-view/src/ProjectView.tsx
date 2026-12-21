@@ -299,7 +299,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             </button>
             {(() => {
               const unaudited = sprint.documentSteps.filter(p => p.audit && WARNING_STATES.includes(p.audit.state)).length;
-              return unaudited > 0 ? <span data-role="documents-unaudited" style={WARNING_STYLE} title="Audits that are missing, refused or of an older version. Open the documents to see which.">{`${unaudited} not audited`}</span> : null;
+              return unaudited > 0 ? <span data-role="documents-unaudited" style={WARNING_STYLE} title="Audits that are missing, refused, of an older version, or imported and not yet signed. Open the documents to see which.">{`${unaudited} without an accepted audit`}</span> : null;
             })()}
             <ul data-role="phases" hidden={!docsShown}>
               {sprint.documentSteps.map(p => {

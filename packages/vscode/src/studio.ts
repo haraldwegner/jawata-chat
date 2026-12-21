@@ -39,7 +39,7 @@ export interface EngineAnswer {
 
 /** What came of looking after the studio. `why` is a sentence for the log and for the person; it never holds the engine's key or address. */
 export interface StudioOutcome {
-  readonly kind: 'answers' | 'started' | 'ready' | 'no-address' | 'bad-address' | 'no-studio-setting' | 'bad-studio-setting' | 'start-failed' | 'not-in-time';
+  readonly kind: 'answers' | 'started' | 'ready' | 'no-address' | 'bad-address' | 'no-studio-setting' | 'bad-studio-setting' | 'start-failed' | 'not-in-time' | 'other-workspace';
   readonly why: string;
   /** Set when the studio answered `ready`: the address and key this window's agent and Java server use instead of the settings'. */
   readonly engine?: EngineAnswer;
@@ -57,6 +57,8 @@ export interface StudioOutcome {
 export interface StudioPorts {
   /** Whether anything answers an HTTP request to the address: any status counts, a refusal or a timeout does not. */
   probe(baseUrl: string): Promise<boolean>;
+  /** Whether the service answers 401 or 403 to a request that carries the key: its engine belongs to another workspace. */
+  refused(baseUrl: string, key?: string): Promise<boolean>;
   /** Starts the program detached from this process, its standard streams ignored; settles once it is started, rejects if it cannot be. */
   start(command: string, args: readonly string[]): Promise<void>;
   now(): number;
@@ -90,6 +92,12 @@ export const POLL_MS = 1_000;
 /** The `JAWATA_URL` of the agent setting, trimmed; undefined when there is none. */
 export function addressOf(agent: { env?: Record<string, string> } | undefined): string | undefined {
   const value = agent?.env?.JAWATA_URL;
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/** The `JAWATA_KEY` of the agent setting, trimmed; undefined when there is none. */
+export function keyOf(agent: { env?: Record<string, string> } | undefined): string | undefined {
+  const value = agent?.env?.JAWATA_KEY;
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
@@ -200,6 +208,8 @@ export interface Ask {
   readonly again?: boolean;
   readonly window?: string;
   readonly plansFolder?: string;
+  /** The engine key of the agent setting (JAWATA_KEY), sent to the engine at the setting's address when asking whether it answers. */
+  readonly key?: string;
 }
 
 /** The environment of a program started for this window: the one given, with the engine's address and key put over `JAWATA_URL` and `JAWATA_KEY` when the studio gave an engine. */
@@ -212,7 +222,7 @@ export function toldToThePerson(outcome: StudioOutcome): boolean {
   return outcome.warn === true || TOLD.has(outcome.kind);
 }
 
-const TOLD: ReadonlySet<StudioOutcome['kind']> = new Set(['bad-address', 'no-studio-setting', 'bad-studio-setting', 'start-failed', 'not-in-time']);
+const TOLD: ReadonlySet<StudioOutcome['kind']> = new Set(['bad-address', 'no-studio-setting', 'bad-studio-setting', 'start-failed', 'not-in-time', 'other-workspace']);
 
 /** What is needed to hand a window's folders to the studio. */
 interface Plan {
@@ -222,6 +232,7 @@ interface Plan {
   readonly folders: readonly string[];
   readonly window?: string;
   readonly plansFolder?: string;
+  readonly key?: string;
 }
 
 /** What one look at the answer file came to. */
@@ -262,24 +273,27 @@ export class StudioStart {
    * address in the agent setting is asked, as it was before folders were handed over.
    */
   ensure(address: string | undefined, studio: StudioSetting | undefined, folders: readonly string[] = [], ask: Ask = {}): Promise<StudioOutcome> {
-    const plan = planOf(studio, folders, ask.window, ask.plansFolder);
-    const run = plan === undefined ? this.viaAddress(address, studio)
+    const plan = planOf(studio, folders, ask.window, ask.plansFolder, ask.key);
+    const run = plan === undefined ? this.viaAddress(address, studio, ask.key)
       : 'outcome' in plan ? Promise.resolve(plan.outcome)
         : this.viaHandoff(address, plan, ask.again === true);
     return run.catch((e: unknown): StudioOutcome => ({ kind: 'start-failed', why: `Looking after the studio failed: ${e instanceof Error ? e.message : String(e)}` }));
   }
 
-  private viaAddress(address: string | undefined, studio: StudioSetting | undefined): Promise<StudioOutcome> {
+  private viaAddress(address: string | undefined, studio: StudioSetting | undefined, key?: string): Promise<StudioOutcome> {
     if (address === undefined) {
       return Promise.resolve({ kind: 'no-address', why: 'There is no engine address (JAWATA_URL in the env of jawataChat.agent), so the chat does not look for the studio and goes on as it is.' });
     }
     const url = addressUrl(address);
     if (!url.ok) { return Promise.resolve(url.outcome); }
-    return this.run(url.value, studio);
+    return this.run(url.value, studio, key);
   }
 
-  private async run(address: string, setting: StudioSetting | undefined): Promise<StudioOutcome> {
-    if (await this.ports.probe(address)) { return { kind: 'answers', why: `The engine service answers at ${address}.` }; }
+  private async run(address: string, setting: StudioSetting | undefined, key?: string): Promise<StudioOutcome> {
+    if (await this.ports.probe(address)) {
+      const refusal = await this.refusal(address, key);
+      return refusal ?? { kind: 'answers', why: `The engine service answers at ${address}.` };
+    }
     const studio = studioOf(setting);
     if (!studio.ok) { return { kind: studio.outcome.kind, why: `The engine service does not answer at ${address}. ${studio.outcome.why}` }; }
     // Only a start that has really begun is kept: whoever finds one under way for this address waits for it and is told its outcome. The check
@@ -374,7 +388,7 @@ export class StudioStart {
     for (;;) {
       look = await this.ports.whileWaiting('Starting the jawata studio…', () => this.waitForAnswerFile(plan.file, before, launchedAt, deadline));
       if (look === 'late') {
-        return this.goOn(address, { handoff: 'late', warn: true, said: `The studio did not write its answer for this window's folders within ${HANDOFF_WAIT_MS / 1000} seconds.`, wait: false });
+        return this.goOn(address, { handoff: 'late', warn: true, said: `The studio did not write its answer for this window's folders within ${HANDOFF_WAIT_MS / 1000} seconds.`, wait: false }, plan.key);
       }
       if (look === 'closed') { return { kind: 'not-in-time', why: 'The window closed while the studio was answering.' }; }
       if (look.kind !== 'asking') { break; }
@@ -385,7 +399,7 @@ export class StudioStart {
       look = await this.waitForAsked(plan.file, before, launchedAt);
       if (look === 'closed') { return { kind: 'not-in-time', why: 'The window closed while the studio was asking.' }; }
       if (look === 'unanswered') {
-        return this.goOn(address, { handoff: 'unanswered', kind: 'not-in-time', said: `The studio was still asking whether to update a jawata workspace after ${ASKING_WAIT_MS / 60_000} minutes.`, wait: false });
+        return this.goOn(address, { handoff: 'unanswered', kind: 'not-in-time', said: `The studio was still asking whether to update a jawata workspace after ${ASKING_WAIT_MS / 60_000} minutes.`, wait: false }, plan.key);
       }
       // The file went away. The studio removes the old answer when a launch begins and writes nothing until its resident has answered, so this is
       // not an answer: the wait for the file begins again, with its two minutes counted from now.
@@ -393,10 +407,10 @@ export class StudioStart {
       deadline = this.ports.now() + HANDOFF_WAIT_MS;
     }
     if (look.kind !== 'answer') { return { kind: 'not-in-time', why: 'The studio\'s answer was not understood.' }; }
-    return this.outcomeOf(look.handoff, address);
+    return this.outcomeOf(look.handoff, address, plan.key);
   }
 
-  private outcomeOf(h: Handoff, address: string | undefined): Promise<StudioOutcome> | StudioOutcome {
+  private outcomeOf(h: Handoff, address: string | undefined, key?: string): Promise<StudioOutcome> | StudioOutcome {
     const message = withoutKey(h.message, h.key);
     switch (h.state) {
       case 'ready':
@@ -407,27 +421,36 @@ export class StudioStart {
           ...(message !== '' ? { message } : {}),
         };
       case 'failed':
-        return this.goOn(address, { handoff: 'failed', warn: true, projectMarkers: h.projectMarkers, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'failed', warn: true, projectMarkers: h.projectMarkers, said: `The jawata studio could not prepare a jawata workspace for the folders of this window.${said(message)}`, wait: true }, key);
       case 'declined':
-        return this.goOn(address, { handoff: 'declined', projectMarkers: h.projectMarkers, said: `The jawata studio asked and the update of its jawata workspace was declined.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'declined', projectMarkers: h.projectMarkers, said: `The jawata studio asked and the update of its jawata workspace was declined.${said(message)}`, wait: true }, key);
       default:
-        return this.goOn(address, { handoff: 'none', projectMarkers: h.projectMarkers, said: `The jawata studio has no jawata workspace for the folders of this window.${said(message)}`, wait: true });
+        return this.goOn(address, { handoff: 'none', projectMarkers: h.projectMarkers, said: `The jawata studio has no jawata workspace for the folders of this window.${said(message)}`, wait: true }, key);
     }
   }
 
   /** The engine of the agent setting, as before the folders were handed over: asked, and waited for when `wait` (the studio is not given a second two minutes after it already used one). */
-  private async goOn(address: string | undefined, why: { handoff: HandoffState | 'late' | 'unanswered'; said: string; warn?: boolean; kind?: StudioOutcome['kind']; wait: boolean; projectMarkers?: Handoff['projectMarkers'] }): Promise<StudioOutcome> {
-    const rest = await this.engineOfSetting(address, why.wait);
+  private async goOn(address: string | undefined, why: { handoff: HandoffState | 'late' | 'unanswered'; said: string; warn?: boolean; kind?: StudioOutcome['kind']; wait: boolean; projectMarkers?: Handoff['projectMarkers'] }, key?: string): Promise<StudioOutcome> {
+    const rest = await this.engineOfSetting(address, why.wait, key);
     return { ...rest, ...(why.kind === undefined ? {} : { kind: why.kind }), handoff: why.handoff, ...(why.projectMarkers !== undefined && why.projectMarkers.length > 0 ? { projectMarkers: why.projectMarkers } : {}),...(why.warn || rest.warn ? { warn: true } : {}), why: `${why.said} Going on with the engine address of the agent setting. ${rest.why}` };
   }
 
-  private async engineOfSetting(address: string | undefined, wait: boolean): Promise<StudioOutcome> {
+  private async engineOfSetting(address: string | undefined, wait: boolean, key?: string): Promise<StudioOutcome> {
     if (address === undefined) { return { kind: 'no-address', why: 'There is no engine address (JAWATA_URL in the agent or server setting).' }; }
     const url = addressUrl(address);
     if (!url.ok) { return url.outcome; }
-    if (await this.ports.probe(address)) { return { kind: 'answers', why: `The engine service answers at ${address}.` }; }
+    if (await this.ports.probe(address)) {
+      const refusal = await this.refusal(address, key);
+      return refusal ?? { kind: 'answers', why: `The engine service answers at ${address}.` };
+    }
     if (!wait) { return { kind: 'not-in-time', why: `The engine service does not answer at ${address}; going on without it.` }; }
     return this.waitForAnswer(address, 'The studio is running');
+  }
+
+  /** Whether the service at the address refused the window's key (401 or 403): then its engine belongs to another workspace, and that outcome is returned; otherwise undefined. */
+  private async refusal(address: string, key?: string): Promise<StudioOutcome | undefined> {
+    if (!(await this.ports.refused(address, key))) { return undefined; }
+    return { kind: 'other-workspace', warn: true, why: `This engine belongs to another workspace: the service at ${address} refused the key of this window, so the chat does not use it.` };
   }
 
   /** Until the answer file says something that ends the wait, or asks (then the person is the one waited for), or the `deadline` of a file that is not there is up. */
@@ -473,7 +496,7 @@ export class StudioStart {
 }
 
 /** The plan for handing folders to the studio, or the outcome that says why it cannot be (a setting that is wrong), or nothing when the setting and the window do not call for it. */
-function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
+function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string, key?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
   const dir = setting?.handoffDir;
   if (dir === undefined || folders.length === 0) { return undefined; }
   const studio = studioOf(setting);
@@ -481,7 +504,7 @@ function planOf(setting: StudioSetting | undefined, folders: readonly string[], 
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) {
     return { outcome: { kind: 'bad-studio-setting', why: 'The studio setting\'s handoffDir has to be an absolute folder; the studio is not started.' } };
   }
-  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined };
+  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined, key };
 }
 
 const REGISTER = Symbol.for('jawata.studio.startInProgress');
@@ -530,6 +553,16 @@ export function nodePorts(whileWaiting: StudioPorts['whileWaiting'], probeTimeou
     probe: baseUrl => new Promise<boolean>(resolve => {
       const client = baseUrl.startsWith('https:') ? https : http;
       const request = client.get(baseUrl, { timeout: probeTimeoutMs }, response => { response.resume(); resolve(true); });
+      request.on('timeout', () => { request.destroy(); resolve(false); });
+      request.on('error', () => { resolve(false); });
+    }),
+    refused: (baseUrl, key) => new Promise<boolean>(resolve => {
+      const client = baseUrl.startsWith('https:') ? https : http;
+      const headers = key === undefined ? {} : { Authorization: `Bearer ${key}` };
+      const request = client.get(baseUrl, { timeout: probeTimeoutMs, headers }, response => {
+        response.resume();
+        resolve(response.statusCode === 401 || response.statusCode === 403);
+      });
       request.on('timeout', () => { request.destroy(); resolve(false); });
       request.on('error', () => { resolve(false); });
     }),

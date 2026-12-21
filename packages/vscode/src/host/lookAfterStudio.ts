@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { AgentConfigEntry } from '@jawata/chat-core';
-import { addressOf, editorFoldersOf, StudioStart, toldToThePerson, type Ask, type StudioOutcome, type StudioSetting } from '../studio';
+import { addressOf, editorFoldersOf, keyOf, StudioStart, toldToThePerson, type Ask, type StudioOutcome, type StudioSetting } from '../studio';
 import { log } from '../utils/Logger';
 
 /** The name this editor window is known to the studio by, so it keeps one list of folders per window (audit 2026-11-20). */
@@ -317,7 +317,8 @@ const shownOutcomes = new WeakSet<StudioOutcome>();
 export async function lookAfterStudio(studio: StudioStart, folders: readonly string[] = windowFolders(), write: (line: string) => void = log,
   ask: Ask = { window: windowName() }, inform: (text: string) => void = text => { void vscode.window.showInformationMessage(text); }): Promise<StudioOutcome> {
   const config = vscode.workspace.getConfiguration('jawataChat');
-  const outcome = await studio.ensure(addressOf(config.get<AgentConfigEntry>('agent')), config.get<StudioSetting>('studio'), folders, ask);
+  const agent = config.get<AgentConfigEntry>('agent');
+  const outcome = await studio.ensure(addressOf(agent), config.get<StudioSetting>('studio'), folders, { ...ask, key: keyOf(agent) });
   write(`studio: ${outcome.kind}: ${outcome.why}`);
   if (outcome.kind === 'ready' && outcome.message && !shownOutcomes.has(outcome)) {
     shownOutcomes.add(outcome);

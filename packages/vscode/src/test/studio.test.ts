@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { AgentProcesses } from '../host/AgentProcesses';
 import { handOnEveryFolderChange, lookAfterStudio } from '../host/lookAfterStudio';
-import { addressOf, ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '../studio';
+import { addressOf, ASKING_WAIT_MS, editorFoldersOf, keyOf,HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '../studio';
 
 /** A server on a free local port that answers every request with `status`, or never answers; `port` is where it is (or will be). */
 class FakeService {
@@ -42,6 +42,7 @@ function ports(overrides: Partial<StudioPorts> = {}): FakePorts {
 		status: [],
 		slept: 0,
 		probe: real.probe,
+		refused: real.refused,
 		start: async (command, args) => { made.started.push([command, args]); },
 		now: () => t,
 		sleep: async (ms) => { t += ms; made.slept++; await new Promise<void>(resolve => setImmediate(resolve)); },
@@ -72,6 +73,13 @@ suite('The chat looks after the studio', () => {
 		assert.strictEqual(addressOf(undefined), undefined);
 	});
 
+	test('the key is the JAWATA_KEY of the agent setting, trimmed', () => {
+		assert.strictEqual(keyOf({ env: { JAWATA_KEY: ' k ' } }), 'k');
+		assert.strictEqual(keyOf({ env: {} }), undefined);
+		assert.strictEqual(keyOf({ env: { JAWATA_KEY: '  ' } }), undefined);
+		assert.strictEqual(keyOf(undefined), undefined);
+	});
+
 	test('any HTTP answer is an answer, a refusal and a service that says nothing are not', async () => {
 		const probe = nodePorts((_t, job) => job(), 300).probe;
 		for (const status of [200, 401, 404, 500]) {
@@ -83,10 +91,38 @@ suite('The chat looks after the studio', () => {
 
 	test('a service that answers is left alone: the studio is not started and nothing is shown', async () => {
 		const p = ports();
-		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio);
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(200)).address, studio);
 		assert.strictEqual(outcome.kind, 'answers');
 		assert.deepStrictEqual(p.started, []);
 		assert.deepStrictEqual(p.status, []);
+	});
+
+	test('a window with no folders does not take an engine of another workspace as its own', async () => {
+		const p = ports();
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio, [], {});
+		assert.notStrictEqual(outcome.kind, 'answers', outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
+	});
+
+	test('a key the engine refuses is told as belonging to another workspace', async () => {
+		const p = ports();
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio, [], {});
+		assert.strictEqual(toldToThePerson(outcome), true, outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
+	});
+
+	test('the key of the setting goes to the engine as a Bearer key: an engine that accepts it is taken, one that refuses it is not', async () => {
+		const server = http.createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer K1' ? 200 : 401; res.end('x'); });
+		const port = await FakeService.freePort();
+		await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
+		try {
+			const address = `http://127.0.0.1:${port}`;
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], { key: 'K1' })).kind, 'answers');
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], { key: 'K2' })).kind, 'other-workspace');
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], {})).kind, 'other-workspace');
+		} finally {
+			server.close();
+		}
 	});
 
 	test('a service that does not answer: the studio setting is run as written, a status shown, and the chat goes on when it answers', async () => {
@@ -500,6 +536,16 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		assert.strictEqual(second.handoff, 'unanswered');
 	});
 
+	test('a window with folders the studio has no workspace for does not take an engine of another workspace either', async () => {
+		const refusing = new FakeService(await FakeService.freePort(), 401);
+		await refusing.up();
+		cleanups.push(() => refusing.down());
+		const w = world([{ afterMs: 0, state: 'none', message: 'no jawata workspace here' }]);
+		const outcome = await new StudioStart(real(5), new Map()).ensure(refusing.address, w.setting, w.folders);
+		assert.notStrictEqual(outcome.kind, 'answers', outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
+	});
+
 	test('none: the setting\'s engine that answers within the two minutes is used, without a warning', async () => {
 		const late = new FakeService(await FakeService.freePort());
 		cleanups.push(() => late.down());
@@ -684,6 +730,26 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		p.start = async () => { throw new Error('must not be started'); };
 		assert.strictEqual((await new StudioStart(p, new Map()).ensure(service.address, { command: 'studio', args: ['--background'] }, ['/home/h/proj'])).kind, 'answers');
 		assert.strictEqual((await new StudioStart(p, new Map()).ensure(service.address, { command: 'studio', args: ['--background'], handoffDir: '/x' }, [])).kind, 'answers');
+	});
+
+	test('the agent setting\'s key is the one the engine is asked with', async () => {
+		const server = http.createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer K1' ? 200 : 401; res.end('x'); });
+		const port = await FakeService.freePort();
+		await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
+		cleanups.push(() => new Promise<void>(resolve => server.close(() => resolve())));
+		const config = vscode.workspace.getConfiguration('jawataChat');
+		const savedAgent = config.inspect('agent')?.globalValue;
+		cleanups.push(async () => { await config.update('agent', savedAgent, vscode.ConfigurationTarget.Global); });
+		const address = `http://127.0.0.1:${port}`;
+		await config.update('agent', { command: process.execPath, args: [], env: { JAWATA_URL: address, JAWATA_KEY: 'K1' } }, vscode.ConfigurationTarget.Global);
+		const accepted = await lookAfterStudio(new StudioStart(real(), new Map()), [], () => undefined);
+		assert.strictEqual(accepted.kind, 'answers', accepted.why);
+		await config.update('agent', { command: process.execPath, args: [], env: { JAWATA_URL: address, JAWATA_KEY: 'K2' } }, vscode.ConfigurationTarget.Global);
+		const lines: string[] = [];
+		const refused = await lookAfterStudio(new StudioStart(real(), new Map()), [], line => { lines.push(line); });
+		assert.strictEqual(refused.kind, 'other-workspace', refused.why);
+		assert.ok(lines.some(l => l.includes('belongs to another workspace')), lines.join('\n'));
+		assert.ok(!lines.join('\n').includes('K1') && !lines.join('\n').includes('K2'));
 	});
 
 	test('the engine of the answer reaches the agent\'s environment, over the setting\'s, and the key is in no log line', async function () {

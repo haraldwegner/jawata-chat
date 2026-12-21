@@ -3,6 +3,7 @@ import type { RequestPermissionRequest, RequestPermissionResponse, SessionConfig
 import type { ConversationFlow } from './conversation-flow.js';
 import { agentOf, PRINCIPAL_BRAIN_OPTION } from './last-conversation.js';
 import { MODE_OPTION } from './mode.js';
+import { permissionTitle } from './permission-title.js';
 import { AGENT_KEY, type HostPorts } from './ports.js';
 import type { ChatSessions, SessionEvents, SessionInfo } from './session-types.js';
 import type { AgentUpdates, UpdateListener } from './agent-updates.js';
@@ -812,7 +813,7 @@ export class ChatController {
    */
   private askPermission(request: RequestPermissionRequest): Promise<RequestPermissionResponse> {
     const diffs = (request.toolCall?.content ?? []).flatMap(c => (c.type === 'diff' ? [{ path: c.path, oldText: c.oldText, newText: c.newText }] : []));
-    const title = request.toolCall?.title ?? 'a request';
+    const title = permissionTitle(request);
     if (diffs.length === 0) {
       const allowing = request.options.find(o => o.kind === 'allow_once');
       if (!allowing) {

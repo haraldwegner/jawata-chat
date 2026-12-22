@@ -119,3 +119,21 @@ describe('StudioStart.ensure with the editor name', () => {
     }
   });
 });
+
+describe('editorNameOf with the pair a .code-workspace window sends', () => {
+  it('N1 name X (Workspace) with the workspace file /p/X.code-workspace gives X', () => {
+    assert.equal(studio.editorNameOf('X (Workspace)', '/p/X.code-workspace'), 'X');
+  });
+
+  it('N2 name my-project with no workspace file gives my-project', () => {
+    assert.equal(studio.editorNameOf('my-project', undefined), 'my-project');
+  });
+
+  it('N3 an empty name with the workspace file /a/b/proj.code-workspace gives proj', () => {
+    assert.equal(studio.editorNameOf('', '/a/b/proj.code-workspace'), 'proj');
+  });
+
+  it('N4 no name and no workspace file gives undefined', () => {
+    assert.equal(studio.editorNameOf(undefined, undefined), undefined);
+  });
+});

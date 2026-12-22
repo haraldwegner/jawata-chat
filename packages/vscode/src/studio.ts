@@ -204,15 +204,16 @@ export function launchArguments(args: readonly string[], folders: readonly strin
 }
 
 /**
- * The window's name as the studio is told it, derived from the two plain values the editor gives: the workspace's name when it is a
- * non-empty string; else the file name of the workspace file without its `.code-workspace` ending, when that is non-empty; else undefined.
+ * The window's name as the studio is told it, derived from the two plain values the editor gives: the file name of the workspace file
+ * without its `.code-workspace` ending, when it is a non-empty string and that is non-empty (a `.code-workspace` window's own name carries
+ * a " (Workspace)" suffix); else the workspace's name when it is a non-empty string; else undefined.
  */
 export function editorNameOf(name: string | undefined, workspaceFile: string | undefined): string | undefined {
-  if (typeof name === 'string' && name !== '') { return name; }
   if (typeof workspaceFile === 'string' && workspaceFile !== '') {
     const fromFile = path.basename(workspaceFile).replace(/\.code-workspace$/, '');
     if (fromFile !== '') { return fromFile; }
   }
+  if (typeof name === 'string' && name !== '') { return name; }
   return undefined;
 }
 

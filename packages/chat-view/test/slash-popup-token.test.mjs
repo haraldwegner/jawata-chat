@@ -192,3 +192,36 @@ test('a command whose group is none of command, seat, skill is listed under Othe
     assert.equal(kinds[kinds.length - 1], 'widget', `the label of the widget row is ${kinds[kinds.length - 1]}`);
   } finally { v.dispose(); }
 });
+
+test('after "fix this /ref" is picked to "fix this /refactor ", a visible hint element shows exactly "what to refactor"', async () => {
+  const v = await viewOn('R1');
+  try {
+    await ready(v);
+    await typeAt(v, 'fix this /ref', 13);
+    await v.key('Tab');
+    assert.equal(field(v).value, 'fix this /refactor ', `the field after the pick is "${field(v).value}"`);
+    assert.equal(v.$('.cmd-hint')?.textContent, 'what to refactor', `the visible hint is ${v.$('.cmd-hint') ? `"${v.$('.cmd-hint').textContent}"` : 'missing'}`);
+  } finally { v.dispose(); }
+});
+
+test('typing more text behind "/refactor" after the pick removes the visible hint element', async () => {
+  const v = await viewOn('R1');
+  try {
+    await ready(v);
+    await typeAt(v, 'fix this /ref', 13);
+    await v.key('Tab');
+    await typeAt(v, 'fix this /refactor the parser', 29);
+    assert.equal(v.$('.cmd-hint'), null, `the hint still shows after more text: "${v.$('.cmd-hint')?.textContent}"`);
+  } finally { v.dispose(); }
+});
+
+test('a word without a hint ("/memo") shows no hint element, and the list offers /memo before the blank is typed', async () => {
+  const v = await viewOn('R1');
+  try {
+    await ready(v);
+    await typeAt(v, 'fix /memo', 9);
+    assert.ok(listed(v).includes('/memo'), `the guard failed: the list at "fix /memo" is ${listed(v)}`);
+    await typeAt(v, 'fix /memo ', 10);
+    assert.equal(v.$('.cmd-hint'), null, `a word without a hint shows "${v.$('.cmd-hint')?.textContent}"`);
+  } finally { v.dispose(); }
+});

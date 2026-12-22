@@ -261,6 +261,7 @@ const RULES: Rule[] = [
   ['.cmd-name', 'flex: none; font-weight: 600;'],
   ['.cmd-desc', 'min-width: 0; color: var(--jc-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],
   ['.cmd-kind', 'color: var(--jc-quiet); font-size: 0.85em; flex-shrink: 0;'],
+  ['.cmd-hint', 'color: var(--jc-quiet); font-size: 0.85em;'],
   ['.queue', 'display: flex; flex-direction: column; gap: 2px; max-height: 6em; overflow-y: auto; padding: 4px 8px; border: 1px dashed var(--jc-edge); border-radius: 6px; color: var(--jc-quiet);'],
   ['.queued', 'display: flex; align-items: baseline; gap: 8px;'],
   ['.queued-text', 'flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;'],

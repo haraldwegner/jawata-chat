@@ -23,6 +23,19 @@ const groupOf = (command: { _meta?: unknown }): string => {
 };
 
 /**
+ * The input hint to show under the field for its last word: the text with its trailing blanks taken off, its last word counts only when
+ * it starts with "/" and is the first character of the text or follows a blank; the command of that name, when it has a non-empty input
+ * hint, answers the hint. Null when no such word is at the end, or its command has no hint.
+ */
+function hintOfTheLastWord(text: string, commands: readonly { name: string; input?: unknown }[]): string | null {
+  const match = /(^|\s)(\/\S*)$/.exec(text.replace(/\s+$/, ''));
+  if (!match) return null;
+  const cmd = commands.find(c => c.name === match[2].slice(1));
+  const hint = (cmd?.input as { hint?: unknown } | undefined)?.hint;
+  return typeof hint === 'string' && hint !== '' ? hint : null;
+}
+
+/**
  * Whether the characters at `a` and `b` of the field's text stand on the same line as the person sees it, wrapping included. A hidden
  * mirror of the field (`data-line-mirror`) copies how the field wraps and holds its text; the two characters are wrapped in spans and
  * their `offsetTop` is compared. A position outside the text is moved to the nearest character. It depends on the field's real CSS, so a
@@ -307,6 +320,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   };
 
   const placeholder = hint ?? (commands.length > 0 ? 'Type a message or / for commands...' : 'Type a message...');
+  const wordHint = hintOfTheLastWord(text, commands);
 
   return (
     <div className={'input-area' + (disabled ? ' disabled' : '')}>
@@ -372,6 +386,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
           onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
           onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}
           onKeyUp={e => setCaret(e.currentTarget.selectionStart)} onClick={e => setCaret(e.currentTarget.selectionStart)} />
+        {wordHint !== null ? <div className="cmd-hint">{wordHint}</div> : null}
       </div>
       <div className="input-send-row">
         {state.processing ? <button className="send-stop-btn stop" title="Stop the running answer (Esc)" onClick={() => send({ type: 'cancelTurn' })}>■ Stop</button> : null}

@@ -180,15 +180,15 @@ test('the list shows its headings Commands, Seats, Skills in that order, each ro
   } finally { v.dispose(); }
 });
 
-test('a command whose group is "utility" is listed under Other with the label "utility": the chat removes nothing', async () => {
+test('a command whose group is none of command, seat, skill is listed under Other with its own group word as its label: the chat adds and removes nothing', async () => {
   const v = await viewOn('R1');
   try {
-    await ready(v, [...COMMANDS, { name: 'compact', description: 'Compacts', _meta: { 'jawata/group': 'utility' } }]);
+    await ready(v, [...COMMANDS, { name: 'compact', description: 'Compacts', _meta: { 'jawata/group': 'widget' } }]);
     await typeAt(v, '/', 1);
     const headings = v.$$('.slash-popup-group').map(e => e.textContent);
     assert.ok(headings.includes('Other'), `the headings are ${JSON.stringify(headings)}`);
     assert.ok(listed(v).includes('/compact'), `the list is ${listed(v)}`);
     const kinds = v.$$('.slash-popup-item').map(row => row.querySelector('.cmd-kind')?.textContent ?? null);
-    assert.equal(kinds[kinds.length - 1], 'utility', `the label of the utility row is ${kinds[kinds.length - 1]}`);
+    assert.equal(kinds[kinds.length - 1], 'widget', `the label of the widget row is ${kinds[kinds.length - 1]}`);
   } finally { v.dispose(); }
 });

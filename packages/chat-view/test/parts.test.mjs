@@ -131,7 +131,7 @@ test('there is no context meter and no compaction offer, though the agent sends 
   }
 });
 
-test('R3: / lists the commands in three groups, seats, skills and utilities, in that order, each entry in the group the agent put it in', async () => {
+test('R3: / lists the commands in the groups the agent put them in, seats then skills (the recording holds no command), each entry in its group', async () => {
   const v = await viewOn('R3');
   try {
     await v.connect();
@@ -141,8 +141,8 @@ test('R3: / lists the commands in three groups, seats, skills and utilities, in 
     await v.settle(() => v.$('textarea').placeholder.includes('/') && !v.$('.send-stop-btn.stop'));
     const sent = notifications('R3', 'available_commands_update').at(-1).availableCommands;
     await v.type('/');
-    // the real engine's list (a Cursor principal) offers seats and skills and no utility, so the empty group is not drawn
-    assert.equal(sent.filter(c => c._meta?.['jawata/group'] === 'utility').length, 0, 'the recorded list holds no utility');
+    // the real engine's list (a Cursor principal) offers seats and skills and no command, so the empty group is not drawn
+    assert.equal(sent.filter(c => !['command', 'seat', 'skill'].includes(c._meta?.['jawata/group'])).length, 0, 'the recorded list holds no group outside command, seat, skill');
     assert.deepEqual(v.$$('.slash-popup-group').map(e => e.textContent), ['Seats', 'Skills']);
     const byGroup = { Seats: [], Skills: [] };
     let group = '';

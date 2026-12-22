@@ -3,6 +3,7 @@ import { MODE_OPTION, modeOf, type ViewIntent, type ViewState } from '@jawata/ch
 import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
+import { replaceToken, wordAtCaret } from './slash-word.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -12,9 +13,9 @@ const MAX_FIELD_HEIGHT = 240;
 
 /** The groups of the `/` list, in the order shown, with what each is. The agent says which group a command is in. */
 const GROUPS: { key: string; label: string; what: string }[] = [
+  { key: 'command', label: 'Commands', what: 'commands of the session itself: they act on or ask about this conversation' },
   { key: 'seat', label: 'Seats', what: 'jawata\'s engineering roles: each does one narrow job' },
   { key: 'skill', label: 'Skills', what: 'procedures the agent has been taught' },
-  { key: 'utility', label: 'Utilities', what: 'the agent\'s own commands for the session' },
 ];
 const groupOf = (command: { _meta?: unknown }): string => {
   const given = ((command._meta ?? {}) as Record<string, unknown>)['jawata/group'];
@@ -73,6 +74,10 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const typing = useRef('');
   /** A text brought back by the arrows puts the caret at its end once it is in the field. */
   const caretToEnd = useRef(false);
+  /** Where the caret stands in the field: the list is keyed on the word under it (28i W7). */
+  const [caret, setCaret] = useState(0);
+  /** A pick that wrote text puts the caret right after the inserted command word, once the field holds it. */
+  const caretAt = useRef<number | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   /** Whether the person has typed in this page: until then, the draft the core holds (from before a reload) is what the field takes. */
   const touched = useRef(false);
@@ -103,21 +108,26 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     el.style.height = 'auto';
     el.style.height = Math.min(el.scrollHeight, MAX_FIELD_HEIGHT) + 'px';
     if (caretToEnd.current) { caretToEnd.current = false; el.setSelectionRange(el.value.length, el.value.length); }
+    if (caretAt.current !== null) { el.setSelectionRange(caretAt.current, caretAt.current); caretAt.current = null; }
+    setCaret(el.selectionStart);
   }, [text]);
 
-  const typingCommand = text.startsWith('/') && !text.includes(' ');
+  // the word under the caret: the list is keyed on its token, not on the whole field (28i W7, R7, R8)
+  const slashWord = wordAtCaret(text, caret);
   const byButton = buttonOpen && !slashClosed;
-  // the / button's list is filtered by the first word of a text that starts with "/", and is every command for any other text
-  const wordAfterSlash = (text.startsWith('/') ? text.slice(1).split(' ')[0] : '').toLowerCase();
+  // the / button: the slash word at the caret, else the first word of a text that starts with "/", else no target (every command)
+  const buttonTarget = slashWord.token.startsWith('/') ? slashWord : (text.startsWith('/') ? wordAtCaret(text, 0) : null);
+  // the target a pick writes to: the button's, or (typing) the slash word under the caret
+  const target = byButton ? buttonTarget : (slashWord.token.startsWith('/') ? slashWord : null);
   const matching = commands.length === 0 || slashClosed ? []
-    : byButton ? commands.filter(c => c.name.toLowerCase().startsWith(wordAfterSlash))
-    : typingCommand ? commands.filter(c => c.name.toLowerCase().startsWith(text.slice(1).toLowerCase()))
+    : target ? commands.filter(c => c.name.toLowerCase().startsWith(target.token.slice(1).toLowerCase()))
+    : byButton ? commands
     : [];
   // grouped, in the order of the groups; within a group, in the order the agent sent them
   const order = [...GROUPS.map(g => g.key), 'other'];
   const filtered = [...matching].sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)));
   // 28h D57 (h): / in a session the agent sent no commands for says so in one sentence, instead of showing nothing
-  const noCommands = (text === '/' || byButton) && commands.length === 0 && !slashClosed && !!session;
+  const noCommands = (slashWord.token === '/' || byButton) && commands.length === 0 && !slashClosed && !!session;
   const slashOpen = filtered.length > 0 || noCommands;
   // Esc closes the list wherever the focus is, as the topmost open thing (his words, 2026-11-17 and 2026-11-18)
   useEscape(slashOpen, () => setSlashClosed(true));
@@ -190,6 +200,17 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     setButtonOpen(false);
     const cmd = commands.find(c => c.name === name);
     if (!cmd) { return; }
+    if (target) {
+      // only the target word is replaced: the text before and after it is kept as it is (28i W7)
+      const after = text.slice(target.start + target.token.length);
+      const onlyBlanks = text.slice(0, target.start).trim() === '' && after.trim() === '';
+      if (onlyBlanks && !cmd.input) { submit('/' + cmd.name); return; }
+      const word = '/' + cmd.name + (after === '' && cmd.input ? ' ' : '');
+      caretAt.current = target.start + word.length;
+      setText(replaceToken(text, target.start, target.token, word));
+      setHint(cmd.input ? (cmd.input as { hint?: string }).hint || 'Type input...' : null);
+      return;
+    }
     // a sentence in the field stays after the command: for "/ref some words" the first word is replaced, what follows it is kept
     const sentence = (text.startsWith('/') ? text.slice(1).replace(/^\S*/, '') : text).trim();
     if (sentence) {
@@ -300,6 +321,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
               <div className={'slash-popup-item' + (i === slashIndex ? ' active' : '')} title={c.description} onClick={() => pick(c.name)} onMouseEnter={() => setSlashIndex(i)}>
                 <span className="cmd-name">{'/' + c.name}</span>
                 <span className="cmd-desc">{c.description}</span>
+                {typeof ((c._meta ?? {}) as Record<string, unknown>)['jawata/group'] === 'string' ? <span className="cmd-kind">{String(((c._meta ?? {}) as Record<string, unknown>)['jawata/group'])}</span> : null}
               </div>
             </div>
           );
@@ -347,8 +369,9 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!e.target.value.startsWith('/')) { setHint(null); } }}
-          onKeyDown={onKeyDown} onPaste={onPaste} />
+          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
+          onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}
+          onKeyUp={e => setCaret(e.currentTarget.selectionStart)} onClick={e => setCaret(e.currentTarget.selectionStart)} />
       </div>
       <div className="input-send-row">
         {state.processing ? <button className="send-stop-btn stop" title="Stop the running answer (Esc)" onClick={() => send({ type: 'cancelTurn' })}>■ Stop</button> : null}

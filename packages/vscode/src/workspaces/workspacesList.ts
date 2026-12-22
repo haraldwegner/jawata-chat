@@ -64,18 +64,24 @@ export function stateFor(row: WorkspaceFileRow, ownWindow: string): WorkspaceSta
 export type ClickOutcome =
   | { kind: 'told'; message: string }
   | { kind: 'openFolder'; folder: string }
+  | { kind: 'bringToFront'; command: 'vscode.openFolder'; folder: string; forceNewWindow: false }
   | { kind: 'openWorkspaceFile'; fileName: string; text: string };
+
+const NO_FOLDERS_YET = "The studio's list does not name this workspace's folders yet.";
 
 /** What a click on a row carries out, by the row's action and its folders. */
 export function clickOutcome(row: ListRow): ClickOutcome {
   if (row.action === 'bringToFront') {
-    return { kind: 'told', message: `The studio has no launch that brings another window to the front yet, so ${row.name} stays where it is.` };
+    if (row.folders.length === 0) {
+      return { kind: 'told', message: NO_FOLDERS_YET };
+    }
+    return { kind: 'bringToFront', command: 'vscode.openFolder', folder: row.folders[0], forceNewWindow: false };
   }
   if (row.action === 'none') {
     return { kind: 'told', message: `${row.name} is the workspace of this window.` };
   }
   if (row.folders.length === 0) {
-    return { kind: 'told', message: `The studio's list names no folders for ${row.name}, so this window cannot open it.` };
+    return { kind: 'told', message: NO_FOLDERS_YET };
   }
   if (row.folders.length === 1) {
     return { kind: 'openFolder', folder: row.folders[0] };
@@ -99,7 +105,7 @@ const ACTION: Record<WorkspaceState, WorkspaceAction> = {
 
 const TOOLTIP: Record<WorkspaceState, string> = {
   thisWindow: 'This is the workspace of this window.',
-  otherWindow: 'Open in another window. Bringing that window to the front is not built: the studio has no parameter for it.',
+  otherWindow: "Brings the window that holds this workspace's first folder to the front.",
   notOpen: 'Opens it in a new window.',
 };
 

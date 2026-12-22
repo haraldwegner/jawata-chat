@@ -67,7 +67,7 @@ describe('the Workspaces list, host-free', () => {
     ]);
   });
 
-  it('the tooltip of a row open in another window says it is not built to bring that window to the front', () => {
+  it('the tooltip of a row open in another window says it brings that window to the front', () => {
     const rows = list.parseWorkspacesFile(file([
       { name: 'alpha', running: true, windows: ['w1'], agents: 3 },
       { name: 'beta', running: true, windows: ['w2'], agents: 5 },
@@ -75,7 +75,7 @@ describe('the Workspaces list, host-free', () => {
     ]));
     const listed = list.listRows(rows, 'w1');
     assert.equal(listed.find(r => r.name === 'beta').tooltip,
-      'Open in another window. Bringing that window to the front is not built: the studio has no parameter for it.');
+      "Brings the window that holds this workspace's first folder to the front.");
     assert.equal(listed.find(r => r.name === 'alpha').tooltip, 'This is the workspace of this window.');
     assert.equal(listed.find(r => r.name === 'gamma').tooltip, 'Opens it in a new window.');
   });
@@ -180,17 +180,25 @@ describe('the Workspaces list, host-free', () => {
   it('a not-open row with no folder tells the person the list names none', () => {
     assert.deepEqual(list.clickOutcome(rowOf({ name: 'alpha', folders: [] })), {
       kind: 'told',
-      message: "The studio's list names no folders for alpha, so this window cannot open it.",
+      message: "The studio's list does not name this workspace's folders yet.",
     });
   });
 
-  it('a row open in another window tells the person it cannot be brought to the front, and opens nothing', () => {
+  it('a row open in another window asks VS Code to open its first folder without a new window', () => {
+    const outcome = list.clickOutcome(rowOf({ name: 'beta', state: 'otherWindow', action: 'bringToFront', folders: ['/b/proj', '/c/other'] }));
+    assert.deepEqual(outcome, { kind: 'bringToFront', command: 'vscode.openFolder', folder: '/b/proj', forceNewWindow: false });
+  });
+
+  it('a row open in another window with one folder asks VS Code to open that folder without a new window', () => {
     const outcome = list.clickOutcome(rowOf({ name: 'beta', state: 'otherWindow', action: 'bringToFront', folders: ['/b/proj'] }));
-    assert.deepEqual(outcome, {
+    assert.deepEqual(outcome, { kind: 'bringToFront', command: 'vscode.openFolder', folder: '/b/proj', forceNewWindow: false });
+  });
+
+  it('a row open in another window with no folder tells the person the list does not name them yet', () => {
+    assert.deepEqual(list.clickOutcome(rowOf({ name: 'beta', state: 'otherWindow', action: 'bringToFront', folders: [] })), {
       kind: 'told',
-      message: 'The studio has no launch that brings another window to the front yet, so beta stays where it is.',
+      message: "The studio's list does not name this workspace's folders yet.",
     });
-    assert.notEqual(outcome.kind, 'openFolder');
   });
 
   it('the row of this window tells the person it is the workspace of this window', () => {

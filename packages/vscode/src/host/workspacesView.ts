@@ -1,8 +1,9 @@
 // The Workspaces view (Activity Bar, view jawataChat.workspaces): the studio's list of workspaces as this window sees it. The studio
 // writes <handoffDir>/workspaces.json (the handoffDir of the setting jawataChat.studio); the rows are read there by the host-free
 // module ../workspaces/workspacesList.ts. Two commands answer the row clicks: the module decides each click's outcome (clickOutcome),
-// and this file carries it out. Rows carry the folders of their workspace from the studio's file. A row open in another window cannot be
-// brought to the front, because the studio has no launch that does it, so that click only tells the person so.
+// and this file carries it out. Rows carry the folders of their workspace from the studio's file. A row open in another window is brought to the
+// front by asking VS Code to open its first folder without a new window, which focuses the window that holds it. That
+// this really brings the window to the front is seen only in the live look 2d; no test proves it.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -92,6 +93,8 @@ async function answerClick(tree: WorkspacesTree, name: string): Promise<void> {
     void vscode.window.showInformationMessage(outcome.message);
   } else if (outcome.kind === 'openFolder') {
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(outcome.folder), { forceNewWindow: true });
+  } else if (outcome.kind === 'bringToFront') {
+    await vscode.commands.executeCommand(outcome.command, vscode.Uri.file(outcome.folder), { forceNewWindow: outcome.forceNewWindow });
   } else {
     const folder = path.join(os.tmpdir(), 'jawata-workspaces');
     fs.mkdirSync(folder, { recursive: true });

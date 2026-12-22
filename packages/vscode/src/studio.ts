@@ -199,8 +199,21 @@ export function editorFoldersOf(folders: readonly string[], real: (folder: strin
  * audit 2026-11-20, finding E).
  * @public read by the tests
  */
-export function launchArguments(args: readonly string[], folders: readonly string[], window?: string, plansFolder?: string): string[] {
-  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : []), ...(plansFolder ? ['--plans-folder', plansFolder] : [])];
+export function launchArguments(args: readonly string[], folders: readonly string[], window?: string, plansFolder?: string, editorName?: string): string[] {
+  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : []), ...(editorName ? ['--editor-name', editorName] : []), ...(plansFolder ? ['--plans-folder', plansFolder] : [])];
+}
+
+/**
+ * The window's name as the studio is told it, derived from the two plain values the editor gives: the workspace's name when it is a
+ * non-empty string; else the file name of the workspace file without its `.code-workspace` ending, when that is non-empty; else undefined.
+ */
+export function editorNameOf(name: string | undefined, workspaceFile: string | undefined): string | undefined {
+  if (typeof name === 'string' && name !== '') { return name; }
+  if (typeof workspaceFile === 'string' && workspaceFile !== '') {
+    const fromFile = path.basename(workspaceFile).replace(/\.code-workspace$/, '');
+    if (fromFile !== '') { return fromFile; }
+  }
+  return undefined;
 }
 
 /** How a window asks: `again` when its folders changed, so an earlier answer for the same folders is not reused; `window` names it; `plansFolder` is the folder the person chose for the studio, which the launch carries. */
@@ -208,6 +221,8 @@ export interface Ask {
   readonly again?: boolean;
   readonly window?: string;
   readonly plansFolder?: string;
+  /** The name this window is shown by in the studio's tray (`--editor-name`); none when the window has no name. */
+  readonly editorName?: string;
   /** The engine key of the agent setting (JAWATA_KEY), sent to the engine at the setting's address when asking whether it answers. */
   readonly key?: string;
 }
@@ -233,6 +248,7 @@ interface Plan {
   readonly window?: string;
   readonly plansFolder?: string;
   readonly key?: string;
+  readonly editorName?: string;
 }
 
 /** What one look at the answer file came to. */
@@ -273,7 +289,7 @@ export class StudioStart {
    * address in the agent setting is asked, as it was before folders were handed over.
    */
   ensure(address: string | undefined, studio: StudioSetting | undefined, folders: readonly string[] = [], ask: Ask = {}): Promise<StudioOutcome> {
-    const plan = planOf(studio, folders, ask.window, ask.plansFolder, ask.key);
+    const plan = planOf(studio, folders, ask.window, ask.plansFolder, ask.key, ask.editorName);
     const run = plan === undefined ? this.viaAddress(address, studio, ask.key)
       : 'outcome' in plan ? Promise.resolve(plan.outcome)
         : this.viaHandoff(address, plan, ask.again === true);
@@ -374,7 +390,7 @@ export class StudioStart {
   private async handOver(address: string | undefined, plan: Plan): Promise<StudioOutcome> {
     // numbered before anything is awaited, so a close the window sends after this hand-off began is numbered above it (sign-off audit
     // 2026-11-20, note 3)
-    const args = launchArguments(plan.args, plan.folders, plan.window, plan.plansFolder);
+    const args = launchArguments(plan.args, plan.folders, plan.window, plan.plansFolder, plan.editorName);
     const before = await this.ports.readFile(plan.file);
     try {
       await this.ports.start(plan.command, args);
@@ -496,7 +512,7 @@ export class StudioStart {
 }
 
 /** The plan for handing folders to the studio, or the outcome that says why it cannot be (a setting that is wrong), or nothing when the setting and the window do not call for it. */
-function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string, key?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
+function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string, key?: string, editorName?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
   const dir = setting?.handoffDir;
   if (dir === undefined || folders.length === 0) { return undefined; }
   const studio = studioOf(setting);
@@ -504,7 +520,7 @@ function planOf(setting: StudioSetting | undefined, folders: readonly string[], 
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) {
     return { outcome: { kind: 'bad-studio-setting', why: 'The studio setting\'s handoffDir has to be an absolute folder; the studio is not started.' } };
   }
-  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined, key };
+  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined, key, editorName };
 }
 
 const REGISTER = Symbol.for('jawata.studio.startInProgress');

@@ -91,11 +91,25 @@ describe('project proxy', () => {
     assert.deepEqual(seen, ['second']);
   });
 
-  it('prompt and open post their text and path', () => {
+  it('open posts its path, and the proxy has no prompt channel', () => {
     const { made, posted } = start();
-    made.source.prompt('go on');
     made.source.open('/work/plan.md');
-    assert.deepEqual(posted, [{ type: 'prompt', text: 'go on' }, { type: 'open', path: '/work/plan.md' }]);
+    assert.deepEqual(posted, [{ type: 'open', path: '/work/plan.md' }]);
+    assert.equal('prompt' in made.source, false);
+  });
+
+  it('a plansFolderAnswer from the bridge calls every plans-folder listener with the answer, and the unsubscribe stops only that one', () => {
+    const { made } = start();
+    const seen = [];
+    const stopFirst = made.source.onPlansFolderAnswer(answer => { seen.push(['first', answer]); });
+    made.source.onPlansFolderAnswer(answer => { seen.push(['second', answer]); });
+    const answer = { path: '/x/other-plans', refusal: 'a run is open' };
+    made.receive({ type: 'plansFolderAnswer', answer });
+    assert.deepEqual(seen, [['first', answer], ['second', answer]]);
+    stopFirst();
+    seen.length = 0;
+    made.receive({ type: 'plansFolderAnswer', answer });
+    assert.deepEqual(seen, [['second', answer]]);
   });
 
   it('an answer with an unknown id does nothing, and the pending request is still answered by its own id', async () => {
@@ -123,6 +137,16 @@ describe('project proxy', () => {
     assert.deepEqual(posted, [{ type: 'chooseFile', id: 1, title: 't' }]);
     made.receive({ type: 'chosen', id: 1, path: '/notes.md' });
     assert.equal(await pending, '/notes.md');
+  });
+
+  it('choosePlansFolder resolves each plans-folder answer unchanged: a path with no refusal, a path with a refusal, and null', async () => {
+    const answers = [{ path: '/p/plans', refusal: null }, { path: '/p/plans', refusal: 'a run exists' }, null];
+    for (const answer of answers) {
+      const { made } = start();
+      const pending = made.source.choosePlansFolder();
+      made.receive({ type: 'chosen', id: 1, path: answer });
+      assert.deepEqual(await pending, answer);
+    }
   });
 
   it('a chosen answer with another id changes nothing, and a null path resolves null', async () => {

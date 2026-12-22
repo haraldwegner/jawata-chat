@@ -34,7 +34,6 @@ function stubSource(snapshot) {
       return () => { state.listeners.delete(listener); };
     },
     command(command) { state.commands.push(command); return Promise.resolve({ ok: true }); },
-    prompt(text) { state.prompts.push(text); },
     open(path) { state.opened.push(path); },
   };
   return { source, state };
@@ -83,30 +82,36 @@ function unlockedSnapshot() {
   const snap = structuredClone(fixture('marked-two.json'));
   const sprint = snap.sprints[0];
   sprint.standing = 'open';
-  for (const p of sprint.phases) { p.lock = null; }
-  sprint.phases.find(p => p.phase === 'SPEC').document = 'docs/SPEC.md';
+  for (const p of sprint.documentSteps) { p.lock = null; }
+  sprint.documentSteps.find(p => p.documentStep === 'SPEC').document = 'docs/SPEC.md';
+  // the SPEC document waits for its sign-off and the plan waits for its approval: only then are they drawn on their rows (P14, P10)
+  snap.waitingForYou = [
+    { kind: 'signOff', sprint: '28j', documentStep: 'SPEC' },
+    { kind: 'approvePlan', sprint: '28j', documentStep: 'PLAN' },
+  ];
   return snap;
 }
 
-test('Sign off on the SPEC row asks Sign off SPEC of 28j?, and Confirm sends sign_off for SPEC once', async () => {
+test('Sign off on the SPEC row asks Sign off the spec of 28j?, and Confirm sends sign_off for SPEC once', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
     await assertAsksTwice(v,
       state,
       () => v.phase('SPEC').querySelector('[data-role="sign-off"]'),
-      'Sign off SPEC of 28j?',
-      { name: 'sign_off', arguments: { sprint: '28j', phase: 'SPEC' } });
+      'Sign off the spec of 28j?',
+      { name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } });
   } finally { v.unmount(); }
 });
 
-test('Approve plan asks Approve the plan of 28j?, and Confirm sends approve_plan once', async () => {
+test('Approve plan in the Waiting-for-you row asks Approve the plan of 28j?, and Confirm sends approve_plan once; the sprint head draws none (P10)', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
+    assert.ok(v.$('[data-role="approve-plan"]') === null, 'the sprint head draws no Approve plan');
     await assertAsksTwice(v,
       state,
-      () => v.$('[data-role="approve-plan"]'),
+      () => v.$('[data-role="waiting-approve-plan"]'),
       'Approve the plan of 28j?',
       { name: 'approve_plan', arguments: { sprint: '28j' } });
   } finally { v.unmount(); }
@@ -139,26 +144,13 @@ test('Run the marked stages from the top button asks Run the marked stages (3)?,
   } finally { v.unmount(); }
 });
 
-test('Run the marked stages from a marked row asks Run the marked stages (3)?, and Confirm sends run once', async () => {
-  const snap = fixture('marked-three.json');
-  const markedId = snap.sprints[0].stages.find(s => s.mark).id;
-  const { source, state } = stubSource(snap);
-  const v = await mount(source);
-  try {
-    await assertAsksTwice(v,
-      state,
-      () => v.row(markedId).querySelector('[data-role="row-run-marked"]'),
-      'Run the marked stages (3)?',
-      { name: 'run' });
-  } finally { v.unmount(); }
-});
-
-test('a locked Sign off or Approve plan sends nothing and opens no question', async () => {
+test('a locked Sign off sends nothing and opens no question; no Approve plan is drawn in the sprint head', async () => {
   // marked-two as the engine wrote it: its SPEC and PLAN phases carry a lock. The SPEC phase holds no document in the fixture, so the
-  // document is set here so that Sign off is drawn; the lock is what this test pins.
+  // document is set here so that Sign off is drawn, and the SPEC sign-off waits; the lock is what this test pins.
   const snap = structuredClone(fixture('marked-two.json'));
   snap.sprints[0].standing = 'open';
-  snap.sprints[0].phases.find(p => p.phase === 'SPEC').document = 'docs/SPEC.md';
+  snap.sprints[0].documentSteps.find(p => p.documentStep === 'SPEC').document = 'docs/SPEC.md';
+  snap.waitingForYou = [{ kind: 'signOff', sprint: '28j', documentStep: 'SPEC' }];
   const { source, state } = stubSource(snap);
   const v = await mount(source);
   try {
@@ -167,10 +159,7 @@ test('a locked Sign off or Approve plan sends nothing and opens no question', as
     await v.click(signOff);
     assert.equal(questionOf(v), null, 'a locked Sign off opens no question');
 
-    const approve = v.$('[data-role="approve-plan"]');
-    assert.equal(approve.disabled, true, 'a locked Approve plan is disabled');
-    await v.click(approve);
-    assert.equal(questionOf(v), null, 'a locked Approve plan opens no question');
+    assert.ok(v.$('[data-role="approve-plan"]') === null, 'the sprint head draws no Approve plan, locked or not');
 
     assert.deepEqual(state.commands, [], 'nothing is sent');
   } finally { v.unmount(); }

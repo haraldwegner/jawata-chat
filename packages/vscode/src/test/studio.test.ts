@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { AgentProcesses } from '../host/AgentProcesses';
 import { handOnEveryFolderChange, lookAfterStudio } from '../host/lookAfterStudio';
-import { addressOf, ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '../studio';
+import { addressOf, ASKING_WAIT_MS, editorFoldersOf, keyOf,HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '../studio';
 
 /** A server on a free local port that answers every request with `status`, or never answers; `port` is where it is (or will be). */
 class FakeService {
@@ -42,6 +42,7 @@ function ports(overrides: Partial<StudioPorts> = {}): FakePorts {
 		status: [],
 		slept: 0,
 		probe: real.probe,
+		refused: real.refused,
 		start: async (command, args) => { made.started.push([command, args]); },
 		now: () => t,
 		sleep: async (ms) => { t += ms; made.slept++; await new Promise<void>(resolve => setImmediate(resolve)); },
@@ -72,6 +73,13 @@ suite('The chat looks after the studio', () => {
 		assert.strictEqual(addressOf(undefined), undefined);
 	});
 
+	test('the key is the JAWATA_KEY of the agent setting, trimmed', () => {
+		assert.strictEqual(keyOf({ env: { JAWATA_KEY: ' k ' } }), 'k');
+		assert.strictEqual(keyOf({ env: {} }), undefined);
+		assert.strictEqual(keyOf({ env: { JAWATA_KEY: '  ' } }), undefined);
+		assert.strictEqual(keyOf(undefined), undefined);
+	});
+
 	test('any HTTP answer is an answer, a refusal and a service that says nothing are not', async () => {
 		const probe = nodePorts((_t, job) => job(), 300).probe;
 		for (const status of [200, 401, 404, 500]) {
@@ -83,10 +91,38 @@ suite('The chat looks after the studio', () => {
 
 	test('a service that answers is left alone: the studio is not started and nothing is shown', async () => {
 		const p = ports();
-		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio);
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(200)).address, studio);
 		assert.strictEqual(outcome.kind, 'answers');
 		assert.deepStrictEqual(p.started, []);
 		assert.deepStrictEqual(p.status, []);
+	});
+
+	test('a window with no folders does not take an engine of another workspace as its own', async () => {
+		const p = ports();
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio, [], {});
+		assert.notStrictEqual(outcome.kind, 'answers', outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
+	});
+
+	test('a key the engine refuses is told as belonging to another workspace', async () => {
+		const p = ports();
+		const outcome = await new StudioStart(p, new Map()).ensure((await service(401)).address, studio, [], {});
+		assert.strictEqual(toldToThePerson(outcome), true, outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
+	});
+
+	test('the key of the setting goes to the engine as a Bearer key: an engine that accepts it is taken, one that refuses it is not', async () => {
+		const server = http.createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer K1' ? 200 : 401; res.end('x'); });
+		const port = await FakeService.freePort();
+		await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
+		try {
+			const address = `http://127.0.0.1:${port}`;
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], { key: 'K1' })).kind, 'answers');
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], { key: 'K2' })).kind, 'other-workspace');
+			assert.strictEqual((await new StudioStart(ports(), new Map()).ensure(address, studio, [], {})).kind, 'other-workspace');
+		} finally {
+			server.close();
+		}
 	});
 
 	test('a service that does not answer: the studio setting is run as written, a status shown, and the chat goes on when it answers', async () => {
@@ -340,7 +376,87 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		assert.strictEqual(toldToThePerson(outcome), false);
 	});
 
-	/** Until the file holds other text or is gone. Read in one step: a file checked and then read can be removed in between by the fake studio. */
+	test('ready with projectMarkers: the outcome carries the markers the answer named', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('ready without projectMarkers: the outcome has no markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.strictEqual(outcome.projectMarkers, undefined);
+		});
+
+		test('a none answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'none', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a failed answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'failed', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a declined answer with projectMarkers: the outcome carries the markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'declined', url: service.address, key: SECRET, workspace: 'proj', projectMarkers: ['**/pom.xml'] }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.deepStrictEqual(outcome.projectMarkers, ['**/pom.xml']);
+		});
+
+		test('a none answer without projectMarkers: the outcome has no markers', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'none', url: service.address, key: SECRET, workspace: 'proj' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.projectMarkers, undefined);
+		});
+
+		test('a ready answer with a message: the outcome carries the message', async () => {
+			const service = await engine();
+			const w = world([{ afterMs: 0, state: 'ready', url: service.address, key: SECRET, workspace: 'proj', message: 'Updated the jawata workspace proj.' }]);
+			const outcome = await new StudioStart(real(), new Map()).ensure(service.address, w.setting, w.folders);
+			assert.strictEqual(outcome.kind, 'ready', outcome.why);
+			assert.strictEqual(outcome.message, 'Updated the jawata workspace proj.');
+		});
+
+		test('a ready outcome with a message is shown once as information', async () => {
+			const outcome: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' }, message: 'Updated the jawata workspace proj.' };
+			const shown: string[] = [];
+			await lookAfterStudio({ ensure: async () => outcome } as unknown as StudioStart, ['/w/one'], () => undefined, { window: 'w' }, text => { shown.push(text); });
+			assert.strictEqual(shown.length, 1, `shown: ${JSON.stringify(shown)}`);
+			assert.ok(shown[0].includes('Updated the jawata workspace proj.'), shown[0]);
+		});
+
+		test('the same ready outcome object is not shown a second time', async () => {
+			const outcome: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' }, message: 'Updated the jawata workspace proj.' };
+			const studio = { ensure: async () => outcome } as unknown as StudioStart;
+			const shown: string[] = [];
+			const inform = (text: string): void => { shown.push(text); };
+			await lookAfterStudio(studio, ['/w/one'], () => undefined, { window: 'w' }, inform);
+			await lookAfterStudio(studio, ['/w/one'], () => undefined, { window: 'w' }, inform);
+			assert.strictEqual(shown.length, 1, `shown after two looks: ${JSON.stringify(shown)}`);
+		});
+
+		test('a ready outcome with no message, or an empty one, shows nothing', async () => {
+			const bare: StudioOutcome = { kind: 'ready', handoff: 'ready', why: 'ready', engine: { url: 'http://127.0.0.1:1', key: 'k' } };
+			const empty: StudioOutcome = { ...bare, message: '' };
+			for (const outcome of [bare, empty]) {
+				const shown: string[] = [];
+				await lookAfterStudio({ ensure: async () => outcome } as unknown as StudioStart, ['/w/one'], () => undefined, { window: 'w' }, text => { shown.push(text); });
+				assert.strictEqual(shown.length, 0, `shown: ${JSON.stringify(shown)}`);
+			}
+		});
+
+		/** Until the file holds other text or is gone. Read in one step: a file checked and then read can be removed in between by the fake studio. */
 	const untilChanged = async (file: string, text: string): Promise<void> => {
 		const end = Date.now() + 10000;
 		const current = (): string | undefined => { try { return fs.readFileSync(file, 'utf8'); } catch { return undefined; } };
@@ -418,6 +534,16 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		assert.deepStrictEqual(saidAt.slice(0, STALE_MS / POLL_MS), [0, 0, 0]);
 		assert.strictEqual(q.said.length, 1);
 		assert.strictEqual(second.handoff, 'unanswered');
+	});
+
+	test('a window with folders the studio has no workspace for does not take an engine of another workspace either', async () => {
+		const refusing = new FakeService(await FakeService.freePort(), 401);
+		await refusing.up();
+		cleanups.push(() => refusing.down());
+		const w = world([{ afterMs: 0, state: 'none', message: 'no jawata workspace here' }]);
+		const outcome = await new StudioStart(real(5), new Map()).ensure(refusing.address, w.setting, w.folders);
+		assert.notStrictEqual(outcome.kind, 'answers', outcome.why);
+		assert.match(outcome.why, /belongs to another workspace/);
 	});
 
 	test('none: the setting\'s engine that answers within the two minutes is used, without a warning', async () => {
@@ -606,6 +732,26 @@ suite('The chat hands the window\'s folders to the studio', () => {
 		assert.strictEqual((await new StudioStart(p, new Map()).ensure(service.address, { command: 'studio', args: ['--background'], handoffDir: '/x' }, [])).kind, 'answers');
 	});
 
+	test('the agent setting\'s key is the one the engine is asked with', async () => {
+		const server = http.createServer((req, res) => { res.statusCode = req.headers.authorization === 'Bearer K1' ? 200 : 401; res.end('x'); });
+		const port = await FakeService.freePort();
+		await new Promise<void>(resolve => server.listen(port, '127.0.0.1', resolve));
+		cleanups.push(() => new Promise<void>(resolve => server.close(() => resolve())));
+		const config = vscode.workspace.getConfiguration('jawataChat');
+		const savedAgent = config.inspect('agent')?.globalValue;
+		cleanups.push(async () => { await config.update('agent', savedAgent, vscode.ConfigurationTarget.Global); });
+		const address = `http://127.0.0.1:${port}`;
+		await config.update('agent', { command: process.execPath, args: [], env: { JAWATA_URL: address, JAWATA_KEY: 'K1' } }, vscode.ConfigurationTarget.Global);
+		const accepted = await lookAfterStudio(new StudioStart(real(), new Map()), [], () => undefined);
+		assert.strictEqual(accepted.kind, 'answers', accepted.why);
+		await config.update('agent', { command: process.execPath, args: [], env: { JAWATA_URL: address, JAWATA_KEY: 'K2' } }, vscode.ConfigurationTarget.Global);
+		const lines: string[] = [];
+		const refused = await lookAfterStudio(new StudioStart(real(), new Map()), [], line => { lines.push(line); });
+		assert.strictEqual(refused.kind, 'other-workspace', refused.why);
+		assert.ok(lines.some(l => l.includes('belongs to another workspace')), lines.join('\n'));
+		assert.ok(!lines.join('\n').includes('K1') && !lines.join('\n').includes('K2'));
+	});
+
 	test('the engine of the answer reaches the agent\'s environment, over the setting\'s, and the key is in no log line', async function () {
 		if (process.platform === 'win32') { this.skip(); }
 		const service = await engine();
@@ -653,6 +799,28 @@ suite('The chat hands the window\'s folders to the studio', () => {
 			const deadline = Date.now() + 15000;
 			while (!fs.existsSync(out) && Date.now() < deadline) { await later(50); }
 			assert.deepStrictEqual(JSON.parse(fs.readFileSync(out, 'utf8')), ['http://127.0.0.1:1', 'plain']);
+		} finally {
+			agents.dispose();
+		}
+	});
+	test('C2: Java calls after the window moved are routed per call by the forwarder, so the agent\'s engine address does not change on a later look', async function () {
+		if (process.platform === 'win32') { this.skip(); }
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-agent-c2-'));
+		cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+		const out = path.join(dir, 'env.json');
+		const agent = { command: process.execPath, args: ['-e', 'require("fs").writeFileSync(process.argv[1], JSON.stringify([process.env.JAWATA_URL, process.env.JAWATA_KEY]))', out], env: { JAWATA_URL: 'http://127.0.0.1:1', JAWATA_KEY: 'plain' } };
+		const first = { kind: 'answers', why: 'first', engine: { url: 'http://a.test:1', key: 'KEYA' } } as never;
+		const laterOutcome = { kind: 'answers', why: 'later', engine: { url: 'http://b.test:2', key: 'KEYB' } } as never;
+		const fakeStudio = { ensure: async () => laterOutcome } as unknown as StudioStart;
+		const agents = new AgentProcesses();
+		try {
+			agents.holdUntil(Promise.resolve(first));
+			await agents.ready();
+			await lookAfterStudio(fakeStudio, ['/w/two'], () => { /* the log is not read here */ }, { window: 'w', again: true });
+			agents.spawnAgent('agent', agent);
+			const deadline = Date.now() + 15000;
+			while (!fs.existsSync(out) && Date.now() < deadline) { await later(50); }
+			assert.deepStrictEqual(JSON.parse(fs.readFileSync(out, 'utf8')), ['http://a.test:1', 'KEYA'], 'a later look changed the engine address the agent is given');
 		} finally {
 			agents.dispose();
 		}

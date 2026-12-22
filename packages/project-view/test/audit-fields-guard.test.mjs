@@ -26,8 +26,8 @@ const audit = (over = {}) => ({
 function withPhase(row) {
   const value = fixture('marked-two.json');
   const sprint = value.sprints[0];
-  const spec = sprint.phases.find(p => p.phase === 'SPEC') ?? { phase: 'SPEC', state: 'DONE', document: 'spec.md' };
-  if (!sprint.phases.includes(spec)) { sprint.phases.push(spec); }
+  const spec = sprint.documentSteps.find(p => p.documentStep === 'SPEC') ?? { documentStep: 'SPEC', state: 'DONE', document: 'spec.md', documentMissing: false };
+  if (!sprint.documentSteps.includes(spec)) { sprint.documentSteps.push(spec); }
   Object.assign(spec, row);
   return value;
 }
@@ -95,10 +95,10 @@ test('a stage row whose audit is invalid (a state word of none) is refused', () 
   assert.equal(isProjectSnapshot(withStage({ audit: audit({ state: 'bogus' }) })), false);
 });
 
-test('a phase row that is not a record (the text "x") is still accepted, as before', () => {
+test('a document step row that is not a record (the text "x") is refused in format 2', () => {
   const value = fixture('marked-two.json');
-  value.sprints[0].phases.push('x');
-  assert.equal(isProjectSnapshot(value), true);
+  value.sprints[0].documentSteps.push('x');
+  assert.equal(isProjectSnapshot(value), false);
 });
 
 test('an audit whose against is a number is refused', () => {

@@ -19,7 +19,7 @@ for (const key of Object.getOwnPropertyNames(window)) {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 after(() => window.close());
 
-const { ProjectPage, RELEASE_WORD } = await import('../dist/index.js');
+const { ProjectPage } = await import('../dist/index.js');
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
@@ -40,7 +40,6 @@ function stubSource(snapshot, answers = []) {
       if (next instanceof Error) { return Promise.reject(next); }
       return Promise.resolve(next);
     },
-    prompt(text) { state.prompts.push(text); },
     open() {},
   };
   const notify = () => { for (const listener of [...state.listeners]) { listener(); } };
@@ -82,11 +81,12 @@ test('Gets a release sends release_yes and No release sends release_no, with tha
   const { source, state } = stubSource(fixture('marked-two.json'));
   const v = await mount(source);
   try {
+    // a stage shows the one release entry its state asks for: stage 2 Gets a release, stage 3 (with a release) No release
     await v.click(v.row('2').querySelector('[data-role="release-yes"]'));
-    await v.click(v.row('2').querySelector('[data-role="release-no"]'));
+    await v.click(v.row('3').querySelector('[data-role="release-no"]'));
     assert.deepEqual(state.commands, [
       { name: 'release_yes', arguments: { sprint: '28j', stage: '2' } },
-      { name: 'release_no', arguments: { sprint: '28j', stage: '2' } },
+      { name: 'release_no', arguments: { sprint: '28j', stage: '3' } },
     ]);
   } finally { v.unmount(); }
 });
@@ -97,7 +97,7 @@ const withReleaseWord = (binds) => {
   if (binds === undefined) { delete snapshot.releaseWordBindsTo; } else { snapshot.releaseWordBindsTo = binds; }
   return snapshot;
 };
-const questionText = (v) => v.$('[data-role="release-question"]')?.textContent ?? null;
+const questionText = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
 
 test('Release… on a waiting row asks Release 28j 1? and sends nothing until Confirm', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
@@ -111,19 +111,19 @@ test('Release… on a waiting row asks Release 28j 1? and sends nothing until Co
     assert.deepEqual(state.commands, [], 'the click sends no command');
     assert.deepEqual(state.prompts, [], 'the click sends no prompt');
     assert.equal(questionText(v).includes('Release 28j 1?'), true);
-    assert.equal(v.$('[data-role="confirm-release"]').textContent, 'Confirm');
-    assert.equal(v.$('[data-role="cancel-release"]').textContent, 'Cancel');
+    assert.equal(v.$('[data-role="confirm-question"]').textContent, 'Confirm');
+    assert.equal(v.$('[data-role="cancel-question"]').textContent, 'Cancel');
   } finally { v.unmount(); }
 });
 
-test('Confirm sends the release word once as a prompt, no command, and the question disappears', async () => {
+test('Confirm sends give_order RELEASE once, no prompt, and the question disappears', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="waiting-row"] button'));
-    await v.click(v.$('[data-role="confirm-release"]'));
-    assert.deepEqual(state.prompts, ['release']);
-    assert.deepEqual(state.commands, []);
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.prompts, []);
+    assert.deepEqual(state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '1' } }]);
     assert.equal(questionText(v), null);
   } finally { v.unmount(); }
 });
@@ -133,27 +133,28 @@ test('Cancel sends nothing and the question disappears', async () => {
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="waiting-row"] button'));
-    await v.click(v.$('[data-role="cancel-release"]'));
+    await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, []);
     assert.deepEqual(state.prompts, []);
     assert.equal(questionText(v), null);
   } finally { v.unmount(); }
 });
 
-test('the header menu holds Release… for the bound stage, asks the same question, and Confirm sends the word', async () => {
+test('the header draws no menu (P3); the Waiting-for-you row holds Release… for the bound stage, asks Release 28j 1?, and Confirm sends the word', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
-    const menu = v.$('[data-role="header"] details[data-role="header-menu"]');
-    assert.ok(menu, 'the header holds the menu');
-    assert.equal(menu.querySelector('summary').textContent, '⋯');
-    await v.click(menu.querySelector('[data-role="menu-release"]'));
+    assert.ok(v.$('[data-role="header"] details[data-role="header-menu"]') === null, 'the header draws no menu');
+    assert.ok(v.$('[data-role="menu-release"]') === null, 'no Release… entry in a header menu');
+    const release = [...v.$('[data-role="waiting-row"]').querySelectorAll('button')].find(b => b.textContent === 'Release…');
+    assert.ok(release, 'the waiting row holds Release…');
+    await v.click(release);
     assert.deepEqual(state.commands, []);
     assert.deepEqual(state.prompts, []);
     assert.equal(questionText(v).includes('Release 28j 1?'), true);
-    await v.click(v.$('[data-role="confirm-release"]'));
-    assert.deepEqual(state.prompts, ['release']);
-    assert.deepEqual(state.commands, []);
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.prompts, []);
+    assert.deepEqual(state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '1' } }]);
   } finally { v.unmount(); }
 });
 
@@ -170,14 +171,14 @@ test('with releaseWordBindsTo missing or null there is no header Release… and 
   }
 });
 
-test('when the bound stage is 28j 2 the waiting row 28j 1 holds no Release…, and the header asks Release 28j 2?', async () => {
+test('when the bound stage is 28j 2 the waiting row 28j 1 holds no Release…, and the header holds none either (P3)', async () => {
   const { source } = stubSource(withReleaseWord({ sprint: '28j', stage: '2' }));
   const v = await mount(source);
   try {
     const waiting = v.$('[data-role="waiting-row"]');
     assert.equal([...waiting.querySelectorAll('button')].some(b => b.textContent === 'Release…'), false);
-    await v.click(v.$('[data-role="menu-release"]'));
-    assert.equal(questionText(v).includes('Release 28j 2?'), true);
+    assert.ok(v.$('[data-role="menu-release"]') === null, 'no header Release…');
+    assert.ok(v.$('[data-role="header-menu"]') === null, 'no header menu');
   } finally { v.unmount(); }
 });
 
@@ -194,11 +195,7 @@ test('a new snapshot ends an open release question', async () => {
   } finally { v.unmount(); }
 });
 
-test('the release word exported by the view is the text release', () => {
-  assert.equal(RELEASE_WORD, 'release');
-});
-
-test('Run the marked stages (3) sends the run command once from the top entry and once from the row menu, and no prompt', async () => {
+test('the top Run the marked stages (3) asks and sends the run command once with no prompt, and no row-run-marked is drawn on the page', async () => {
   const snapshot = fixture('marked-three.json');
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
@@ -207,10 +204,7 @@ test('Run the marked stages (3) sends the run command once from the top entry an
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'run' }], 'the top action sends the run command once');
     assert.deepEqual(state.prompts, [], 'the top action sends no prompt');
-    await v.click(v.$('[data-role="row-run-marked"]'));
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'run' }, { name: 'run' }], 'the row menu entry sends the run command once more');
-    assert.deepEqual(state.prompts, [], 'the row menu entry sends no prompt');
+    assert.equal(v.$$('[data-role="row-run-marked"]').length, 0, 'no row-run-marked is drawn anywhere on the page');
   } finally { v.unmount(); }
 });
 
@@ -224,41 +218,22 @@ test('a refused run shows Refused with the reason from the engine', async () => 
   } finally { v.unmount(); }
 });
 
-test('Start a sprint on the empty start prompts the chat with the exact text', async () => {
-  const { source, state } = stubSource(fixture('empty.json'));
-  const v = await mount(source);
-  try {
-    await v.click(v.button('Start a sprint'));
-    assert.deepEqual(state.prompts, ['Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).']);
-  } finally { v.unmount(); }
-});
-
-const { IMPORT_PROMPT, STARTUP_PROMPT } = await import('../dist/index.js');
-
-test('the exact text of IMPORT_PROMPT and STARTUP_PROMPT is pinned, and the three empty-page texts differ', () => {
-  assert.equal(IMPORT_PROMPT, 'Import the existing sprints of this project: list every sprint folder in the plans folder that holds a working document, and call the project tool (action sprint_found) once for each sprint. For 28h-bugfixes, 28i and 28k pass its stages, audits and sign-offs; for an older sprint pass its documents only. Name every document you could not read.');
-  assert.equal(STARTUP_PROMPT, 'Write a start-up document with me: ask me what the project is to do and which sprints it needs, write the document, then cut it into sprints with the project tool (action sprint_add, startupDocument = the path of the document), one call for each sprint it names.');
-  assert.notEqual(IMPORT_PROMPT, STARTUP_PROMPT);
-  assert.notEqual(IMPORT_PROMPT, 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).');
-  assert.notEqual(STARTUP_PROMPT, 'Start a new sprint: ask me for its name, then make its folder and brainstorm document with the project tool (action sprint_add).');
-});
-
-test('Import existing sprints… sends IMPORT_PROMPT once as a prompt and no command', async () => {
+test('Import existing sprints… on the empty page opens its question and sends no prompt', async () => {
   const { source, state } = stubSource(fixture('empty.json'));
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="import-existing"]'));
-    assert.deepEqual(state.prompts, [IMPORT_PROMPT]);
+    assert.deepEqual(state.prompts, []);
     assert.deepEqual(state.commands, []);
   } finally { v.unmount(); }
 });
 
-test('New start-up document sends STARTUP_PROMPT once as a prompt and no command', async () => {
+test('New start-up document on the empty page opens its question and sends no prompt', async () => {
   const { source, state } = stubSource(fixture('empty.json'));
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="new-startup-document"]'));
-    assert.deepEqual(state.prompts, [STARTUP_PROMPT]);
+    assert.deepEqual(state.prompts, []);
     assert.deepEqual(state.commands, []);
   } finally { v.unmount(); }
 });
@@ -272,10 +247,13 @@ test('Choose plans folder… sends nothing; resolved with a path it shows the ch
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="choose-plans-folder"]'));
-    assert.equal(asked, 1, 'the chooser is called once');
+    assert.equal(asked, 0, 'the chooser is not called before Confirm');
     assert.deepEqual(state.commands, []);
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.equal(asked, 1, 'the chooser is called once');
+    assert.deepEqual(state.commands, [], 'the host names the folder: no command is sent');
     assert.deepEqual(state.prompts, []);
-    assert.equal(v.$('[data-role="plans-folder-chosen"]').textContent, "Plans folder chosen: jawata-plans · used from jawata's next start");
+    assert.equal(v.$('[data-role="plans-folder-chosen"]'), null, 'an applied choice says no used-from-next-start line');
   } finally { v.unmount(); }
 });
 
@@ -286,7 +264,8 @@ test('the chosen line takes the last segment of a path ending in "/" or of a bac
     const v = await mount(source);
     try {
       await v.click(v.$('[data-role="choose-plans-folder"]'));
-      assert.equal(v.$('[data-role="plans-folder-chosen"]').textContent, `Plans folder chosen: ${name} · used from jawata's next start`);
+      await v.click(v.$('[data-role="confirm-question"]'));
+      assert.equal(v.$('[data-role="plans-folder-chosen"]'), null, `an applied choice of ${name} says no used-from-next-start line`);
     } finally { v.unmount(); }
   }
 });
@@ -297,12 +276,14 @@ test('a chooser resolved with null changes nothing: no chosen line', async () =>
   const v = await mount(source);
   try {
     await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
     assert.equal(v.$('[data-role="plans-folder-chosen"]'), null);
   } finally { v.unmount(); }
 });
 
 // One open question at a time: the question text is in data-role "question-text", Confirm and Cancel beside it.
 const questionOf = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
+import { importedState } from './imported-state.mjs';
 const importFound = () => fixture('import-found.json');
 const sprintOf = (v, name) => v.$(`[data-role="sprint"][data-sprint="${name}"]`);
 const foundRow = (v, name) => [...v.$$('[data-role="found-sprint"]')].find(r => r.textContent.startsWith(name));
@@ -359,11 +340,18 @@ test('a new snapshot ends an open found-sprint question', async () => {
   } finally { v.unmount(); }
 });
 
-test('Close sprint on the open 28i: one click sends nothing, Confirm sends close_sprint once', async () => {
-  const { source, state } = stubSource(importFound());
+test('Close sprint on the open 28i is in the sprint ⋯ with its mouseover, not in the head (P11): one click sends nothing, Confirm sends close_sprint once', async () => {
+  const { source, state } = stubSource(importedState());
   const v = await mount(source);
   try {
-    await v.click(sprintOf(v, '28i').querySelector('[data-role="close-sprint"]'));
+    const head = sprintOf(v, '28i').querySelector('[data-role="sprint-head"]');
+    assert.equal([...head.children].some(c => c.matches('[data-role="close-sprint"]')), false, 'the head holds no Close sprint of its own');
+    const menu = sprintOf(v, '28i').querySelector('[data-role="sprint-menu"]');
+    assert.ok(menu, 'the open sprint draws its ⋯');
+    const close = menu.querySelector('[data-role="close-sprint"]');
+    assert.ok(close, 'the ⋯ holds Close sprint');
+    assert.equal(close.getAttribute('title'), 'Closes this sprint: it is greyed out and takes no more work. You are asked first.');
+    await v.click(close);
     assert.deepEqual(state.commands, []);
     assert.equal(questionOf(v), 'Close 28i?');
     await v.click(v.$('[data-role="confirm-question"]'));
@@ -371,12 +359,28 @@ test('Close sprint on the open 28i: one click sends nothing, Confirm sends close
   } finally { v.unmount(); }
 });
 
+test('the imported 28h draws the sprint ⋯ with Close sprint and without Cut this sprint into phases…; its click asks Close 28h? (P11)', async () => {
+  const { source, state } = stubSource(importedState());
+  const v = await mount(source);
+  try {
+    const sprint = sprintOf(v, '28h');
+    assert.equal(sprint.getAttribute('data-standing'), 'imported');
+    assert.equal([...sprint.querySelector('[data-role="sprint-head"]').children].some(c => c.matches('[data-role="close-sprint"]')), false, 'no Close sprint directly in the head');
+    const menu = sprint.querySelector('[data-role="sprint-menu"]');
+    assert.ok(menu, 'the imported sprint draws its ⋯');
+    assert.ok(menu.querySelector('[data-role="menu-cut-phases"]') === null, 'no cut into phases for an imported sprint');
+    await v.click(menu.querySelector('[data-role="close-sprint"]'));
+    assert.equal(questionOf(v), 'Close 28h?');
+    assert.deepEqual(state.commands, []);
+  } finally { v.unmount(); }
+});
+
 test('Sign off import of 28h reads the exact question, Cancel sends nothing, Confirm sends sign_import once', async () => {
-  const { source, state } = stubSource(importFound());
+  const { source, state } = stubSource(importedState());
   const v = await mount(source);
   try {
     await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    assert.equal(questionOf(v), 'Sign off the import of 28h? It signs: R1-spec-audit.md (round 1, SIGN-OFF), R2-spec-audit.md (round 2, REFUSE).');
+    assert.equal(questionOf(v), 'Sign off the import of 28h? It signs: R1-spec-audit.md (round 1, signed off), R2-spec-audit.md (round 2, refused).');
     assert.deepEqual(state.commands, []);
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, []);
@@ -387,7 +391,7 @@ test('Sign off import of 28h reads the exact question, Cancel sends nothing, Con
 });
 
 test('the sign-off question of an imported sprint with no waiting audit reads No audit is waiting for it', async () => {
-  const snapshot = importFound();
+  const snapshot = importedState();
   snapshot.sprints.find(s => s.name === '28h').audits = [];
   const { source } = stubSource(snapshot);
   const v = await mount(source);
@@ -398,7 +402,7 @@ test('the sign-off question of an imported sprint with no waiting audit reads No
 });
 
 test('Add audit from file on 28h opens the question, the click sends nothing, Confirm sends round 3 once', async () => {
-  const snapshot = importFound();
+  const snapshot = importedState();
   const { source, state } = stubSource(snapshot);
   const asked = [];
   source.chooseFile = async (title) => { asked.push(title); return '/x/R3-audit.md'; };
@@ -414,7 +418,7 @@ test('Add audit from file on 28h opens the question, the click sends nothing, Co
 });
 
 test('Add audit from file with a chooser that resolves null leaves the page as it was', async () => {
-  const { source, state } = stubSource(importFound());
+  const { source, state } = stubSource(importedState());
   source.chooseFile = async () => null;
   const v = await mount(source);
   try {
@@ -432,7 +436,7 @@ test('a refused answer shows Refused with the reason, and a later accepted answe
   try {
     await v.click(v.row('2').querySelector('[data-role="mark"]'));
     assert.match(v.text(), /Refused: only he may/);
-    await v.click(v.row('2').querySelector('[data-role="release-no"]'));
+    await v.click(v.row('2').querySelector('[data-role="release-yes"]'));
     assert.doesNotMatch(v.text(), /Refused: only he may/);
   } finally { v.unmount(); }
 });

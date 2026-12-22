@@ -52,19 +52,25 @@ describe('choosePlansFolder', () => {
     assert.equal(d.shown[0].canSelectMany, false);
   });
 
-  it('calls the launch dep once with the chosen path and resolves with that path', async () => {
-    const launches = [];
-    const result = await choosers.createProjectChoosers(dialogs([{ fsPath: '/plans' }]), folder => launches.push(folder)).choosePlansFolder();
-    assert.equal(result, '/plans');
-    assert.deepEqual(launches, ['/plans']);
+  it('calls the name dep once with the chosen folder and answers what it answered (a named folder)', async () => {
+    const named = [];
+    const answer = { path: '/plans', refusal: null };
+    const result = await choosers.createProjectChoosers(dialogs([{ fsPath: '/plans' }]), folder => { named.push(folder); return answer; }).choosePlansFolder();
+    assert.deepEqual(named, ['/plans']);
+    assert.deepEqual(result, { path: '/plans', refusal: null });
   });
 
-  it('a cancelled dialog (undefined, and an empty list) resolves null and calls the launch dep zero times', async () => {
+  it('answers the refusal the name dep answered, unchanged', async () => {
+    const result = await choosers.createProjectChoosers(dialogs([{ fsPath: '/plans' }]), folder => ({ path: folder, refusal: 'x' })).choosePlansFolder();
+    assert.deepEqual(result, { path: '/plans', refusal: 'x' });
+  });
+
+  it('a cancelled dialog (undefined, and an empty list) resolves null and calls the name dep zero times', async () => {
     for (const cancelled of [undefined, []]) {
-      const launches = [];
-      const result = await choosers.createProjectChoosers(dialogs(cancelled), folder => launches.push(folder)).choosePlansFolder();
+      const named = [];
+      const result = await choosers.createProjectChoosers(dialogs(cancelled), folder => { named.push(folder); return { path: folder, refusal: null }; }).choosePlansFolder();
       assert.equal(result, null);
-      assert.deepEqual(launches, []);
+      assert.deepEqual(named, []);
     }
   });
 });

@@ -39,7 +39,6 @@ function stubSource(snapshot, answers = []) {
       if (next instanceof Error) { return Promise.reject(next); }
       return Promise.resolve(next);
     },
-    prompt(text) { state.prompts.push(text); },
     open() {},
   };
   const notify = () => { for (const listener of [...state.listeners]) { listener(); } };
@@ -72,7 +71,7 @@ const waitingRows = (v) => v.$$('[data-role="waiting-row"]');
 const questionText = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
 
 test('a signOff row of 28j for DESIGN reads Sign off the design of 28j; its button asks the question and sends nothing, Confirm sends sign_off once', async () => {
-  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', phase: 'DESIGN' }]));
+  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
   const v = await mount(source);
   try {
     const rows = waitingRows(v);
@@ -83,18 +82,18 @@ test('a signOff row of 28j for DESIGN reads Sign off the design of 28j; its butt
     assert.equal(button.textContent, 'Sign off');
     await v.click(button);
     assert.deepEqual(state.commands, [], 'the button sends nothing');
-    assert.equal(questionText(v), 'Sign off DESIGN of 28j?');
+    assert.equal(questionText(v), 'Sign off the design of 28j?');
     await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', phase: 'DESIGN' } }]);
+    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'DESIGN' } }]);
   } finally { v.unmount(); }
 });
 
 test('on a signOff row, Sign off then Cancel sends nothing and closes the question', async () => {
-  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', phase: 'DESIGN' }]));
+  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
   const v = await mount(source);
   try {
     await v.click(waitingRows(v)[0].querySelector('[data-role="waiting-sign-off"]'));
-    assert.equal(questionText(v), 'Sign off DESIGN of 28j?');
+    assert.equal(questionText(v), 'Sign off the design of 28j?');
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, [], 'Cancel sends nothing');
     assert.equal(v.$('[data-role="question"]'), null, 'the question is closed');
@@ -104,7 +103,7 @@ test('on a signOff row, Sign off then Cancel sends nothing and closes the questi
 test('six signOff rows, one per phase, read the brainstorm, the spec, the audit, the sign-off, the design and the plan of 28j, in that order', async () => {
   const phases = ['BRAINSTORM', 'SPEC', 'AUDIT', 'SIGN_OFF', 'DESIGN', 'PLAN'];
   const words = ['brainstorm', 'spec', 'audit', 'sign-off', 'design', 'plan'];
-  const { source } = stubSource(withWaiting(phases.map(phase => ({ kind: 'signOff', sprint: '28j', phase }))));
+  const { source } = stubSource(withWaiting(phases.map(documentStep => ({ kind: 'signOff', sprint: '28j', documentStep }))));
   const v = await mount(source);
   try {
     const texts = waitingRows(v).map(row => row.textContent);
@@ -116,7 +115,7 @@ test('six signOff rows, one per phase, read the brainstorm, the spec, the audit,
 });
 
 test('an approvePlan row of 28j reads Approve the plan of 28j; its button sends nothing, Cancel sends nothing, Confirm sends approve_plan once', async () => {
-  const { source, state } = stubSource(withWaiting([{ kind: 'approvePlan', sprint: '28j', phase: 'PLAN' }]));
+  const { source, state } = stubSource(withWaiting([{ kind: 'approvePlan', sprint: '28j', documentStep: 'PLAN' }]));
   const v = await mount(source);
   try {
     const rows = waitingRows(v);
@@ -136,11 +135,54 @@ test('an approvePlan row of 28j reads Approve the plan of 28j; its button sends 
   } finally { v.unmount(); }
 });
 
+const phaseRow = (phase) => ({ kind: 'approvePlan', sprint: '28j', documentStep: 'PLAN', phase, reason: `the plan of phase ${phase} waits for his approval` });
+
+test('two approvePlan rows of phases P1 and P2 of 28j read Approve the plan of phase <p> of 28j, carry the engine reason as the button mouseover and have two keys', async () => {
+  const { source } = stubSource(withWaiting([phaseRow('P1'), phaseRow('P2')]));
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => { errors.push(args.map(a => String(a)).join(' ')); };
+  let v;
+  let rows;
+  try {
+    v = await mount(source);
+    rows = waitingRows(v).map(row => ({
+      text: row.textContent,
+      title: row.querySelector('[data-role="waiting-approve-plan"]')?.getAttribute('title') ?? null,
+    }));
+  } finally {
+    if (v) { v.unmount(); }
+    console.error = original;
+  }
+  const keyWarnings = errors.filter(e => /same key|should be unique|unique "key"/i.test(e));
+  assert.deepEqual(keyWarnings, [], 'no duplicate key warning is printed');
+  assert.equal(rows.length, 2, 'two waiting rows');
+  ['P1', 'P2'].forEach((p, i) => {
+    assert.ok(rows[i].text.startsWith(`Approve the plan of phase ${p} of 28j`), rows[i].text);
+    assert.equal(rows[i].title, `the plan of phase ${p} waits for his approval`);
+  });
+});
+
+test('on an approvePlan row of phase P1 the button asks the question of the phase, Confirm sends approve_plan with sprint 28j and phase P1 once; the row of P2 sends phase P2', async () => {
+  const { source, state } = stubSource(withWaiting([phaseRow('P1'), phaseRow('P2')]));
+  const v = await mount(source);
+  try {
+    await v.click(waitingRows(v)[0].querySelector('[data-role="waiting-approve-plan"]'));
+    assert.deepEqual(state.commands, [], 'the button sends nothing');
+    assert.equal(questionText(v), 'Approve the plan of phase P1 of 28j?');
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j', phase: 'P1' } }]);
+    await v.click(waitingRows(v)[1].querySelector('[data-role="waiting-approve-plan"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands.slice(1), [{ name: 'approve_plan', arguments: { sprint: '28j', phase: 'P2' } }]);
+  } finally { v.unmount(); }
+});
+
 test('a list of a release row without kind, a signOff row and an approvePlan row draws three waiting rows in that order, the first reading 28j 1 ready to release', async () => {
   const { source } = stubSource(withWaiting([
     { sprint: '28j', stage: '1', state: 'ready' },
-    { kind: 'signOff', sprint: '28j', phase: 'DESIGN' },
-    { kind: 'approvePlan', sprint: '28j', phase: 'PLAN' },
+    { kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' },
+    { kind: 'approvePlan', sprint: '28j', documentStep: 'PLAN' },
   ]));
   const v = await mount(source);
   try {

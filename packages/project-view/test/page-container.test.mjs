@@ -36,7 +36,6 @@ function stubSource() {
       return () => { state.listeners.delete(listener); };
     },
     command: async () => ({ ok: true }),
-    prompt() {},
     open() {},
     choosePlansFolder: async () => { state.choosePlansFolderCalls++; return '/chosen/plans'; },
     chooseFile: async (title) => { state.chooseFileCalls++; return `/chosen/${title}.md`; },
@@ -133,7 +132,8 @@ test('a source with the chooser draws Choose plans folder… on a null plans fol
     const button = v.$('[data-role="choose-plans-folder"]');
     assert.ok(button, 'the button is drawn');
     await act(async () => { button.click(); });
-    assert.equal(asked, 1, 'the source chooser is called once');
+    await act(async () => { v.$('[data-role="confirm-question"]').click(); });
+    assert.equal(asked, 1, 'the source chooser is called once, after Confirm');
     assert.equal(state.calls, 1, 'the click reads no snapshot of its own');
   } finally { v.unmount(); }
 });
@@ -156,32 +156,59 @@ test('a rejected choosePlansFolder shows The plans folder could not be chosen wi
   try {
     await answer(state.pending[0], nullFolderSnapshot());
     await act(async () => { v.$('[data-role="choose-plans-folder"]').click(); });
+    await act(async () => { v.$('[data-role="confirm-question"]').click(); });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     assert.match(v.text(), /The plans folder could not be chosen: the dialog failed/);
     assert.equal(v.$('[data-role="plans-folder-chosen"]'), null);
   } finally { v.unmount(); }
 });
 
-test('a format 2 snapshot shows the mismatch text with the number 2 and no page', async () => {
+test('a snapshot answer of format 1 shows exactly one sentence: this jawata is older than the chat, and no page', async () => {
   const { source, state } = stubSource();
   const v = await mount(source);
   try {
-    await answer(state.pending[0], { ...snapshot, format: 2 });
-    assert.match(v.text(), /The page and the engine disagree on the snapshot format/);
-    assert.match(v.text(), /2/);
+    await answer(state.pending[0], { ...snapshot, format: 1 });
+    const notes = v.$$('p.project-note[role="alert"]');
+    assert.equal(notes.length, 1, 'one note');
+    assert.equal(notes[0].textContent, 'This jawata is older than the chat: it sends snapshot format 1 and the chat reads format 2. Update jawata.');
+    assert.equal(v.text(), notes[0].textContent, 'nothing else is drawn');
+    assert.equal(v.$$('[data-role="stage-row"]').length, 0, 'no page');
+  } finally { v.unmount(); }
+});
+
+test('a snapshot answer of format 3 shows the other sentence with 3 and 2, and no page', async () => {
+  const { source, state } = stubSource();
+  const v = await mount(source);
+  try {
+    await answer(state.pending[0], { ...snapshot, format: 3 });
+    const notes = v.$$('p.project-note[role="alert"]');
+    assert.equal(notes.length, 1, 'one note');
+    assert.equal(notes[0].textContent, 'The page and the engine disagree on the snapshot format: the engine sent format 3, the page reads format 2.');
     assert.equal(v.$$('[data-role="stage-row"]').length, 0, 'nothing else is drawn');
   } finally { v.unmount(); }
 });
 
-test('a rejected read shows the failure with the reason, and Try again reads once more and then shows the page', async () => {
+test('a snapshot answer of format 2 taken from marked-two.json shows the page and no note', async () => {
+  const { source, state } = stubSource();
+  const v = await mount(source);
+  try {
+    await answer(state.pending[0], fixture('marked-two.json'));
+    assert.equal(v.$$('p.project-note[role="alert"]').length, 0, 'no note');
+    assert.ok(v.$$('[data-role="stage-row"]').length > 0, 'the page is drawn');
+  } finally { v.unmount(); }
+});
+
+test('a rejected read shows the failure with the reason, and Read again reads once more and then shows the page', async () => {
   const { source, state } = stubSource();
   const v = await mount(source);
   try {
     await answer(state.pending[0], new Error('the engine said no'), true);
     assert.match(v.text(), /The project could not be read/);
     assert.match(v.text(), /the engine said no/);
-    const button = v.$$('button').find(b => b.textContent === 'Try again');
-    assert.ok(button, 'a Try again button is drawn');
+    assert.equal(v.$$('button').filter(b => b.textContent === 'Try again').length, 0, 'no Try again button on the failed read');
+    const button = v.$$('button').find(b => b.textContent === 'Read again');
+    assert.ok(button, 'a Read again button is drawn');
+    assert.equal(button.getAttribute('title'), 'Reads the project again. It changes nothing.', 'the Read again button has its mouseover');
     await act(async () => { button.click(); });
     assert.equal(state.calls, 2, 'Try again reads once more');
     await answer(state.pending[1], snapshot);
@@ -193,7 +220,7 @@ test('an object that is not a snapshot shows the failure text', async () => {
   const { source, state } = stubSource();
   const v = await mount(source);
   try {
-    await answer(state.pending[0], { format: 1 });
+    await answer(state.pending[0], { format: 2 });
     assert.match(v.text(), /The project could not be read/);
     assert.equal(v.$$('[data-role="stage-row"]').length, 0);
   } finally { v.unmount(); }

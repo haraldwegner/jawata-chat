@@ -23,9 +23,8 @@ suite('Extension shape', () => {
 		const escape = (pkg().contributes.keybindings as { command: string; key: string; when?: string }[]).find(k => k.key === 'escape' && k.command === PREFIX + 'cancelTurn');
 		assert.ok(escape, 'a binding of Esc to the cancel command');
 		const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'extension.ts'), 'utf8');
-		const set = /setContext',\s*'([^']+)'/.exec(source);
-		assert.ok(set, 'the extension sets a context for a running turn');
-		assert.strictEqual(escape!.when, set![1], 'the binding is conditioned on the context the extension sets, so Esc reaches the cancel command during a turn');
+		assert.ok(escape!.when, 'the binding is conditioned on a context');
+		assert.ok(source.includes(`setContext', '${escape!.when}'`), 'the binding is conditioned on the context the extension sets, so Esc reaches the cancel command during a turn');
 		assert.ok((await vscode.commands.getCommands(true)).includes(PREFIX + 'cancelTurn') || (await vscode.extensions.getExtension(ID)!.activate(), (await vscode.commands.getCommands(true)).includes(PREFIX + 'cancelTurn')), 'the cancel command is registered');
 	});
 
@@ -107,5 +106,20 @@ suite('Extension shape', () => {
 		assert.strictEqual((source.match(/readyPlaces\.push/g) ?? []).length, 1, 'readyPlaces is written in one place');
 		assert.match(source, /testMode \? place => \{ readyPlaces\.push\(place\); \} : undefined/, 'and only in test mode');
 		assert.match(source, /return testMode \? \{ chat/, 'the api is handed out in test mode only');
+	});
+
+	test('the right-click entries of the plans folder are contributed', () => {
+		const c = pkg().contributes;
+		const commands: { command: string; title: string }[] = c.commands;
+		assert.deepStrictEqual(commands.find(x => x.command === PREFIX + 'startSprint'), { command: PREFIX + 'startSprint', title: 'Start a sprint' });
+		assert.deepStrictEqual(commands.find(x => x.command === PREFIX + 'usePlansFolder'), { command: PREFIX + 'usePlansFolder', title: 'Use as plans folder' });
+		assert.deepStrictEqual(c.menus['explorer/context'], [
+			{ command: PREFIX + 'startSprint', when: 'resourcePath in jawataChat.plansFolderPaths && (explorerResourceIsFolder || resourceExtname == .md)', group: 'jawata@1' },
+			{ command: PREFIX + 'usePlansFolder', when: 'explorerResourceIsFolder', group: 'jawata@2' },
+		]);
+		for (const id of ['startSprint', 'usePlansFolder']) {
+			const hidden = (c.menus.commandPalette as { command: string; when?: string }[]).find(e => e.command === PREFIX + id);
+			assert.strictEqual(hidden?.when, 'false', `${id} is hidden from the command palette`);
+		}
 	});
 });

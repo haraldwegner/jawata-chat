@@ -104,15 +104,29 @@ describe('project bridge', () => {
     assert.deepEqual(posted, [{ type: 'command', id: 10, result: { ok: false, refused: 'the record is closed' } }]);
   });
 
-  it('a prompt and an open pass through to the source, and post nothing', async () => {
+  it('an open passes through to the source and posts nothing; a prompt message no longer exists: it is unknown and the source\'s prompt is not called', async () => {
     const { source, log } = fakeSource();
     const { made, posted } = start(source);
     made.handle({ type: 'prompt', text: 'go on' });
     made.handle({ type: 'open', path: '/work/plan.md' });
     await settle();
-    assert.deepEqual(log.prompts, ['go on']);
+    assert.deepEqual(log.prompts, [], 'the page has no prompt channel any more');
     assert.deepEqual(log.opened, ['/work/plan.md']);
     assert.deepEqual(posted, []);
+  });
+
+  it('a plans-folder answer the host tells through the source is posted as plansFolderAnswer with its path and refusal, and nothing after dispose', async () => {
+    const heard = [];
+    let unsubscribed = 0;
+    const { source } = fakeSource({ onPlansFolderAnswer: listener => { heard.push(listener); return () => { unsubscribed++; }; } });
+    const { made, posted } = start(source);
+    assert.equal(heard.length, 1, 'the bridge listens once');
+    heard[0]({ path: '/x/other-plans', refusal: 'a run is open: the engine refuses the move' });
+    assert.deepEqual(posted, [{ type: 'plansFolderAnswer', answer: { path: '/x/other-plans', refusal: 'a run is open: the engine refuses the move' } }]);
+    made.dispose();
+    assert.equal(unsubscribed, 1);
+    heard[0]({ path: '/x/late', refusal: 'late' });
+    assert.equal(posted.length, 1, 'nothing is posted after dispose');
   });
 
   it('each change of the source posts one changed message', async () => {
@@ -159,6 +173,17 @@ describe('project bridge', () => {
     await settle();
     assert.equal(calls, 1);
     assert.deepEqual(posted, [{ type: 'chosen', id: 21, path: '/plans' }]);
+  });
+
+  it('a choosePlansFolder message posts the answer of the source unchanged: a path with no refusal, a path with a refusal, and null', async () => {
+    const answers = [{ path: '/p/plans', refusal: null }, { path: '/p/plans', refusal: 'a run exists' }, null];
+    for (const [index, answer] of answers.entries()) {
+      const { source } = fakeSource({ choosePlansFolder: async () => answer });
+      const { made, posted } = start(source);
+      made.handle({ type: 'choosePlansFolder', id: 40 + index });
+      await settle();
+      assert.deepEqual(posted, [{ type: 'chosen', id: 40 + index, path: answer }]);
+    }
   });
 
   it('a chooseFile message makes one call of the source member with its title and posts chosen with its id and path', async () => {

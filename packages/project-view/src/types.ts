@@ -234,6 +234,20 @@ export interface Stage {
   serves?: { deliverable: string | null; fix: boolean };
   /** The engine's sentence why the stage has no plan yet (null when an approved plan holds it); absent, null or empty draws nothing. */
   noPlan?: string | null;
+  /** The findings the engine holds for this stage, in the engine's order; absent or empty draws nothing. */
+  findings?: Finding[];
+  /** The engine's findings bar: done and homed counted by the engine; the page counts nothing itself. */
+  findingsBar?: { done: number; homed: number };
+}
+
+/** A finding of a stage: its id, who entered it and how, its text, when it was entered, and its state word. */
+export interface Finding {
+  id: string;
+  sourceSeat: string;
+  sourceKind: string;
+  text: string;
+  enteredAt: string;
+  state: 'OPEN' | 'BUILT' | 'SEEN_LIVE';
 }
 
 export interface PlanRow {
@@ -252,7 +266,16 @@ export interface ReleaseRow {
 }
 
 /** A waiting row: a sign-off of a document step of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
-type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow;
+type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow | SeeLiveRow;
+
+/** A waiting row that asks the person to see a finding live: drawn as See live, with no button. */
+export interface SeeLiveRow {
+  kind: 'seeLive';
+  sprint: string;
+  stage: string;
+  finding: string;
+  text: string;
+}
 
 /** One choice of a showstopper: its 0-based index as the engine sent it, its label, what it means, and whether it is an ORDER or an OVERRIDE. */
 interface ShowstopperChoice {

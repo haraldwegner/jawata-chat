@@ -159,6 +159,13 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   </li>
                 );
               }
+              if (w.kind === 'seeLive') {
+                return (
+                  <li key={`seeLive/${w.sprint}/${w.stage}/${w.finding}`} data-role="waiting-row" data-kind="seeLive" data-finding={w.finding}>
+                    {`See live: ${w.text} (${w.sprint} ${w.stage})`}
+                  </li>
+                );
+              }
               if (w.kind === 'showstopper') {
                 const inRow = `waiting/showstopper/${w.sprint}/${w.id}`;
                 const at = w.stage !== null ? w.stage : (w.documentStep !== null ? phaseWord(w.documentStep) : '');
@@ -729,6 +736,21 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
           <button key={p.id} type="button" data-role="close-plan" onClick={() => asks.ask(`plan/${sprint}/${stage.id}/${p.id}`, closePlanQuestion(p.name, p.id))}>{`Close plan ${p.name}`}</button>
         ))}
       </details>
+      {stage.findings && stage.findings.length > 0 && (
+        <>
+          {' '}
+          {stage.findingsBar && (
+            <span data-role="findings-bar" title={`${stage.findingsBar.done} of ${stage.findingsBar.homed} findings seen live`}>{`findings ${stage.findingsBar.done} of ${stage.findingsBar.homed}`}</span>
+          )}
+          <ul data-role="stage-findings">
+            {stage.findings.map(f => (
+              <li key={f.id} data-role="finding" data-finding={f.id} data-state={f.state}>
+                {f.text}{' '}<span data-role="finding-state">{f.state === 'OPEN' ? 'open' : f.state === 'BUILT' ? 'built' : 'seen live'}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <Ask where={inRow} asks={asks} />
       {stage.plans.map(p => <Ask key={p.id} where={`plan/${sprint}/${stage.id}/${p.id}`} asks={asks} />)}
     </li>

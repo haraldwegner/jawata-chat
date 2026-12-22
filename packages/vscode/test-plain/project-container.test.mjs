@@ -48,6 +48,7 @@ test('the flat list of view ids keeps its manifest order', () => {
   const ids = Object.values(views).flat().map((v) => v.id);
   assert.deepEqual(ids, [
     'jawataChat.project',
+    'jawataChat.workspaces',
     'jawata-chat-view',
     'jawata-chat-view-right',
     'jawata-chat-view-bottom',

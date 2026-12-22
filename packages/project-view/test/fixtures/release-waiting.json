@@ -277,6 +277,11 @@
             "passed" : 3
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "1",
           "mark" : false,
           "noPlan" : "28j 1 has no plan yet",
@@ -310,6 +315,11 @@
             "passed" : 1
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2",
           "mark" : false,
           "noPlan" : "28j 2 has no plan yet",
@@ -343,6 +353,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "3",
           "mark" : false,
           "noPlan" : "28j 3 has no plan yet",

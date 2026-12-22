@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs';
 import { formatOf, isProjectSnapshot } from '../dist/index.js';
 import { importedState } from './imported-state.mjs';
 
-const FIXTURES = ['empty.json', 'stages-28h-bugfixes.json', 'marked-two.json', 'marked-three.json', 'release-waiting.json', 'single-paused.json'];
+const FIXTURES = ['empty.json', 'stages-28h-bugfixes.json', 'marked-two.json', 'marked-three.json', 'release-waiting.json', 'single-paused.json', 'findings.json'];
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 const importFound = () => importedState();
 const typesSource = () => readFileSync(new URL('../src/types.ts', import.meta.url), 'utf8');
 
-test('each of the six engine fixtures passes the guard, and its format is 2', () => {
+test('each of the seven engine fixtures passes the guard, and its format is 2', () => {
   for (const name of FIXTURES) {
     const value = fixture(name);
     assert.equal(isProjectSnapshot(value), true, `${name} passes`);
@@ -282,7 +282,7 @@ test('a found sprint of format 2 holds phases, deliverables and unplaced', () =>
   assert.equal(isProjectSnapshot(bad), false);
 });
 
-test('the six fixtures hold an empty marks array', () => {
+test('the seven fixtures hold an empty marks array', () => {
   for (const name of FIXTURES) {
     assert.deepEqual(fixture(name).marks, [], `${name} holds no mark row`);
   }
@@ -331,4 +331,35 @@ test('a pushState whose retry is the text "true" is refused, and retry true, fal
 test('the built declarations export PathMark', () => {
   const declarations = readFileSync(new URL('../dist/index.d.ts', import.meta.url), 'utf8');
   assert.match(declarations, /PathMark\b/, 'dist/index.d.ts names PathMark');
+});
+
+test('the findings fixture passes the guard', () => {
+  assert.equal(isProjectSnapshot(fixture('findings.json')), true, 'findings.json passes');
+});
+
+test('a finding whose state is "DONE" makes the snapshot refused', () => {
+  const value = fixture('findings.json');
+  value.sprints[0].stages[0].findings[0].state = 'DONE';
+  assert.equal(isProjectSnapshot(value), false);
+});
+
+test('a finding with no text makes the snapshot refused', () => {
+  const value = fixture('findings.json');
+  delete value.sprints[0].stages[0].findings[0].text;
+  assert.equal(isProjectSnapshot(value), false);
+});
+
+test('a findingsBar whose done is the text "1" makes the snapshot refused', () => {
+  const value = fixture('findings.json');
+  value.sprints[0].stages[0].findingsBar.done = '1';
+  assert.equal(isProjectSnapshot(value), false);
+});
+
+test('a seeLive waiting row with no text is refused, and one with sprint, stage, finding and text is accepted', () => {
+  const good = { kind: 'seeLive', sprint: '28j', stage: '1', finding: 'f2', text: 'the label is wrong' };
+  const accepted = { ...fixture('findings.json'), waitingForYou: [good] };
+  assert.equal(isProjectSnapshot(accepted), true, 'a complete seeLive row passes');
+  const { text, ...lacking } = good;
+  const refused = { ...fixture('findings.json'), waitingForYou: [lacking] };
+  assert.equal(isProjectSnapshot(refused), false, 'a seeLive row with no text is refused');
 });

@@ -34,6 +34,11 @@
           "id": "jawata-chat",
           "title": "jawata chat",
           "icon": "resources/icon.svg"
+        },
+        {
+          "id": "jawata-workspaces",
+          "title": "Workspaces",
+          "icon": "resources/workspaces-icon.svg"
         }
       ],
       "secondarySidebar": [
@@ -64,6 +69,12 @@
           "type": "webview",
           "icon": "resources/project-icon.svg",
           "contextualTitle": "Jawata Project Manager"
+        }
+      ],
+      "jawata-workspaces": [
+        {
+          "id": "jawataChat.workspaces",
+          "name": "Workspaces"
         }
       ],
       "jawata-chat": [
@@ -110,6 +121,14 @@
       ]
     },
     "commands": [
+      {
+        "command": "jawataChat.workspaceBringToFront",
+        "title": "jawata chat: Bring workspace window to front"
+      },
+      {
+        "command": "jawataChat.workspaceOpenNew",
+        "title": "jawata chat: Open workspace in a new window"
+      },
       {
         "command": "jawataChat.criticComment",
         "title": "Comment"
@@ -354,6 +373,8 @@
         }
       ],
       "commandPalette": [
+        { "command": "jawataChat.workspaceBringToFront", "when": "false" },
+        { "command": "jawataChat.workspaceOpenNew", "when": "false" },
         { "command": "jawataChat.criticComment", "when": "false" },
         { "command": "jawataChat.criticSuggestChange", "when": "false" },
         { "command": "jawataChat.criticAccept", "when": "false" },
@@ -522,6 +543,7 @@
     "@vscode/vsce": "^3.7.1",
     "eslint": "^9.0.0",
     "jsdom": "^26.0.0",
+    "markdown-it": "^14.3.3",
     "ts-loader": "^9.5.0",
     "typescript": "^7.0.2",
     "typescript-eslint": "^8.0.0",

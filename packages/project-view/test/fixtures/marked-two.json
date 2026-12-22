@@ -313,6 +313,11 @@
             "passed" : 4
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "1",
           "mark" : true,
           "noPlan" : "28j 1 has no plan yet",
@@ -346,6 +351,11 @@
             "passed" : 2
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2",
           "mark" : false,
           "noPlan" : "28j 2 has no plan yet",
@@ -388,6 +398,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 1",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "3",
           "lock" : "Checkpoint checkpoint 1 of 28j waits for its audit: not audited. Type /override 28j checkpoint 3 to let it through.",
           "lockHire" : {
@@ -420,6 +435,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "4",
           "mark" : true,
           "noPlan" : "28j 4 has no plan yet",
@@ -455,6 +475,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 2",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "5",
           "lock" : "Checkpoint checkpoint 2 of 28j waits for its audit: not audited. Type /override 28j checkpoint 5 to let it through.",
           "lockHire" : {

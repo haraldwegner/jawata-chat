@@ -42,7 +42,15 @@ function isStage(v: unknown): boolean {
     && typeof v.mark === 'boolean' && isText(v.phase) && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
     && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
-    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'));
+    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
+    && (v.findings === undefined || (Array.isArray(v.findings) && v.findings.every(isFinding)))
+    && (v.findingsBar === undefined || (isRecord(v.findingsBar) && isNumber(v.findingsBar.done) && isNumber(v.findingsBar.homed)));
+}
+
+/** A finding (the engine's): id, sourceSeat, sourceKind, text and enteredAt as text, state one of OPEN, BUILT, SEEN_LIVE. */
+function isFinding(v: unknown): boolean {
+  return isRecord(v) && isText(v.id) && isText(v.sourceSeat) && isText(v.sourceKind) && isText(v.text) && isText(v.enteredAt)
+    && oneOf(['OPEN', 'BUILT', 'SEEN_LIVE'])(v.state);
 }
 
 const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];
@@ -107,6 +115,9 @@ function isWaitingRow(v: unknown): boolean {
       && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && isText(v.step.phase)
       && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
       && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind));
+  }
+  if (v.kind === 'seeLive') {
+    return isText(v.sprint) && isText(v.stage) && isText(v.finding) && isText(v.text);
   }
   return true;
 }

@@ -438,6 +438,11 @@
             "passed" : 3
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "1",
           "mark" : false,
           "noPlan" : "28h-bugfixes 1 has no plan yet",
@@ -471,6 +476,11 @@
             "passed" : 2
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "1a",
           "mark" : false,
           "noPlan" : "28h-bugfixes 1a has no plan yet",
@@ -513,6 +523,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 1",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "1b",
           "lock" : "Checkpoint checkpoint 1 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 1b to let it through.",
           "lockHire" : {
@@ -545,6 +560,11 @@
             "passed" : 5
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2a",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2a has no plan yet",
@@ -578,6 +598,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2a_2",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2a_2 has no plan yet",
@@ -604,6 +629,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2b",
           "mark" : true,
           "noPlan" : "28h-bugfixes 2b has no plan yet",
@@ -630,6 +660,11 @@
             "passed" : 3
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2b_0",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2b_0 has no plan yet",
@@ -663,6 +698,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2b_1",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2b_1 has no plan yet",
@@ -698,6 +738,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 2",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2b_2",
           "lock" : "Checkpoint checkpoint 2 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 2b_2 to let it through.",
           "lockHire" : {
@@ -737,6 +782,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2c",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2c has no plan yet",
@@ -763,6 +813,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2d",
           "mark" : false,
           "noPlan" : "28h-bugfixes 2d has no plan yet",
@@ -798,6 +853,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 3",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "2e",
           "lock" : "Checkpoint checkpoint 3 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 2e to let it through.",
           "lockHire" : {
@@ -830,6 +890,11 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "3",
           "mark" : false,
           "noPlan" : "28h-bugfixes 3 has no plan yet",
@@ -865,6 +930,11 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 4",
+          "findings" : [ ],
+          "findingsBar" : {
+            "done" : 0,
+            "homed" : 0
+          },
           "id" : "4",
           "lock" : "Checkpoint checkpoint 4 of 28h-bugfixes waits for its audit: not audited. Type /override 28h-bugfixes checkpoint 4 to let it through.",
           "lockHire" : {

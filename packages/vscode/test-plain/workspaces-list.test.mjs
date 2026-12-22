@@ -67,6 +67,19 @@ describe('the Workspaces list, host-free', () => {
     ]);
   });
 
+  it('the tooltip of a row open in another window says it is not built to bring that window to the front', () => {
+    const rows = list.parseWorkspacesFile(file([
+      { name: 'alpha', running: true, windows: ['w1'], agents: 3 },
+      { name: 'beta', running: true, windows: ['w2'], agents: 5 },
+      { name: 'gamma', running: false, windows: [], agents: null },
+    ]));
+    const listed = list.listRows(rows, 'w1');
+    assert.equal(listed.find(r => r.name === 'beta').tooltip,
+      'Open in another window. Bringing that window to the front is not built: the studio has no parameter for it.');
+    assert.equal(listed.find(r => r.name === 'alpha').tooltip, 'This is the workspace of this window.');
+    assert.equal(listed.find(r => r.name === 'gamma').tooltip, 'Opens it in a new window.');
+  });
+
   it('no entry opens a workspace in the window it is already in', () => {
     const files = [
       file([{ name: 'alpha', running: true, windows: ['w1'], agents: 3 }]),
@@ -120,6 +133,71 @@ describe('the Workspaces list, host-free', () => {
     assert.ok(listed.find(r => r.name === 'alpha').description.endsWith('· 1 agent'));
     assert.ok(listed.find(r => r.name === 'beta').description.endsWith('· agents not reported'));
     assert.equal(listed.find(r => r.name === 'gamma').description, 'not open');
+  });
+
+  it('a row keeps its folders: a file row with folders parses with exactly those folders', () => {
+    const rows = list.parseWorkspacesFile(file([
+      { name: 'alpha', running: true, windows: ['w1'], agents: 3, folders: ['/a/one', '/a/two'] },
+    ]));
+    assert.deepEqual(rows[0].folders, ['/a/one', '/a/two']);
+  });
+
+  it('a row with no folders key, a file of the earlier form, parses with folders []', () => {
+    const rows = list.parseWorkspacesFile(file([{ name: 'alpha', running: false, windows: [], agents: null }]));
+    assert.deepEqual(rows[0].folders, []);
+  });
+
+  it('a row whose folders is a string, or holds a number, makes the file undefined', () => {
+    assert.equal(list.parseWorkspacesFile(file([{ name: 'alpha', running: false, windows: [], agents: null, folders: '/a' }])), undefined);
+    assert.equal(list.parseWorkspacesFile(file([{ name: 'alpha', running: false, windows: [], agents: null, folders: [1] }])), undefined);
+  });
+
+  it('listRows carries each row folders into its list row unchanged', () => {
+    const rows = list.parseWorkspacesFile(file([
+      { name: 'alpha', running: true, windows: ['w1'], agents: 3, folders: ['/a/one', '/a/two'] },
+      { name: 'beta', running: false, windows: [], agents: null, folders: ['/b/proj'] },
+    ]));
+    const listed = list.listRows(rows, 'w1');
+    assert.deepEqual(listed.find(r => r.name === 'alpha').folders, ['/a/one', '/a/two']);
+    assert.deepEqual(listed.find(r => r.name === 'beta').folders, ['/b/proj']);
+  });
+
+  const rowOf = (overrides) => ({
+    name: 'alpha', state: 'notOpen', label: 'alpha', description: 'not open', tooltip: '', action: 'openNew', folders: [], ...overrides,
+  });
+
+  it('a not-open row with one folder opens that folder in a new window', () => {
+    assert.deepEqual(list.clickOutcome(rowOf({ folders: ['/a/one'] })), { kind: 'openFolder', folder: '/a/one' });
+  });
+
+  it('a not-open row with two folders opens a workspace file of them, named from the row name', () => {
+    const outcome = list.clickOutcome(rowOf({ name: 'my ws/1', label: 'my ws/1', folders: ['/a/one', '/b two'] }));
+    assert.equal(outcome.kind, 'openWorkspaceFile');
+    assert.equal(outcome.fileName, 'my_ws_1.code-workspace');
+    assert.deepEqual(JSON.parse(outcome.text), { folders: [{ path: '/a/one' }, { path: '/b two' }] });
+  });
+
+  it('a not-open row with no folder tells the person the list names none', () => {
+    assert.deepEqual(list.clickOutcome(rowOf({ name: 'alpha', folders: [] })), {
+      kind: 'told',
+      message: "The studio's list names no folders for alpha, so this window cannot open it.",
+    });
+  });
+
+  it('a row open in another window tells the person it cannot be brought to the front, and opens nothing', () => {
+    const outcome = list.clickOutcome(rowOf({ name: 'beta', state: 'otherWindow', action: 'bringToFront', folders: ['/b/proj'] }));
+    assert.deepEqual(outcome, {
+      kind: 'told',
+      message: 'The studio has no launch that brings another window to the front yet, so beta stays where it is.',
+    });
+    assert.notEqual(outcome.kind, 'openFolder');
+  });
+
+  it('the row of this window tells the person it is the workspace of this window', () => {
+    assert.deepEqual(list.clickOutcome(rowOf({ name: 'alpha', state: 'thisWindow', action: 'none' })), {
+      kind: 'told',
+      message: 'alpha is the workspace of this window.',
+    });
   });
 });
 

@@ -11,6 +11,7 @@ export interface WorkspaceFileRow {
   running: boolean;
   windows: string[];
   agents: number | null;
+  folders: string[];
 }
 
 /** One row of the list as the view draws it. */
@@ -21,6 +22,7 @@ export interface ListRow {
   description: string;
   tooltip: string;
   action: WorkspaceAction;
+  folders: string[];
 }
 
 /** The rows of the studio's file, or undefined when the text is not that form (not JSON, another version, a row of the wrong shape). */
@@ -41,7 +43,12 @@ export function parseWorkspacesFile(text: string): WorkspaceFileRow[] | undefine
     if (typeof row.name !== 'string' || typeof row.running !== 'boolean') { return undefined; }
     if (!Array.isArray(row.windows) || !row.windows.every(w => typeof w === 'string')) { return undefined; }
     if (row.agents !== null && typeof row.agents !== 'number') { return undefined; }
-    rows.push({ name: row.name, running: row.running, windows: row.windows as string[], agents: row.agents as number | null });
+    let folders: string[] = [];
+    if (row.folders !== undefined) {
+      if (!Array.isArray(row.folders) || !row.folders.every(f => typeof f === 'string')) { return undefined; }
+      folders = row.folders as string[];
+    }
+    rows.push({ name: row.name, running: row.running, windows: row.windows as string[], agents: row.agents as number | null, folders });
   }
   return rows;
 }
@@ -51,6 +58,31 @@ export function stateFor(row: WorkspaceFileRow, ownWindow: string): WorkspaceSta
   if (row.windows.includes(ownWindow)) { return 'thisWindow'; }
   if (row.windows.length > 0) { return 'otherWindow'; }
   return 'notOpen';
+}
+
+/** What a click on a list row carries out: a message, a folder opened in a new window, or a workspace file opened in one. */
+export type ClickOutcome =
+  | { kind: 'told'; message: string }
+  | { kind: 'openFolder'; folder: string }
+  | { kind: 'openWorkspaceFile'; fileName: string; text: string };
+
+/** What a click on a row carries out, by the row's action and its folders. */
+export function clickOutcome(row: ListRow): ClickOutcome {
+  if (row.action === 'bringToFront') {
+    return { kind: 'told', message: `The studio has no launch that brings another window to the front yet, so ${row.name} stays where it is.` };
+  }
+  if (row.action === 'none') {
+    return { kind: 'told', message: `${row.name} is the workspace of this window.` };
+  }
+  if (row.folders.length === 0) {
+    return { kind: 'told', message: `The studio's list names no folders for ${row.name}, so this window cannot open it.` };
+  }
+  if (row.folders.length === 1) {
+    return { kind: 'openFolder', folder: row.folders[0] };
+  }
+  const fileName = row.name.replace(/[^A-Za-z0-9._-]/g, '_') + '.code-workspace';
+  const text = JSON.stringify({ folders: row.folders.map(path => ({ path })) });
+  return { kind: 'openWorkspaceFile', fileName, text };
 }
 
 const STATE_WORDS: Record<WorkspaceState, string> = {
@@ -67,7 +99,7 @@ const ACTION: Record<WorkspaceState, WorkspaceAction> = {
 
 const TOOLTIP: Record<WorkspaceState, string> = {
   thisWindow: 'This is the workspace of this window.',
-  otherWindow: 'Brings the window that holds it to the front.',
+  otherWindow: 'Open in another window. Bringing that window to the front is not built: the studio has no parameter for it.',
   notOpen: 'Opens it in a new window.',
 };
 
@@ -86,7 +118,7 @@ export function listRows(rows: WorkspaceFileRow[], ownWindow: string): ListRow[]
     const state = stateFor(row, ownWindow);
     const count = countPart(row, state);
     const description = count === undefined ? STATE_WORDS[state] : `${STATE_WORDS[state]} · ${count}`;
-    return { name: row.name, state, label: row.name, description, tooltip: TOOLTIP[state], action: ACTION[state] };
+    return { name: row.name, state, label: row.name, description, tooltip: TOOLTIP[state], action: ACTION[state], folders: row.folders };
   });
   return listed.sort((a, b) => GROUP_ORDER[a.state] - GROUP_ORDER[b.state] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

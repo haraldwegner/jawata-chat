@@ -1,13 +1,15 @@
 // The Workspaces view (Activity Bar, view jawataChat.workspaces): the studio's list of workspaces as this window sees it. The studio
 // writes <handoffDir>/workspaces.json (the handoffDir of the setting jawataChat.studio); the rows are read there by the host-free
-// module ../workspaces/workspacesList.ts. Two commands answer the row clicks. The studio's list does not name the folders of a
-// workspace yet, so a click that would open or bring a window cannot be carried out: the person is told so, and nothing else happens.
+// module ../workspaces/workspacesList.ts. Two commands answer the row clicks: the module decides each click's outcome (clickOutcome),
+// and this file carries it out. Rows carry the folders of their workspace from the studio's file. A row open in another window cannot be
+// brought to the front, because the studio has no launch that does it, so that click only tells the person so.
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { StudioSetting } from '../studio';
-import { listRows, parseWorkspacesFile, type ListRow } from '../workspaces/workspacesList';
+import { clickOutcome, listRows, parseWorkspacesFile, type ListRow } from '../workspaces/workspacesList';
 
 const VIEW_ID = 'jawataChat.workspaces';
 const FILE_NAME = 'workspaces.json';
@@ -68,16 +70,35 @@ class WorkspacesTree implements vscode.TreeDataProvider<vscode.TreeItem> {
     });
   }
 
+  /** The row of the list with this name, or undefined when no current row carries it. */
+  rowNamed(name: string): ListRow | undefined {
+    return this.rows?.find(row => row.name === name);
+  }
+
   dispose(): void {
     this.changed.dispose();
   }
 }
 
-/** The words the person is told when a row's click cannot be carried out: the studio's list names no folders of the workspace yet. */
-function notCarriedOut(name: string, verb: string): void {
-  void vscode.window.showInformationMessage(
-    `The studio's list does not name the folders of ${name} yet, so this window cannot ${verb} it.`,
-  );
+/** Answers a row click: the module decides the outcome, and this carries it out (a message, a folder in a new window, or a workspace file). */
+async function answerClick(tree: WorkspacesTree, name: string): Promise<void> {
+  const row = tree.rowNamed(name);
+  if (!row) {
+    void vscode.window.showInformationMessage(`The studio's list has no row for ${name} now.`);
+    return;
+  }
+  const outcome = clickOutcome(row);
+  if (outcome.kind === 'told') {
+    void vscode.window.showInformationMessage(outcome.message);
+  } else if (outcome.kind === 'openFolder') {
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(outcome.folder), { forceNewWindow: true });
+  } else {
+    const folder = path.join(os.tmpdir(), 'jawata-workspaces');
+    fs.mkdirSync(folder, { recursive: true });
+    const file = path.join(folder, outcome.fileName);
+    fs.writeFileSync(file, outcome.text);
+    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file), { forceNewWindow: true });
+  }
 }
 
 /** Registers the Workspaces view, its refresh on a change of the studio's file or of the window's folders, and the two row commands; returns what the extension disposes. */
@@ -100,7 +121,7 @@ export function registerWorkspacesView(): vscode.Disposable[] {
     { dispose: () => tree.dispose() },
     { dispose: () => watcher?.close() },
     vscode.workspace.onDidChangeWorkspaceFolders(() => tree.refresh()),
-    vscode.commands.registerCommand('jawataChat.workspaceBringToFront', (name: string) => notCarriedOut(name, 'bring to the front')),
-    vscode.commands.registerCommand('jawataChat.workspaceOpenNew', (name: string) => notCarriedOut(name, 'open')),
+    vscode.commands.registerCommand('jawataChat.workspaceBringToFront', (name: string) => answerClick(tree, name)),
+    vscode.commands.registerCommand('jawataChat.workspaceOpenNew', (name: string) => answerClick(tree, name)),
   ];
 }

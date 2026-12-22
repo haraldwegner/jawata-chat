@@ -27,6 +27,7 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "markdown.markdownItPlugins": true,
     "viewsContainers": {
       "activitybar": [
         {
@@ -109,6 +110,26 @@
       ]
     },
     "commands": [
+      {
+        "command": "jawataChat.criticComment",
+        "title": "Comment"
+      },
+      {
+        "command": "jawataChat.criticSuggestChange",
+        "title": "Suggest change"
+      },
+      {
+        "command": "jawataChat.criticAccept",
+        "title": "Accept"
+      },
+      {
+        "command": "jawataChat.criticReject",
+        "title": "Reject"
+      },
+      {
+        "command": "jawataChat.criticResolve",
+        "title": "Resolve"
+      },
       {
         "command": "jawataChat.openSession",
         "title": "jawata chat: Open Session…"
@@ -222,6 +243,45 @@
       }
     ],
     "menus": {
+      "comments/commentThread/context": [
+        {
+          "command": "jawataChat.criticComment",
+          "when": "commentController == jawataChat.criticMarks",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticSuggestChange",
+          "when": "commentController == jawataChat.criticMarks",
+          "group": "inline@2"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "jawataChat.criticAccept",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.addition",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticReject",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.addition",
+          "group": "inline@2"
+        },
+        {
+          "command": "jawataChat.criticAccept",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.removal",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticReject",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.removal",
+          "group": "inline@2"
+        },
+        {
+          "command": "jawataChat.criticResolve",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.comment",
+          "group": "inline@1"
+        }
+      ],
       "view/title": [
         {
           "command": "jawataChat.refreshProject",
@@ -294,6 +354,11 @@
         }
       ],
       "commandPalette": [
+        { "command": "jawataChat.criticComment", "when": "false" },
+        { "command": "jawataChat.criticSuggestChange", "when": "false" },
+        { "command": "jawataChat.criticAccept", "when": "false" },
+        { "command": "jawataChat.criticReject", "when": "false" },
+        { "command": "jawataChat.criticResolve", "when": "false" },
         {
           "command": "jawataChat.startSprint",
           "when": "false"

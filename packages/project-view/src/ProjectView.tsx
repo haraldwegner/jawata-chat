@@ -677,10 +677,17 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
 }) {
   const args = { sprint, stage: stage.id };
   const inRow = `stage/${sprint}/${stage.id}`;
+  // the row menu's open state: a right-click opens the row's own menu, the summary toggles it, and the element follows through onToggle
+  const [menuOpen, setMenuOpen] = useState(false);
   // the release entry's mouseover: the engine's reason for the release, then what the release entry means
   const releaseTitle = [stage.release.reason, 'Whether this stage ends in a release of its own. A run stops before every release.'].filter(part => part !== '').join(' ');
   return (
-    <li data-role="stage-row" data-stage-id={stage.id}>
+    <li data-role="stage-row" data-stage-id={stage.id} onContextMenu={(event) => {
+      // a right-click in an input, textarea or select keeps the browser's own behaviour
+      if ((event.target as Element).closest('input, textarea, select')) return;
+      event.preventDefault();
+      setMenuOpen(true);
+    }}>
       <span data-role="stage-id">{stage.id}</span>{' '}
       <span data-role="stage-title">{stage.title}</span>{' '}
       {typeof stage.noPlan === 'string' && stage.noPlan !== '' && <><span data-role="no-plan">{stage.noPlan}</span>{' '}</>}
@@ -700,7 +707,7 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
       {importedDone && <span data-role="imported-not-seen-run" title="Read from the plan's files at import. jawata did not see these checks run.">imported, not seen run</span>}{' '}
       {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}{' '}
       {stage.release.row && <span data-role="release-mark" title="Ends in a release of its own.">⚑</span>}{' '}
-      <details data-role="row-menu">
+      <details data-role="row-menu" open={menuOpen} onToggle={(event) => setMenuOpen(event.currentTarget.open)}>
         <summary>⋯</summary>
         {stage.release.row ? (
           <button type="button" data-role="release-no" title={releaseTitle} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>

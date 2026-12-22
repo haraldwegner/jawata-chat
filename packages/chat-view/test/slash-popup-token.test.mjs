@@ -18,11 +18,11 @@ const COMMANDS = [
 /** The chat connected, with the commands given (the way slash-keeps-text.test.mjs does). */
 async function ready(v, list = COMMANDS) {
   await v.connect();
-  await v.settle();
+  await v.settle(() => !field(v).disabled);
   await act(async () => {
     v.port.post({ type: 'sessionUpdate', sessionId: v.sessions.getActiveSessionId(), update: { sessionUpdate: 'available_commands_update', availableCommands: list } });
   });
-  await v.settle();
+  await v.settle(() => field(v).placeholder.includes('/'));
 }
 
 const field = (v) => v.$('textarea');
@@ -39,7 +39,7 @@ async function typeAt(v, value, caret) {
     el.setSelectionRange(caret, caret);
     el.dispatchEvent(new el.ownerDocument.defaultView.Event('input', { bubbles: true }));
   });
-  await v.settle();
+  await v.settle(() => true);
 }
 
 /** Sends what is in the field with Enter, and checks that it went as one prompt with exactly that text. */

@@ -8,7 +8,7 @@ import type { RecordedLine } from './recording.js';
 
 /** E1: the group of an advertised command, in `_meta["jawata/group"]`. */
 export const META_GROUP = 'jawata/group';
-export const COMMAND_GROUPS = ['seat', 'skill', 'utility'] as const;
+export const COMMAND_GROUPS = ['command', 'seat', 'skill'] as const;
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 /** E3: a hire as a tool call, in `_meta["jawata/hire"]` of `tool_call` and `tool_call_update`. */

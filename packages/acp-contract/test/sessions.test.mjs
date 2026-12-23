@@ -47,12 +47,12 @@ test('R2: a tool call shown and its permission request answered', () => {
 });
 
 test('R3 (real, a Cursor principal): every command carries a jawata group, and the groups seat and skill occur', () => {
-  // A real engine run: the engine tags each command itself. Cursor's agent offers no built-in command, so `utility` does not occur here;
+  // A real engine run: the engine tags each command itself. Cursor's agent offers no command of its own, so `command` does not occur here;
   // the group is still one of the three the chat knows. The list arrives inside the first turn.
   const s = session('R3');
   const cmds = s.find((l) => update(l) === 'available_commands_update').msg.params.update.availableCommands;
   assert.ok(cmds.length > 0);
-  for (const c of cmds) { assert.ok(['seat', 'skill', 'utility'].includes(c._meta?.['jawata/group']), c.name); }
+  for (const c of cmds) { assert.ok(['command', 'seat', 'skill'].includes(c._meta?.['jawata/group']), c.name); }
   assert.deepEqual([...new Set(cmds.map((c) => c._meta['jawata/group']))].sort(), ['seat', 'skill']);
   const asked = s.findIndex((l) => l.dir === 'send' && l.msg.method === 'session/prompt');
   assert.ok(s.findIndex((l) => update(l) === 'available_commands_update') > asked, 'the list arrives inside the turn');

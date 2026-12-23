@@ -12,6 +12,7 @@ export interface WorkspaceFileRow {
   windows: string[];
   agents: number | null;
   folders: string[];
+  workspaceFile?: string;
 }
 
 /** One row of the list as the view draws it. */
@@ -23,6 +24,7 @@ export interface ListRow {
   tooltip: string;
   action: WorkspaceAction;
   folders: string[];
+  workspaceFile?: string;
 }
 
 /** The rows of the studio's file, or undefined when the text is not that form (not JSON, another version, a row of the wrong shape). */
@@ -48,7 +50,12 @@ export function parseWorkspacesFile(text: string): WorkspaceFileRow[] | undefine
       if (!Array.isArray(row.folders) || !row.folders.every(f => typeof f === 'string')) { return undefined; }
       folders = row.folders as string[];
     }
-    rows.push({ name: row.name, running: row.running, windows: row.windows as string[], agents: row.agents as number | null, folders });
+    let workspaceFile: string | undefined;
+    if (row.workspaceFile !== undefined && row.workspaceFile !== null) {
+      if (typeof row.workspaceFile !== 'string') { return undefined; }
+      workspaceFile = row.workspaceFile;
+    }
+    rows.push({ name: row.name, running: row.running, windows: row.windows as string[], agents: row.agents as number | null, folders, workspaceFile });
   }
   return rows;
 }
@@ -80,6 +87,9 @@ function workspaceFileOf(row: ListRow): { fileName: string; text: string } {
 /** What a click on a row carries out, by the row's action and its folders. */
 export function clickOutcome(row: ListRow): ClickOutcome {
   if (row.action === 'bringToFront') {
+    if (row.workspaceFile) {
+      return { kind: 'bringToFront', command: 'vscode.openFolder', folder: row.workspaceFile, forceNewWindow: false };
+    }
     if (row.folders.length === 0) {
       return { kind: 'told', message: NO_FOLDERS_YET };
     }
@@ -133,7 +143,7 @@ export function listRows(rows: WorkspaceFileRow[], ownWindow: string): ListRow[]
     const state = stateFor(row, ownWindow);
     const count = countPart(row, state);
     const description = count === undefined ? STATE_WORDS[state] : `${STATE_WORDS[state]} · ${count}`;
-    return { name: row.name, state, label: row.name, description, tooltip: TOOLTIP[state], action: ACTION[state], folders: row.folders };
+    return { name: row.name, state, label: row.name, description, tooltip: TOOLTIP[state], action: ACTION[state], folders: row.folders, workspaceFile: row.workspaceFile };
   });
   return listed.sort((a, b) => GROUP_ORDER[a.state] - GROUP_ORDER[b.state] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

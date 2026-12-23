@@ -304,6 +304,12 @@ export function windowFolders(): string[] {
   return editorFoldersOf((vscode.workspace.workspaceFolders ?? []).filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath));
 }
 
+/** The file of the window's workspace (its real path) when the window has one, else nothing: the studio keeps it for the click that brings this window to the front. */
+export function windowWorkspaceFile(): string | undefined {
+  const file = vscode.workspace.workspaceFile;
+  return file !== undefined && file.scheme === 'file' ? file.fsPath : undefined;
+}
+
 /** The outcomes whose studio message has been shown, so the same outcome (the studio's cache hands it back) is not shown again. */
 const shownOutcomes = new WeakSet<StudioOutcome>();
 
@@ -318,7 +324,7 @@ export async function lookAfterStudio(studio: StudioStart, folders: readonly str
   ask: Ask = { window: windowName() }, inform: (text: string) => void = text => { void vscode.window.showInformationMessage(text); }): Promise<StudioOutcome> {
   const config = vscode.workspace.getConfiguration('jawataChat');
   const agent = config.get<AgentConfigEntry>('agent');
-  const outcome = await studio.ensure(addressOf(agent), config.get<StudioSetting>('studio'), folders, { ...ask, key: keyOf(agent) });
+  const outcome = await studio.ensure(addressOf(agent), config.get<StudioSetting>('studio'), folders, { ...ask, key: keyOf(agent), workspaceFile: windowWorkspaceFile() });
   write(`studio: ${outcome.kind}: ${outcome.why}`);
   if (outcome.kind === 'ready' && outcome.message && !shownOutcomes.has(outcome)) {
     shownOutcomes.add(outcome);

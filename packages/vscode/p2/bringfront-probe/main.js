@@ -23,6 +23,20 @@ function snap(tag) {
     });
 }
 
+// Runs the act's command once it is registered (the chat extension activates after the window). Logs the ACT line with the
+// command and its arguments, then the command's failure, if any, as an ERR line (not a state line: the analysis skips it).
+async function runCommand(act) {
+    const known = await vscode.commands.getCommands(true);
+    if (!known.includes(act.command)) return;
+    acted = true;
+    line({ t: Date.now(), tag: 'ACT', sid: vscode.env.sessionId, folder: act.target || null, command: act.command, arguments: act.arguments || [], forceNewWindow: false });
+    try {
+        await vscode.commands.executeCommand(act.command, ...(act.arguments || []));
+    } catch (e) {
+        line({ t: Date.now(), tag: 'ERR', sid: vscode.env.sessionId, error: String(e && e.message || e) });
+    }
+}
+
 function activate(context) {
     snap('activate');
     context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => snap('folders')));
@@ -37,6 +51,12 @@ function activate(context) {
             act = JSON.parse(fs.readFileSync(file, 'utf8'));
         } catch (e) {
             return; // partly written; try again on the next tick
+        }
+        // optional: act only in the window that holds this folder (case-a: W2 also has no workspace file)
+        if (act.actorFolder && !(vscode.workspace.workspaceFolders || []).some((f) => f.uri.fsPath === act.actorFolder)) return;
+        if (act.command) {
+            // the click: run a command of the chat extension with its arguments; wait until the command is registered
+            return runCommand(act);
         }
         acted = true;
         line({ t: Date.now(), tag: 'ACT', sid: vscode.env.sessionId, folder: act.folder, forceNewWindow: false });

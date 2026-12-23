@@ -210,6 +210,22 @@ describe('the Workspaces list, host-free', () => {
       message: 'alpha is the workspace of this window.',
     });
   });
+
+  it('a click on a row that carries the workspace file of the window that holds it opens that file with forceNewWindow false whatever the row\'s folders are; a row with several folders and no workspace file still gets the workspace file written from its folders', () => {
+    const held = (extra) => list.listRows(list.parseWorkspacesFile(file([
+      { name: 'ws', running: true, windows: ['w2'], agents: null, folders: ['/a', '/b'], ...extra },
+    ])), 'w1')[0];
+    const expected = { kind: 'bringToFront', command: 'vscode.openFolder', folder: '/h/ws.code-workspace', forceNewWindow: false };
+    assert.deepEqual(list.clickOutcome(held({ workspaceFile: '/h/ws.code-workspace' })), expected);
+    const oneFolder = list.listRows(list.parseWorkspacesFile(file([
+      { name: 'ws', running: true, windows: ['w2'], agents: null, folders: ['/a'], workspaceFile: '/h/ws.code-workspace' },
+    ])), 'w1')[0];
+    assert.deepEqual(list.clickOutcome(oneFolder), expected);
+    assert.equal(list.clickOutcome(held({})).kind, 'bringWorkspaceFile');
+    assert.equal(list.parseWorkspacesFile(file([
+      { name: 'ws', running: true, windows: ['w2'], agents: null, folders: ['/a'], workspaceFile: 5 },
+    ])), undefined);
+  });
 });
 
 describe('the Workspaces view: manifest and wiring, read as text', () => {

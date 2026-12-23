@@ -72,6 +72,16 @@ describe('launchArguments with a plans folder', () => {
   });
 });
 
+describe('launchArguments with a workspace file', () => {
+  it('gives --editor-workspace-file <path> right after the folders when a workspace file is given, and none when none is given', () => {
+    const args = studio.launchArguments(['--a'], ['/f1', '/f2'], 'w', undefined, '/h/ws.code-workspace');
+    assert.deepEqual(args.slice(0, 10), ['--a', '--editor-folder', '/f1', '--editor-folder', '/f2', '--editor-workspace-file', '/h/ws.code-workspace', '--editor-window', 'w', '--editor-pid']);
+    assert.equal(studio.launchArguments(['--a'], ['/f1']).includes('--editor-workspace-file'), false);
+    assert.equal(studio.launchArguments(['--a'], ['/f1'], 'w', undefined, undefined).includes('--editor-workspace-file'), false);
+    assert.equal(studio.launchArguments(['--a'], ['/f1'], 'w', undefined, '').includes('--editor-workspace-file'), false);
+  });
+});
+
 describe('StudioStart.ensure with a plans folder', () => {
   it('starts the studio with --plans-folder in the arguments given to start', async () => {
     const handoffDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plansfolder-handoff-'));

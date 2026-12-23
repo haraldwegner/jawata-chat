@@ -65,15 +65,26 @@ export type ClickOutcome =
   | { kind: 'told'; message: string }
   | { kind: 'openFolder'; folder: string }
   | { kind: 'bringToFront'; command: 'vscode.openFolder'; folder: string; forceNewWindow: false }
+  | { kind: 'bringWorkspaceFile'; fileName: string; text: string }
   | { kind: 'openWorkspaceFile'; fileName: string; text: string };
 
 const NO_FOLDERS_YET = "The studio's list does not name this workspace's folders yet.";
+
+/** The workspace file of a row's folders: its file name and its text. Shared by the open of a row and the bring-to-front of a row with several folders. */
+function workspaceFileOf(row: ListRow): { fileName: string; text: string } {
+  const fileName = row.name.replace(/[^A-Za-z0-9._-]/g, '_') + '.code-workspace';
+  const text = JSON.stringify({ folders: row.folders.map(path => ({ path })) });
+  return { fileName, text };
+}
 
 /** What a click on a row carries out, by the row's action and its folders. */
 export function clickOutcome(row: ListRow): ClickOutcome {
   if (row.action === 'bringToFront') {
     if (row.folders.length === 0) {
       return { kind: 'told', message: NO_FOLDERS_YET };
+    }
+    if (row.folders.length > 1) {
+      return { kind: 'bringWorkspaceFile', ...workspaceFileOf(row) };
     }
     return { kind: 'bringToFront', command: 'vscode.openFolder', folder: row.folders[0], forceNewWindow: false };
   }
@@ -86,9 +97,7 @@ export function clickOutcome(row: ListRow): ClickOutcome {
   if (row.folders.length === 1) {
     return { kind: 'openFolder', folder: row.folders[0] };
   }
-  const fileName = row.name.replace(/[^A-Za-z0-9._-]/g, '_') + '.code-workspace';
-  const text = JSON.stringify({ folders: row.folders.map(path => ({ path })) });
-  return { kind: 'openWorkspaceFile', fileName, text };
+  return { kind: 'openWorkspaceFile', ...workspaceFileOf(row) };
 }
 
 const STATE_WORDS: Record<WorkspaceState, string> = {

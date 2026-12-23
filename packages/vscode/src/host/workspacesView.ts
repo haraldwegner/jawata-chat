@@ -1,9 +1,11 @@
 // The Workspaces view (Activity Bar, view jawataChat.workspaces): the studio's list of workspaces as this window sees it. The studio
 // writes <handoffDir>/workspaces.json (the handoffDir of the setting jawataChat.studio); the rows are read there by the host-free
 // module ../workspaces/workspacesList.ts. Two commands answer the row clicks: the module decides each click's outcome (clickOutcome),
-// and this file carries it out. Rows carry the folders of their workspace from the studio's file. A row open in another window is brought to the
-// front by asking VS Code to open its first folder without a new window, which focuses the window that holds it. That
-// this really brings the window to the front is seen only in the live look 2d; no test proves it.
+// and this file carries it out. Rows carry the folders of their workspace from the studio's file. A row open in another window with one
+// folder is brought to the front by asking VS Code to open that folder without a new window. A row open in another window with several
+// folders asks VS Code to open its workspace file from the temp folder, without a new window, when that file was written by an earlier
+// open of the row from this list; when it was not, the click tells the person to open the row once from this list. Whether this brings
+// the window to the front is seen only in the live look 2d; no test proves it.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -93,6 +95,13 @@ async function answerClick(tree: WorkspacesTree, name: string): Promise<void> {
     void vscode.window.showInformationMessage(outcome.message);
   } else if (outcome.kind === 'openFolder') {
     await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(outcome.folder), { forceNewWindow: true });
+  } else if (outcome.kind === 'bringWorkspaceFile') {
+    const file = path.join(os.tmpdir(), 'jawata-workspaces', outcome.fileName);
+    if (fs.existsSync(file)) {
+      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(file), { forceNewWindow: false });
+    } else {
+      void vscode.window.showInformationMessage(`The workspace file of ${row.name} is not written yet: open ${row.name} once from this list.`);
+    }
   } else if (outcome.kind === 'bringToFront') {
     await vscode.commands.executeCommand(outcome.command, vscode.Uri.file(outcome.folder), { forceNewWindow: outcome.forceNewWindow });
   } else {

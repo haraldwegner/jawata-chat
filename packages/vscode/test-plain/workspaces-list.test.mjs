@@ -184,9 +184,12 @@ describe('the Workspaces list, host-free', () => {
     });
   });
 
-  it('a row open in another window asks VS Code to open its first folder without a new window', () => {
+  it('a row open in another window with two folders carries the workspace file of them, as the open of that row gives', () => {
     const outcome = list.clickOutcome(rowOf({ name: 'beta', state: 'otherWindow', action: 'bringToFront', folders: ['/b/proj', '/c/other'] }));
-    assert.deepEqual(outcome, { kind: 'bringToFront', command: 'vscode.openFolder', folder: '/b/proj', forceNewWindow: false });
+    assert.notEqual(outcome.kind, 'bringToFront');
+    assert.equal(outcome.kind, 'bringWorkspaceFile');
+    assert.equal(outcome.fileName, 'beta.code-workspace');
+    assert.deepEqual(JSON.parse(outcome.text), { folders: [{ path: '/b/proj' }, { path: '/c/other' }] });
   });
 
   it('a row open in another window with one folder asks VS Code to open that folder without a new window', () => {

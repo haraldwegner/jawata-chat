@@ -1,5 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AuditGate, AuditRow, AuditState, DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
+
+/** The fixed words the Seen live button sends: the engine refuses blank words, and a plain click has no text field. */
+const SEEN_LIVE_WORDS = 'seen live on the project page';
+
+/** One finding of a stage: its text and state word, a Seen live button on a BUILT finding, and on an OPEN finding a text field and a Close button that sends the typed words. */
+function FindingItem({ sprint, finding, onCommand }: { sprint: string; finding: Finding; onCommand: (command: PersonCommand) => void }) {
+  const [words, setWords] = useState('');
+  return (
+    <li data-role="finding" data-finding={finding.id} data-state={finding.state}>
+      {finding.text}{' '}<span data-role="finding-state">{finding.state === 'OPEN' ? 'open' : finding.state === 'BUILT' ? 'built' : 'seen live'}</span>
+      {finding.state === 'BUILT' && (
+        <>{' '}<button type="button" data-role="finding-seen-live" onClick={() => onCommand({ name: 'finding_seen_live', arguments: { sprint, finding: finding.id, words: SEEN_LIVE_WORDS } })}>Seen live</button></>
+      )}
+      {finding.state === 'OPEN' && (
+        <>
+          {' '}<input type="text" data-role="finding-close-words" value={words} onChange={e => setWords(e.target.value)} />
+          {' '}<button type="button" data-role="finding-close" onClick={() => { const text = words.trim(); if (text !== '') { onCommand({ name: 'finding_close', arguments: { sprint, finding: finding.id, words: text } }); } }}>Close</button>
+        </>
+      )}
+    </li>
+  );
+}
+import type { AuditGate, AuditRow, AuditState, DocumentStepName, Finding, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
 
 /** The five document kinds of a found sprint, in the order the page draws them. */
 const FOUND_KINDS = ['raw', 'brainstorm', 'spec', 'plan', 'design'] as const;
@@ -163,6 +185,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 return (
                   <li key={`seeLive/${w.sprint}/${w.stage}/${w.finding}`} data-role="waiting-row" data-kind="seeLive" data-finding={w.finding}>
                     {`See live: ${w.text} (${w.sprint} ${w.stage})`}
+                    <button type="button" data-role="finding-seen-live" onClick={() => onCommand({ name: 'finding_seen_live', arguments: { sprint: w.sprint, finding: w.finding, words: SEEN_LIVE_WORDS } })}>Seen live</button>
                   </li>
                 );
               }
@@ -261,6 +284,17 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             style={closed ? { opacity: 0.5 } : undefined}>
             <div data-role="sprint-head">
               <h2>{sprint.name}</h2>
+              {!closed && chooseFile !== undefined && (
+                <button type="button" data-role="finding-read-in" onClick={() => {
+                  void chooseFile('Choose the ledger file').then(ledger => {
+                    if (ledger === null) { return; }
+                    void chooseFile('Choose the stages file').then(stages => {
+                      if (stages === null) { return; }
+                      onCommand({ name: 'finding_read_in', arguments: { sprint: sprint.name, ledger, stages } });
+                    });
+                  });
+                }}>Read in findings</button>
+              )}
               {sprint.whole && (
                 <span data-role="sprint-whole">
                   <ProgressBar counts={sprint.whole} />
@@ -744,9 +778,7 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
           )}
           <ul data-role="stage-findings">
             {stage.findings.map(f => (
-              <li key={f.id} data-role="finding" data-finding={f.id} data-state={f.state}>
-                {f.text}{' '}<span data-role="finding-state">{f.state === 'OPEN' ? 'open' : f.state === 'BUILT' ? 'built' : 'seen live'}</span>
-              </li>
+              <FindingItem key={f.id} sprint={sprint} finding={f} onCommand={onCommand} />
             ))}
           </ul>
         </>

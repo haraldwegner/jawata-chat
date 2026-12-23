@@ -32,6 +32,7 @@ import { PathMarksView, followMarks } from './host/pathMarks';
 import { listPlansFolderPaths } from './host/plansFolderPaths';
 import { createRecordWatcher } from './host/recordWatcher';
 import { registerCriticComments } from './host/criticComments';
+import { registerCommentCompletion } from './host/commentCompletionProvider';
 import { registerWorkspacesView } from './host/workspacesView';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
@@ -201,7 +202,7 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
     };
   })();
   const marksFollowing = followMarks(projectSource, marksView, folder => { plansFolderNow = folder; recordWatcher.follow(folder); plansPaths.follow(folder); });
-  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths, ...registerCriticComments(), ...registerWorkspacesView());
+  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths, ...registerCriticComments(), ...registerCommentCompletion((before, prefix) => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completeWords(id, before, prefix); }), ...registerWorkspacesView());
 
   // the title bar's refresh and import actions (src/host/titleBarCommands.ts) over these deps; the context key follows the refresh state
   const titleBarDeps: TitleBarDeps = {

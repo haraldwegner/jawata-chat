@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 // the compiled module is CommonJS (the editor loads it so); npm test compiles it into out/ first
-const { launchOf, rivalNotice, rivalRemovalOf, uninstallOrder } =createRequire(import.meta.url)('../out/launch.js');
+const { cppLaunchOf, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder } =createRequire(import.meta.url)('../out/launch.js');
 
 test('a command with --lsp among its arguments is run as written, with its environment', () => {
   const launch = launchOf({ command: 'java', args: ['-jar', 'jawata.jar', '--lsp', '--url', 'http://127.0.0.1:9'], env: { JAWATA_KEY: 'k' } });
@@ -52,4 +52,31 @@ test('the button uninstalls what needs a rival before what it needs, and the riv
   assert.deepEqual(uninstallOrder(rivalRemovalOf([redHat, javaDebug, javaTest], ['redhat.java'])), ['vscjava.vscode-java-test', 'vscjava.vscode-java-debug', 'redhat.java']);
   assert.deepEqual(uninstallOrder(rivalRemovalOf([javaTest, javaDebug, redHat], ['redhat.java'])), ['vscjava.vscode-java-test', 'vscjava.vscode-java-debug', 'redhat.java']);
   assert.deepEqual(uninstallOrder(rivalRemovalOf([redHat], ['redhat.java'])), ['redhat.java']);
+});
+
+test('the C++ launch carries --lsp-cpp where --lsp was, every other argument and their order unchanged, with the environment as written', () => {
+  const launch = cppLaunchOf({ command: 'java', args: ['-jar', 'jawata.jar', '--lsp', '--url', 'http://127.0.0.1:9'], env: { JAWATA_KEY: 'k' } });
+  assert.deepEqual(launch, { ok: true, command: 'java', args: ['-jar', 'jawata.jar', '--lsp-cpp', '--url', 'http://127.0.0.1:9'], env: { JAWATA_KEY: 'k' } });
+});
+
+test('with an engine answer, the C++ launch has the same environment as the Java launch of the same setting and engine', () => {
+  const setting = { command: 'java', args: ['-jar', 'jawata.jar', '--lsp'], env: { JAWATA_KEY: 'k' } };
+  const engine = { url: 'http://127.0.0.1:7', key: 'ek' };
+  assert.deepEqual(cppLaunchOf(setting, engine).env, launchOf(setting, engine).env);
+});
+
+test('a setting the Java launch refuses is refused by the C++ launch in the same words', () => {
+  const refused = [undefined, {}, { command: '   ', args: ['--lsp'] }, { command: 'java', args: ['-jar', 'jawata.jar', '--acp'] }];
+  for (const setting of refused) {
+    assert.deepEqual(cppLaunchOf(setting), launchOf(setting));
+    assert.equal(cppLaunchOf(setting).ok, false);
+  }
+});
+
+test('the Java launch is unchanged: arguments with only --lsp-cpp are refused, and arguments with --lsp are answered as written', () => {
+  const onlyCpp = launchOf({ command: 'java', args: ['-jar', 'jawata.jar', '--lsp-cpp'] });
+  assert.equal(onlyCpp.ok, false);
+  const withLsp = launchOf({ command: 'java', args: ['-jar', 'jawata.jar', '--lsp'] });
+  assert.equal(withLsp.ok, true);
+  assert.deepEqual(withLsp.args, ['-jar', 'jawata.jar', '--lsp']);
 });

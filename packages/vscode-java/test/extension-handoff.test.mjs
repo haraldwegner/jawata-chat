@@ -26,7 +26,7 @@ async function engineService() {
 }
 
 /** Loads the extension with the editor replaced; returns what it did. */
-function editor({ settings, folders, installed = [], warningAnswer }) {
+function editor({ settings, folders, installed = [], warningAnswer, failStart = [] }) {
   const log = [];
   const warnings = [];
   const warningButtons = [];
@@ -81,17 +81,20 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
     },
   };
   class LanguageClient {
-    constructor(id, name, server, options) { this.server = server; this.options = options; clients.push(this); }
+    constructor(id, name, server, options) { this.id = id; this.name = name; this.server = server; this.options = options; this.starts = 0; this.stops = 0; clients.push(this); }
     protocol2CodeConverter = { asWorkspaceEdit: () => undefined };
     // as the library does (executeCommand.js lines 45-52): each command the server lists is registered, and a call goes through the middleware's executeCommand when it has one
     async start() {
-      for (const command of ['jawata.refactor']) {
+      this.starts++;
+      if (failStart.includes(this.id)) { throw new Error(`${this.id} stand-in refused to start`); }
+      // only the Java server lists a command, so the C++ server adds no registration
+      for (const command of this.id === 'jawataJava' ? ['jawata.refactor'] : []) {
         vscode.commands.registerCommand(command, (...args) => (this.options.middleware?.executeCommand
           ? this.options.middleware.executeCommand(command, args, defaultNext)
           : defaultNext(command, args)));
       }
     }
-    async stop() {}
+    async stop() { this.stops++; }
     sendRequest(method, params) { requests.push({ method, params }); return Promise.resolve(null); }
   }
   const load = Module._load;
@@ -120,6 +123,68 @@ function setup(steps, withHandoff = true) {
   return { dir, folder, studio, launches };
 }
 
+/** Activates the extension with a studio that is ready at once; returns the fake editor and the engine address. */
+async function twoClients(failStart = []) {
+  const mine = await engineService();
+  const s = setup([{ afterMs: 0, state: 'ready', url: mine, key: SECRET, workspace: 'proj' }]);
+  const server = { command: 'java', args: ['-jar', 'jawata.jar', '--lsp'], env: { KEEP: '1' } };
+  const e = editor({ settings: { 'jawataJava.server': server, 'jawataJava.studio': s.studio }, folders: [s.dir], failStart });
+  await e.extension.activate(e.context);
+  return { e, mine };
+}
+
+test('the window gets two language clients: Java for java files with --lsp, and C++ for cpp and c files with --lsp-cpp, same command and environment, each started once', async () => {
+  const { e, mine } = await twoClients();
+  assert.deepEqual(e.clients.map(c => c.id), ['jawataJava', 'jawataCpp']);
+  const [java, cpp] = e.clients;
+  assert.deepEqual(java.options.documentSelector, [{ scheme: 'file', language: 'java' }]);
+  assert.deepEqual(cpp.options.documentSelector, [{ scheme: 'file', language: 'cpp' }, { scheme: 'file', language: 'c' }]);
+  assert.deepEqual(java.server.args, ['-jar', 'jawata.jar', '--lsp']);
+  assert.deepEqual(cpp.server.args, ['-jar', 'jawata.jar', '--lsp-cpp']);
+  assert.equal(cpp.server.command, java.server.command);
+  assert.equal(cpp.server.options.env.JAWATA_URL, mine, 'the studio\'s engine, as the Java server has it');
+  assert.deepEqual(cpp.server.options.env, java.server.options.env);
+  assert.deepEqual([java.starts, cpp.starts], [1, 1]);
+  await e.extension.deactivate();
+});
+
+test('a C++ client that fails to start is logged in one line, and the Java client keeps running with no warning', async () => {
+  const { e } = await twoClients(['jawataCpp']);
+  const [java, cpp] = e.clients;
+  assert.deepEqual([java.starts, java.stops], [1, 0], 'the Java client is started and not stopped');
+  assert.equal(cpp.starts, 1);
+  const lines = e.log.filter(l => l.startsWith('jawata C++ language server'));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /did not start: jawataCpp stand-in refused to start/);
+  assert.equal(e.warnings.length, 0, 'no warning is shown for the C++ server');
+  await e.extension.deactivate();
+});
+
+test('deactivate stops both clients, each once', async () => {
+  const { e } = await twoClients();
+  await e.extension.deactivate();
+  assert.deepEqual(e.clients.map(c => c.stops), [1, 1]);
+});
+
+test('restarting the server stops both clients and starts two new ones, Java first', async () => {
+  const { e } = await twoClients();
+  const restart = e.commandHandlers.find(h => h.name === 'jawataJava.restartServer');
+  await restart.handler();
+  assert.deepEqual(e.clients.map(c => c.id), ['jawataJava', 'jawataCpp', 'jawataJava', 'jawataCpp']);
+  assert.deepEqual(e.clients.map(c => c.stops), [1, 1, 0, 0]);
+  assert.deepEqual(e.clients.map(c => c.starts), [1, 1, 1, 1]);
+  await e.extension.deactivate();
+});
+
+test('a refused server setting starts neither client, and the one warning about the setting is shown as before', async () => {
+  const mine = await engineService();
+  const s = setup([{ afterMs: 0, state: 'ready', url: mine, key: SECRET, workspace: 'proj' }]);
+  const e = editor({ settings: { 'jawataJava.server': { args: ['--lsp'] }, 'jawataJava.studio': s.studio }, folders: [s.dir] });
+  await e.extension.activate(e.context);
+  assert.equal(e.clients.length, 0);
+  assert.equal(e.warnings.filter(w => /jawataJava\.server\.command/.test(w)).length, 1);
+});
+
 test('jawata Java hands the window\'s folders to the studio and starts the language server with the engine the studio names; the key is in no log line or message', async () => {
   const mine = await engineService();
   const configured = await engineService();
@@ -127,7 +192,7 @@ test('jawata Java hands the window\'s folders to the studio and starts the langu
   const server = { command: 'java', args: ['-jar', 'jawata.jar', '--lsp'], env: { JAWATA_URL: configured, JAWATA_KEY: 'the-key-in-the-setting', KEEP: '1' } };
   const e = editor({ settings: { 'jawataJava.server': server, 'jawataJava.studio': s.studio }, folders: [s.dir] });
   await e.extension.activate(e.context);
-  assert.equal(e.clients.length, 1);
+  assert.equal(e.clients.length, 2);
   const env = e.clients[0].server.options.env;
   assert.equal(env.JAWATA_URL, mine, 'the studio\'s engine, not the setting\'s');
   assert.equal(env.JAWATA_KEY, SECRET);

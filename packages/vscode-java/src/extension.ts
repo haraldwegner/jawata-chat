@@ -3,15 +3,18 @@ import { LanguageClient, type LanguageClientOptions, type ServerOptions, Transpo
 
 import { debuggerOf, refactoringOf, testingOf } from './features';
 import { refactorMiddleware } from './refactorPrompt';
-import { launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
+import { cppLaunchOf, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
 import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from './studio';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
 const NAME = 'jawata Java';
+/** The editor's name for the C++ language server's client, which the editor shows beside the Java one. */
+const NAME_CPP = 'jawata C++';
 
 let client: LanguageClient | undefined;
+let cppClient: LanguageClient | undefined;
 let channel: vscode.OutputChannel | undefined;
 
 /** The folders the window has open (the ones on disk), by their real paths. */
@@ -127,10 +130,46 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push({ dispose: () => { void client?.stop(); } });
   await client.start();
   log.appendLine('jawata Java language server connected.');
+  await startCpp(context, log, studio.engine, config.get<ServerSetting>('server'));
   void projects?.refresh().catch(e => log.appendLine(`Java Projects: ${String(e)}`));
 }
 
+/**
+ * Starts the C++ language server beside the Java one, from the same launcher setting with the C++ flag. It is a client of its own, so a
+ * failure to start is logged in one line and leaves the Java client running; the Java setting was accepted, so no warning is shown here.
+ */
+async function startCpp(context: vscode.ExtensionContext, log: vscode.OutputChannel, engineAnswer: EngineAnswer | undefined, setting: ServerSetting | undefined): Promise<void> {
+  const launch = cppLaunchOf(setting, engineAnswer);
+  if (!launch.ok) {
+    log.appendLine(launch.why);
+    return;
+  }
+  const server: ServerOptions = {
+    command: launch.command,
+    args: [...launch.args],
+    transport: TransportKind.stdio,
+    options: { env: { ...process.env, ...launch.env } },
+  };
+  const options: LanguageClientOptions = {
+    documentSelector: [{ scheme: 'file', language: 'cpp' }, { scheme: 'file', language: 'c' }],
+    outputChannel: log,
+  };
+  const created = new LanguageClient('jawataCpp', NAME_CPP, server, options);
+  cppClient = created;
+  context.subscriptions.push({ dispose: () => { void cppClient?.stop(); } });
+  try {
+    await created.start();
+    log.appendLine('jawata C++ language server connected.');
+  } catch (e) {
+    cppClient = undefined;
+    log.appendLine(`jawata C++ language server did not start: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
 async function stop(): Promise<void> {
+  const cpp = cppClient;
+  cppClient = undefined;
+  await cpp?.stop();
   const running = client;
   client = undefined;
   await running?.stop();

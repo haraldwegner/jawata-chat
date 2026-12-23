@@ -1,8 +1,6 @@
 // The page answers a finding with its own buttons: the See-live row and a BUILT finding hold Seen live, which sends a fixed word; an OPEN finding holds Close with a text field for the person's words, and sends nothing while the words are empty.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
-import { createRoot } from 'react-dom/client';
-import { act } from 'react';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,6 +16,8 @@ for (const key of Object.getOwnPropertyNames(window)) {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 after(() => window.close());
 
+const { createRoot } = await import('react-dom/client');
+const { act } = await import('react');
 const { ProjectPage } = await import('../dist/index.js');
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));

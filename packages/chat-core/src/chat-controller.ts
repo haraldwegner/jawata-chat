@@ -324,6 +324,20 @@ export class ChatController {
       case 'listBrains':
         await this.changeActive('list the brains', async id => { this.post({ type: 'brainList', brains: await this.sessions.listBrains(id) }); });
         return;
+      case 'completeWords': {
+        const id = this.sessions.getActiveSessionId();
+        if (!id) { return; }
+        const { before, prefix } = intent;
+        let candidates: string[];
+        try {
+          candidates = await this.sessions.completeWords(id, before, prefix);
+        } catch (e) {
+          this.host.log.logError('Failed to complete the words', e);
+          candidates = [];
+        }
+        this.post({ type: 'completion', before, ...(prefix === undefined ? {} : { prefix }), candidates });
+        return;
+      }
       case 'chooseBrain':
         await this.changeActive('change the brain', async id => {
           const answer = await this.sessions.chooseBrain(id, intent.planId, intent.brain, intent.model);

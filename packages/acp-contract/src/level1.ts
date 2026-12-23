@@ -68,6 +68,9 @@ export const HIRE_TEAM_METHOD = '_jawata/hire/team';
 /** The brains and models the agent offers (S23); asked with no params. The reply shape is confirmed by the engine's contract test (28i-C9-2). */
 export const BRAIN_LIST_METHOD = '_jawata/brains';
 
+/** The person's input is completed by the engine; asked with `before` and optionally `prefix`, answered with `candidates`. */
+export const COMPLETE_METHOD = '_jawata/complete';
+
 /** D53: the brain of the principal is one option, category `model`; a seat's default is set in the studio and a running hire's on its row. */
 export const PRINCIPAL_BRAIN_OPTION_ID = 'principal-brain';
 
@@ -157,6 +160,11 @@ function replyViolations(method: string, result: any): string[] {
       return out;
     }
     return hireViolations(result).map(v => `brain reply: ${v}`);
+  }
+  if (method === COMPLETE_METHOD) {
+    const candidates = result?.candidates;
+    if (!Array.isArray(candidates)) { return ['complete reply: candidates is not an array']; }
+    return candidates.some((c: unknown) => typeof c !== 'string') ? ['complete reply: a candidate is not text'] : [];
   }
   if (method === BRAIN_LIST_METHOD) {
     const choices = Array.isArray(result?.brains) ? result.brains : null;
@@ -254,6 +262,12 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
     if (typeof msg.method === 'string' && msg.method.startsWith('_jawata/')) {
       if (msg.method === BRAIN_LIST_METHOD) {
         if (dir === 'send') { asked.set(msg.id, msg.method); }
+      } else if (msg.method === COMPLETE_METHOD) {
+        if (dir === 'send') {
+          if (typeof msg.params?.before !== 'string') { out.push(`${at}: ${msg.method} needs before as text`); }
+          if (msg.params?.prefix !== undefined && typeof msg.params.prefix !== 'string') { out.push(`${at}: ${msg.method} needs prefix as text`); }
+          asked.set(msg.id, msg.method);
+        }
       } else if (msg.method === HIRE_TEAM_METHOD) {
         if (dir === 'send') {
           if (typeof msg.params?.sessionId !== 'string') { out.push(`${at}: ${msg.method} needs a sessionId`); }

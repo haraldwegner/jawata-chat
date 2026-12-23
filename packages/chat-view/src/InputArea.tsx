@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MODE_OPTION, modeOf, type ViewIntent, type ViewState } from '@jawata/chat-core/view';
+import { CandidatePopup } from './CandidatePopup.js';
 import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 import { replaceToken, wordAtCaret } from './slash-word.js';
+import { candidatesFor, endsWordAt, takeCandidate, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -78,6 +80,10 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const [hint, setHint] = useState<string | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashClosed, setSlashClosed] = useState(false);
+  /** Esc closed the word candidates: they stay closed until a word is asked for again (3.4a B2b). */
+  const [wordClosed, setWordClosed] = useState(false);
+  /** The text before the caret that the last word request asked for: a letter typed after it never asks again. */
+  const lastAsked = useRef<string | null>(null);
   /** The / button opened the list: it shows the commands whatever the field holds, and typing into the field closes it. */
   const [buttonOpen, setButtonOpen] = useState(false);
   const [brainMenuOpen, setBrainMenuOpen] = useState(false);
@@ -145,6 +151,9 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   // Esc closes the list wherever the focus is, as the topmost open thing (his words, 2026-11-17 and 2026-11-18)
   useEscape(slashOpen, () => setSlashClosed(true));
   const disabled = !session || state.loading;
+  // the word candidates for the word at the caret: none while the slash list owns the word, or Esc closed them (3.4a B2b)
+  const wordRows = disabled || wordClosed || slashOpen || slashWord.token.startsWith('/') ? [] : candidatesFor(state.completion, text, caret);
+  useEscape(wordRows.length > 0, () => setWordClosed(true));
 
   const openSide = (question?: string) => {
     send({ type: 'openSide', ...(question ? { text: question } : {}) });
@@ -239,10 +248,36 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     }
   };
 
+  /** Asks the engine for the candidates of the word after `before`, once per word: the one place a word request is sent (3.4a B2b). */
+  const askWord = (before: string) => {
+    lastAsked.current = before;
+    setWordClosed(false);
+    send({ type: 'completeWords', before });
+  };
+
+  /** Tab takes the marked word: the typed letters are replaced by it and a blank, and the next word is asked for (3.4a B2b). */
+  const takeWord = (word: string) => {
+    const next = takeCandidate(text, caret, word);
+    touched.current = true;
+    caretAt.current = next.caret;
+    setText(next.text);
+    setSlashIndex(0);
+    askWord(next.text.slice(0, next.caret));
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       askFromTheField(); // the editor's own binding only opens the panel: it cannot read this field
+      return;
+    }
+    // Ctrl+Space asks for the word at the caret on purpose: the one request outside "once per word" (3.4a B2b)
+    if (e.ctrlKey && e.key === ' ' && !disabled && !slashWord.token.startsWith('/')) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const { start, typed } = typedBeforeCaret(el.value, el.selectionStart);
+      setWordClosed(false);
+      send({ type: 'completeWords', before: el.value.slice(0, start), ...(typed ? { prefix: typed } : {}) });
       return;
     }
     if (noCommands && e.key === 'Escape') { e.preventDefault(); setSlashClosed(true); return; }
@@ -251,6 +286,13 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => Math.max(i - 1, 0)); return; }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); pick(filtered[slashIndex]?.name ?? ''); return; }
       if (e.key === 'Escape') { e.preventDefault(); setSlashClosed(true); return; }
+    }
+    // the word candidates: Enter is not here, so it sends the field as typed; no digit key is handled anywhere (3.4a B2b)
+    if (wordRows.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setSlashIndex(i => Math.min(i + 1, wordRows.length - 1)); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => Math.max(i - 1, 0)); return; }
+      if (e.key === 'Tab') { e.preventDefault(); takeWord(wordRows[Math.min(slashIndex, wordRows.length - 1)]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); setWordClosed(true); return; }
     }
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && walkHistory(e)) { return; }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -324,23 +366,20 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
 
   return (
     <div className={'input-area' + (disabled ? ' disabled' : '')}>
-      <div className={'slash-popup' + (slashOpen ? ' open' : '')}>
-        {noCommands ? <div className="slash-popup-group">The agent sent no commands for this session, so there is nothing to pick here.</div> : null}
-        {filtered.map((c, i) => {
-          const group = groupOf(c);
-          const heading = i === 0 || groupOf(filtered[i - 1]) !== group ? GROUPS.find(g => g.key === group) ?? { label: 'Other', what: 'commands the agent did not sort into a group' } : null;
-          return (
-            <div key={c.name}>
-              {heading ? <div className="slash-popup-group" title={heading.what}>{heading.label}</div> : null}
-              <div className={'slash-popup-item' + (i === slashIndex ? ' active' : '')} title={c.description} onClick={() => pick(c.name)} onMouseEnter={() => setSlashIndex(i)}>
-                <span className="cmd-name">{'/' + c.name}</span>
-                <span className="cmd-desc">{c.description}</span>
-                {typeof ((c._meta ?? {}) as Record<string, unknown>)['jawata/group'] === 'string' ? <span className="cmd-kind">{String(((c._meta ?? {}) as Record<string, unknown>)['jawata/group'])}</span> : null}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <CandidatePopup
+        open={slashOpen || wordRows.length > 0}
+        notice={noCommands ? 'The agent sent no commands for this session, so there is nothing to pick here.' : null}
+        rows={slashOpen ? filtered.map((c, i) => ({
+          key: c.name,
+          name: '/' + c.name,
+          description: c.description,
+          kind: typeof ((c._meta ?? {}) as Record<string, unknown>)['jawata/group'] === 'string' ? String(((c._meta ?? {}) as Record<string, unknown>)['jawata/group']) : undefined,
+          heading: i === 0 || groupOf(filtered[i - 1]) !== groupOf(c) ? GROUPS.find(g => g.key === groupOf(c)) ?? { label: 'Other', what: 'commands the agent did not sort into a group' } : undefined,
+        })) : wordRows.map(word => ({ key: word, name: word, description: '' }))}
+        active={slashOpen ? slashIndex : Math.min(slashIndex, wordRows.length - 1)}
+        onPick={slashOpen ? pick : takeWord}
+        onHover={setSlashIndex}
+      />
       {state.attachments.length > 0 ? (
         <div className="attachments">
           {state.attachments.map(a => (
@@ -383,7 +422,11 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
+          onChange={e => { touched.current = true; setRecalled(-1);
+            // a word ended by a blank asks for its candidates, once: a letter never asks (3.4a B2b)
+            const caretNow = e.target.selectionStart;
+            if (!disabled && endsWordAt(text, e.target.value, caretNow) && e.target.value.slice(0, caretNow) !== lastAsked.current) { askWord(e.target.value.slice(0, caretNow)); }
+            setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
           onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}
           onKeyUp={e => setCaret(e.currentTarget.selectionStart)} onClick={e => setCaret(e.currentTarget.selectionStart)} />
         {wordHint !== null ? <div className="cmd-hint">{wordHint}</div> : null}

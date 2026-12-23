@@ -510,6 +510,8 @@ export interface ViewState {
   transcripts: Record<string, TranscriptTurn[]>;
   /** The brains the agent offers, once the page asked; null until then. Not part of the conversation. */
   brains: BrainChoice[] | null;
+  /** The engine's candidates for the last word the page asked about; null until one is asked. */
+  completion: { before: string; prefix?: string; candidates: string[] } | null;
   /** The stored brain and model of each seat, for the next hire. A card shows what its hire was started with, not this. */
   seatChoices: Record<string, { brain: string; model: string }>;
   /** The sentence last said about a stored choice, or empty. */
@@ -540,7 +542,7 @@ export interface ViewState {
 const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
 
 export function initialViewState(): ViewState {
-  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
+  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, completion: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
 }
 
 /**
@@ -867,6 +869,8 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       return { ...state, proposals: state.proposals.filter(p => p.requestId !== message.requestId) };
     case 'brainList':
       return { ...state, brains: message.brains };
+    case 'completion':
+      return { ...state, completion: { before: message.before, ...(message.prefix === undefined ? {} : { prefix: message.prefix }), candidates: message.candidates } };
     case 'seatChoice':
       return {
         ...state,

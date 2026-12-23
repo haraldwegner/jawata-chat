@@ -47,8 +47,9 @@ export interface Disposable {
  * 20: a prompt that waits behind the running turn can be taken out before it is sent (28i R1.1 D25): `promptQueued` gives it a number
  *    (`id`), the page asks with `dropQueued` and that number, and `promptDropped` takes it off the page; the state's waiting prompts
  *    carry the number.
+ * 21: the engine completes the person's words (28i 3.4a): the page asks with `completeWords`, the core answers with `completion`; the state's `completion`.
  */
-export const VIEW_CONTRACT_VERSION = 20;
+export const VIEW_CONTRACT_VERSION = 21;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -131,6 +132,8 @@ export type ViewMessage =
   | { type: 'sideClosed'; thread?: 'consult' }
   /** The agent that answers the consult, as the engine says it: its program and model. */
   | { type: 'consultAgent'; brain: string; model: string }
+  /** The engine's word candidates for the last word the page asked about; `prefix` only when the page sent one. */
+  | { type: 'completion'; before: string; prefix?: string; candidates: string[] }
   /** The whole view state, sent after `state` to a page that says `ready`: a page that comes late, reloads or is relayed is caught up from it, not from a replay of the deltas. */
   | { type: 'snapshot'; state: ViewState };
 
@@ -144,6 +147,8 @@ export type ViewIntent =
   | { type: 'sendNow' }
   /** Take one waiting prompt out before it is sent, by the number `promptQueued` gave it; the running turn and the others are not touched. */
   | { type: 'dropQueued'; id: number }
+  /** Ask the engine for word candidates for the text before the caret (`before`) and the partly typed word (`prefix`, optional). */
+  | { type: 'completeWords'; before: string; prefix?: string }
   | { type: 'cancelTurn' }
   | { type: 'setMode'; modeId: string }
   | { type: 'setModel'; modelId: string }
@@ -237,6 +242,7 @@ export const VIEW_MESSAGE_FIELDS = {
   sideError: ['message', 'thread'],
   sideClosed: ['thread'],
   consultAgent: ['brain', 'model'],
+  completion: ['before', 'prefix', 'candidates'],
   snapshot: ['state'],
 } as const satisfies { readonly [T in ViewMessage['type']]: readonly FieldsOf<Extract<ViewMessage, { type: T }>>[] };
 
@@ -249,6 +255,7 @@ export const VIEW_INTENT_FIELDS = {
   sendPrompt: ['text', 'files'],
   sendNow: [],
   dropQueued: ['id'],
+  completeWords: ['before', 'prefix'],
   cancelTurn: [],
   setMode: ['modeId'],
   setModel: ['modelId'],
@@ -304,6 +311,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
     case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
     case 'dropQueued': return typeof v.id === 'number';
+    case 'completeWords': return isString(v.before) && (v.prefix === undefined || isString(v.prefix));
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text) && isThread(v.thread);

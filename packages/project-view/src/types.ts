@@ -348,7 +348,11 @@ export type PersonCommand =
   | { name: 'override'; arguments: { sprint: string; step: 'spec' | 'plan' | 'checkpoint'; stage?: string } }
   | { name: 'run' }
   | { name: 'retry_push' }
-  | { name: 'decide'; arguments: { sprint: string; showstopper: string; choice: number } };
+  | { name: 'decide'; arguments: { sprint: string; showstopper: string; choice: number } }
+  /** His word that a finding was seen live, or that it is closed on his word (the engine refuses blank words). */
+  | { name: 'finding_seen_live' | 'finding_close'; arguments: { sprint: string; finding: string; words: string } }
+  /** His read-in of a findings ledger: the absolute paths of the ledger file and of the stages file. */
+  | { name: 'finding_read_in'; arguments: { sprint: string; ledger: string; stages: string } };
 
 /** The engine's answer to a command: applied, or refused with the reason. */
 export type CommandResult = { ok: true; said?: string; sprintsLeftBehind?: number } | { ok: false; refused: string };

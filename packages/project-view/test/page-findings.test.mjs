@@ -1,5 +1,5 @@
 // The page draws the engine's findings: a stage row lists its findings in the engine's order with their states, draws the engine's findings bar
-// (the page counts nothing itself), and the Waiting for you list draws a seeLive row as See live, with no button.
+// (the page counts nothing itself), and the Waiting for you list draws a seeLive row as See live, with one Seen live button.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -105,15 +105,17 @@ test('the stage row draws the engine findings bar, and counts nothing itself', a
   }
 });
 
-test('the Waiting for you list draws a seeLive row as See live, with no button and not as ready to release', async () => {
+test('the Waiting for you list draws a seeLive row as See live, with one Seen live button and not as ready to release', async () => {
   const page = await mount(stubSource(fixture('findings.json')).source);
   try {
     const rows = page.$$('[data-role="waiting-row"][data-kind="seeLive"]');
     assert.equal(rows.length, 1, 'one seeLive waiting row');
     const row = rows[0];
     assert.equal(row.getAttribute('data-finding'), 'f2', 'the row names finding f2');
-    assert.equal(row.textContent, 'See live: the label is wrong (28j 1)', 'its text');
-    assert.equal(row.querySelector('button'), null, 'it holds no button');
+    assert.equal(row.textContent, 'See live: the label is wrong (28j 1)Seen live', 'its text: the row words, then the one Seen live button');
+    const buttons = row.querySelectorAll('button');
+    assert.equal(buttons.length, 1, 'it holds exactly one button');
+    assert.equal(buttons[0].textContent, 'Seen live', 'the button reads Seen live');
     assert.ok(!row.textContent.includes('ready to release'), 'it is not drawn as ready to release');
   } finally {
     page.unmount();

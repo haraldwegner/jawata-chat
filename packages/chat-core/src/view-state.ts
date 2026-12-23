@@ -511,7 +511,7 @@ export interface ViewState {
   /** The brains the agent offers, once the page asked; null until then. Not part of the conversation. */
   brains: BrainChoice[] | null;
   /** The engine's candidates for the last word the page asked about; null until one is asked. */
-  completion: { before: string; prefix?: string; candidates: string[] } | null;
+  completion: { before: string; prefix?: string; candidates: string[]; phrase?: string } | null;
   /** The stored brain and model of each seat, for the next hire. A card shows what its hire was started with, not this. */
   seatChoices: Record<string, { brain: string; model: string }>;
   /** The sentence last said about a stored choice, or empty. */
@@ -870,7 +870,7 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
     case 'brainList':
       return { ...state, brains: message.brains };
     case 'completion':
-      return { ...state, completion: { before: message.before, ...(message.prefix === undefined ? {} : { prefix: message.prefix }), candidates: message.candidates } };
+      return { ...state, completion: { before: message.before, ...(message.prefix === undefined ? {} : { prefix: message.prefix }), candidates: message.candidates, ...(message.phrase === undefined ? {} : { phrase: message.phrase }) } };
     case 'seatChoice':
       return {
         ...state,

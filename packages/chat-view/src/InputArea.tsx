@@ -5,7 +5,7 @@ import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 import { replaceToken, wordAtCaret } from './slash-word.js';
-import { candidatesFor, endsWordAt, takeCandidate, typedBeforeCaret } from './word-mode.js';
+import { candidatesFor, endsWordAt, phraseFor, takeCandidate, takePhrase, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -82,6 +82,8 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const [slashClosed, setSlashClosed] = useState(false);
   /** Esc closed the word candidates: they stay closed until a word is asked for again (3.4a B2b). */
   const [wordClosed, setWordClosed] = useState(false);
+  /** A key or a change of the text closed the phrase; it stays closed until a new completion arrives (3.4b C3). */
+  const [phraseClosed, setPhraseClosed] = useState(false);
   /** The text before the caret that the last word request asked for: a letter typed after it never asks again. */
   const lastAsked = useRef<string | null>(null);
   /** The / button opened the list: it shows the commands whatever the field holds, and typing into the field closes it. */
@@ -113,6 +115,8 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     setRecalled(-1);
     setText('');
   }, [state.draftResets]);
+  // a new completion (a new object) shows its phrase again (3.4b C3)
+  useEffect(() => { setPhraseClosed(false); }, [state.completion]);
   // the core keeps what is typed, a moment after the person stops, so a reloaded page has it back
   useEffect(() => {
     if (!touched.current) { return; }
@@ -154,6 +158,8 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   // the word candidates for the word at the caret: none while the slash list owns the word, or Esc closed them (3.4a B2b)
   const wordRows = disabled || wordClosed || slashOpen || slashWord.token.startsWith('/') ? [] : candidatesFor(state.completion, text, caret);
   useEscape(wordRows.length > 0, () => setWordClosed(true));
+  // the rest of the phrase the engine sent, drawn after the caret at the end of the text (3.4b C1)
+  const phrase = disabled || phraseClosed ? '' : phraseFor(state.completion, text, caret);
 
   const openSide = (question?: string) => {
     send({ type: 'openSide', ...(question ? { text: question } : {}) });
@@ -266,6 +272,21 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Right at the end of the text with the phrase shown takes it (3.4b C2); no request follows
+    if (phrase !== '' && e.key === 'ArrowRight' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const el = e.currentTarget;
+      if (el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length) {
+        e.preventDefault();
+        const next = takePhrase(text, phrase);
+        touched.current = true;
+        caretAt.current = next.caret;
+        setText(next.text);
+        setPhraseClosed(true);
+        return;
+      }
+    }
+    // every other key closes the phrase, modifier keys included (3.4b C3)
+    setPhraseClosed(true);
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       askFromTheField(); // the editor's own binding only opens the panel: it cannot read this field
@@ -422,13 +443,14 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1);
+          onChange={e => { touched.current = true; setRecalled(-1); setPhraseClosed(true);
             // a word ended by a blank asks for its candidates, once: a letter never asks (3.4a B2b)
             const caretNow = e.target.selectionStart;
             if (!disabled && endsWordAt(text, e.target.value, caretNow) && e.target.value.slice(0, caretNow) !== lastAsked.current) { askWord(e.target.value.slice(0, caretNow)); }
             setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
           onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}
           onKeyUp={e => setCaret(e.currentTarget.selectionStart)} onClick={e => setCaret(e.currentTarget.selectionStart)} />
+        {phrase !== '' ? <div className="phrase-ghost" aria-hidden="true"><span className="phrase-ghost-copy">{text}</span><span className="phrase-ghost-phrase">{phrase}</span></div> : null}
         {wordHint !== null ? <div className="cmd-hint">{wordHint}</div> : null}
       </div>
       <div className="input-send-row">

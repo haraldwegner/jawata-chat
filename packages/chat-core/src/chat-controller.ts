@@ -328,14 +328,18 @@ export class ChatController {
         const id = this.sessions.getActiveSessionId();
         if (!id) { return; }
         const { before, prefix } = intent;
-        let candidates: string[];
+        let answer: { candidates: string[]; phrase?: string };
         try {
-          candidates = await this.sessions.completeWords(id, before, prefix);
+          answer = await this.sessions.completeWords(id, before, prefix);
         } catch (e) {
           this.host.log.logError('Failed to complete the words', e);
-          candidates = [];
+          answer = { candidates: [] };
         }
-        this.post({ type: 'completion', before, ...(prefix === undefined ? {} : { prefix }), candidates });
+        const { candidates, phrase } = answer;
+        this.post({
+          type: 'completion', before, ...(prefix === undefined ? {} : { prefix }),
+          candidates, ...(phrase === undefined ? {} : { phrase }),
+        });
         return;
       }
       case 'chooseBrain':

@@ -477,12 +477,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (answer?.brains ?? []).map(b => ({ brain: String(b.brain ?? ''), model: String(b.model ?? '') }));
   }
 
-  async completeWords(sessionId: string, before: string, prefix?: string): Promise<string[]> {
+  async completeWords(sessionId: string, before: string, prefix?: string): Promise<{ candidates: string[]; phrase?: string }> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
     const params = prefix === undefined ? { before } : { before, prefix };
-    const answer = await link.request<{ candidates?: unknown[] }>('_jawata/complete', params);
-    return (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
+    const answer = await link.request<{ candidates?: unknown[]; phrase?: unknown }>('_jawata/complete', params);
+    const candidates = (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
+    const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;
+    return phrase === undefined ? { candidates } : { candidates, phrase };
   }
 
   async chooseBrain(sessionId: string, planId: string, brain: string, model: string): Promise<Record<string, unknown>> {

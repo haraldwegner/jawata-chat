@@ -37,6 +37,15 @@ test('a completion reply holding a number among the candidates gives one violati
   assert.match(v[0], /candidate/);
 });
 
+test('(l) a completion reply whose phrase is a number gives exactly the phrase violation; absent, empty and text phrases give none', () => {
+  const bad = checkLevel1([ask({ before: 'fix ' }), answer({ candidates: ['a'], phrase: 5 })]);
+  assert.equal(bad.length, 1, `one violation expected, got ${JSON.stringify(bad)}`);
+  assert.match(bad[0], /complete reply: phrase is not text$/);
+  assert.deepEqual(checkLevel1([ask({ before: 'fix ' }), answer({ candidates: ['a'] })]), []);
+  assert.deepEqual(checkLevel1([ask({ before: 'fix ' }), answer({ candidates: ['a'], phrase: '' })]), []);
+  assert.deepEqual(checkLevel1([ask({ before: 'fix ' }), answer({ candidates: ['a'], phrase: 'a b' })]), []);
+});
+
 test('COMPLETE_METHOD is the text _jawata/complete', () => {
   assert.equal(contract.COMPLETE_METHOD, '_jawata/complete');
 });

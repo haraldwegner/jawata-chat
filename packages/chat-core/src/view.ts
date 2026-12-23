@@ -48,8 +48,9 @@ export interface Disposable {
  *    (`id`), the page asks with `dropQueued` and that number, and `promptDropped` takes it off the page; the state's waiting prompts
  *    carry the number.
  * 21: the engine completes the person's words (28i 3.4a): the page asks with `completeWords`, the core answers with `completion`; the state's `completion`.
+ * 22: the engine's completion answer may carry the rest of a phrase (28i 3.4b): the message `completion` and the state's `completion` gain `phrase`.
  */
-export const VIEW_CONTRACT_VERSION = 21;
+export const VIEW_CONTRACT_VERSION = 22;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -133,7 +134,7 @@ export type ViewMessage =
   /** The agent that answers the consult, as the engine says it: its program and model. */
   | { type: 'consultAgent'; brain: string; model: string }
   /** The engine's word candidates for the last word the page asked about; `prefix` only when the page sent one. */
-  | { type: 'completion'; before: string; prefix?: string; candidates: string[] }
+  | { type: 'completion'; before: string; prefix?: string; candidates: string[]; phrase?: string }
   /** The whole view state, sent after `state` to a page that says `ready`: a page that comes late, reloads or is relayed is caught up from it, not from a replay of the deltas. */
   | { type: 'snapshot'; state: ViewState };
 
@@ -242,7 +243,7 @@ export const VIEW_MESSAGE_FIELDS = {
   sideError: ['message', 'thread'],
   sideClosed: ['thread'],
   consultAgent: ['brain', 'model'],
-  completion: ['before', 'prefix', 'candidates'],
+  completion: ['before', 'prefix', 'candidates', 'phrase'],
   snapshot: ['state'],
 } as const satisfies { readonly [T in ViewMessage['type']]: readonly FieldsOf<Extract<ViewMessage, { type: T }>>[] };
 

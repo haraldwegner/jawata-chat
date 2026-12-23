@@ -26,6 +26,9 @@ new AgentSideConnection(() => ({
     if (method.replace(/^_/, '') !== 'jawata/complete') { throw new RequestError(-32601, 'Method not found'); }
     if (params.before === 'boom') { throw new RequestError(-32601, 'Method not found'); }
     if (params.before === 'mixed') { return { candidates: ['a', 3, 'b'] }; }
+    if (params.before === 'phrasey') { return { candidates: ['a'], phrase: 'next words' }; }
+    if (params.before === 'emptyphrase') { return { candidates: ['a'], phrase: '' }; }
+    if (params.before === 'numphrase') { return { candidates: ['a'], phrase: 3 }; }
     return { candidates: ['seen:' + params.before + '|' + (params.prefix ?? '') + '|' + Object.keys(params).join(',')] };
   },
 }), ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)));
@@ -120,6 +123,50 @@ test('(f) the view state starts with no completion, and a completion message set
   const without = reduce(initialViewState(), { type: 'completion', before: 'x ', candidates: ['a'] });
   assert.deepEqual(without.completion, { before: 'x ', candidates: ['a'] });
   assert.equal('prefix' in without.completion, false, 'no prefix field when the message had none');
+});
+
+test('(h) completeWords with a phrase in the engine answer: the page is told one completion carrying the phrase and the candidates', async () => {
+  const children = [];
+  const c = await connectedChat(children);
+  try {
+    await c.port.deliver({ type: 'completeWords', before: 'phrasey' });
+    const done = completions(c);
+    assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
+    assert.equal(done[0].phrase, 'next words');
+    assert.deepEqual(done[0].candidates, ['a']);
+  } finally { c.dispose(); children.forEach(ch => ch.kill()); }
+});
+
+test('(i) completeWords with an empty phrase in the engine answer: the completion has no phrase key', async () => {
+  const children = [];
+  const c = await connectedChat(children);
+  try {
+    await c.port.deliver({ type: 'completeWords', before: 'emptyphrase' });
+    const done = completions(c);
+    assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
+    assert.equal('phrase' in done[0], false, 'no phrase key on the message');
+  } finally { c.dispose(); children.forEach(ch => ch.kill()); }
+});
+
+test('(j) completeWords with a phrase that is not text: the completion has no phrase key and keeps the candidates', async () => {
+  const children = [];
+  const c = await connectedChat(children);
+  try {
+    await c.port.deliver({ type: 'completeWords', before: 'numphrase' });
+    const done = completions(c);
+    assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
+    assert.equal('phrase' in done[0], false, 'no phrase key on the message');
+    assert.deepEqual(done[0].candidates, ['a']);
+  } finally { c.dispose(); children.forEach(ch => ch.kill()); }
+});
+
+test('(k) the reducer copies a phrase of a completion message only when it has one', () => {
+  assert.equal(initialViewState().completion, null);
+  const withPhrase = reduce(initialViewState(), { type: 'completion', before: 'x ', phrase: 'x y', candidates: ['a'] });
+  assert.equal(withPhrase.completion.phrase, 'x y');
+  const without = reduce(initialViewState(), { type: 'completion', before: 'x ', candidates: ['a'] });
+  assert.equal('phrase' in without.completion, false, 'no phrase key when the message had none');
+  assert.equal(initialViewState().completion, null);
 });
 
 test('(g) isViewIntent accepts completeWords with a text before, with or without a text prefix, and refuses a number', () => {

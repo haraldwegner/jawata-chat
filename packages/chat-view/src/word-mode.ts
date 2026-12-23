@@ -52,3 +52,20 @@ export function endsWordAt(previous: string, next: string, caret: number): boole
   if (next.length <= previous.length || caret <= 0) return false;
   return /\s/.test(next[caret - 1]);
 }
+
+// The rest of a phrase the engine sent, shown after the caret: '' when no phrase is shown (3.4b C1).
+export function phraseFor(
+  completion: { before: string; prefix?: string; candidates: readonly string[]; phrase?: string } | null,
+  text: string,
+  caret: number,
+): string {
+  if (completion === null || !completion.phrase || completion.prefix !== undefined) return '';
+  if (completion.before !== text || caret !== text.length) return '';
+  return completion.phrase;
+}
+
+// The field with the phrase taken into it and the caret at its end (3.4b C2).
+export function takePhrase(text: string, phrase: string): { text: string; caret: number } {
+  const next = text + phrase;
+  return { text: next, caret: next.length };
+}

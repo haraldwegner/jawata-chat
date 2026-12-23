@@ -6,7 +6,30 @@ import {
   candidatesFor,
   takeCandidate,
   endsWordAt,
+  phraseFor,
+  takePhrase,
 } from '../dist/word-mode.js';
+
+test('phraseFor gives the phrase when it is present, has no prefix, its before is the text and the caret is at the end', () => {
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the ', 8), 'build first');
+});
+
+test('phraseFor gives nothing for a null completion, an empty or absent phrase, a prefix, a before that differs, or a caret not at the end', () => {
+  assert.equal(phraseFor(null, 'fix the ', 8), '');
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [] }, 'fix the ', 8), '');
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: '' }, 'fix the ', 8), '');
+  assert.equal(phraseFor({ before: 'fix the ', prefix: 'b', candidates: [], phrase: 'build first' }, 'fix the ', 8), '');
+  assert.equal(phraseFor({ before: 'fix ', candidates: [], phrase: 'build first' }, 'fix the ', 8), '');
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the ', 3), '');
+});
+
+test('phraseFor shows a phrase of one letter as well (no threshold in the chat)', () => {
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'x' }, 'fix the ', 8), 'x');
+});
+
+test('takePhrase puts the phrase after the text and the caret at the end of the field', () => {
+  assert.deepEqual(takePhrase('fix the ', 'build first'), { text: 'fix the build first', caret: 19 });
+});
 
 test('narrowCandidates keeps the engine order, ignores case, drops the typed word itself, and caps at the limit', () => {
   assert.deepEqual(narrowCandidates(['test', 'Text', 'that', 'te', 'testing'], 'te'), ['test', 'Text', 'testing']);

@@ -164,7 +164,9 @@ function replyViolations(method: string, result: any): string[] {
   if (method === COMPLETE_METHOD) {
     const candidates = result?.candidates;
     if (!Array.isArray(candidates)) { return ['complete reply: candidates is not an array']; }
-    return candidates.some((c: unknown) => typeof c !== 'string') ? ['complete reply: a candidate is not text'] : [];
+    if (candidates.some((c: unknown) => typeof c !== 'string')) { return ['complete reply: a candidate is not text']; }
+    if (result?.phrase !== undefined && typeof result.phrase !== 'string') { return ['complete reply: phrase is not text']; }
+    return [];
   }
   if (method === BRAIN_LIST_METHOD) {
     const choices = Array.isArray(result?.brains) ? result.brains : null;

@@ -65,7 +65,7 @@ test('with two marked stages the top action reads Run the marked stages (2), and
   assert.equal(marked.length, 2, 'the fixture marks two stages');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (2)');
+    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (2) → chat');
     for (const row of v.$$('[data-role="stage-row"]')) {
       assert.equal(row.querySelectorAll('[data-role="row-run-marked"]').length, 0, `stage ${row.getAttribute('data-stage-id')} holds no row-run-marked`);
     }
@@ -77,7 +77,7 @@ test('with three marked stages the top action reads Run the marked stages (3)', 
   assert.equal(stagesOf(snapshot).filter(s => s.mark).length, 3, 'the fixture marks three stages');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (3)');
+    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (3) → chat');
   } finally { v.dispose(); }
 });
 

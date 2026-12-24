@@ -183,5 +183,12 @@ function isPathMark(v: unknown): boolean {
 
 /** The engine's releaseWordBindsTo: absent or null, or a record whose sprint and stage are both text; anything else is refused. */
 function isReleaseWordBinding(v: unknown): boolean {
-  return v === undefined || v === null || (isRecord(v) && isText(v.sprint) && isText(v.stage));
+  if (v === undefined || v === null) { return true; }
+  if (!isRecord(v) || !isText(v.sprint) || !isText(v.stage)) { return false; }
+  if (v.ships !== undefined && !isTextList(v.ships)) { return false; }
+  if (v.checkpoints !== undefined && !(Array.isArray(v.checkpoints)
+    && v.checkpoints.every(c => isRecord(c) && isText(c.stage) && isText(c.checkpoint) && typeof c.passed === 'boolean'))) { return false; }
+  if (v.checksPassed !== undefined && !isWholeCount(v.checksPassed)) { return false; }
+  if (v.checksEntered !== undefined && !isWholeCount(v.checksEntered)) { return false; }
+  return true;
 }

@@ -18,7 +18,7 @@ export interface ProjectSnapshot {
   run: { chat: string | null; paused: boolean; mode: string };
   history: CommandEntry[];
   /** The stage the release word binds to, as the engine reports it; missing counts as null. */
-  releaseWordBindsTo?: { sprint: string; stage: string } | null;
+  releaseWordBindsTo?: ReleaseBinding | null;
   /** The words the engine writes for each kind of order, for the mouseover of the entry that gives that order. */
   orderWords?: OrderWords;
   /** The refresh order, when one waits or is in work; null when none; missing counts as null. */
@@ -42,6 +42,20 @@ export interface PathMark {
   mark: PathMarkWord;
   meaning: string;
   propagate: boolean;
+}
+
+/** The stage the release word binds to, with the engine's sentence parts for the release question: the ships, the checkpoints, and the checks counted. */
+export interface ReleaseBinding {
+  sprint: string;
+  stage: string;
+  /** The stage ids the release ships, in order; absent or empty draws no sub-line. */
+  ships?: string[];
+  /** One entry per shipped stage that has a checkpoint. */
+  checkpoints?: { stage: string; checkpoint: string; passed: boolean }[];
+  /** The checks passed, counted by the engine. */
+  checksPassed?: number;
+  /** The checks entered, counted by the engine. */
+  checksEntered?: number;
 }
 
 export interface PushState {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RowMenu } from './RowMenu.js';
-import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Stage } from './types.js';
+import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, ReleaseBinding, Stage } from './types.js';
 
 // The entry of a document row's menu: the sentence it shows as its mouseover (T6b).
 const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
@@ -25,6 +25,8 @@ function waitsForNextStart(refusal: string): boolean {
 /** One question: its line, and what its Confirm does once: sends its command, or runs its action. Cancel sends nothing. */
 interface Question {
   text: string;
+  /** The engine's sub-line under the question, drawn when present (the release question's ships, checkpoints and checks). */
+  detail?: string;
   command?: PersonCommand;
   run?: () => void;
 }
@@ -487,6 +489,7 @@ function Ask({ where, asks }: { where: string; asks: Asking }) {
   return (
     <div className="ask" data-role="question">
       <span data-role="question-text">{asked.text}</span>{' '}
+      {asked.detail !== undefined && <div className="sub" data-role="question-ships">{asked.detail}</div>}
       <button type="button" className="primary" data-role="confirm-question" onClick={asks.confirm}>Confirm</button>{' '}
       <button type="button" data-role="cancel-question" onClick={asks.cancel}>Cancel</button>
     </div>
@@ -505,8 +508,42 @@ function choosePlansQuestion(chooser: () => Promise<PlansFolderAnswer | null>, k
 }
 
 /** The question of Release…: Confirm sends give_order RELEASE for the stage the release word binds to. */
-function releaseQuestion(binds: { sprint: string; stage: string }): Question {
-  return { text: `Release ${binds.sprint} ${binds.stage}?`, command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } } };
+function releaseQuestion(binds: ReleaseBinding): Question {
+  return {
+    text: `Release ${binds.sprint} ${binds.stage}?`,
+    detail: releaseDetail(binds),
+    command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } },
+  };
+}
+
+/** The names of a list as the sub-line writes them: "A", "A and B", "A, B and C". */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) { return names.join(''); }
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * The sub-line of the release question, made of the engine's ships, checkpoints and checks as they are sent: drawn only when the release ships
+ * at least one stage; each part is drawn only when its data is there. The page counts nothing itself.
+ */
+function releaseDetail(binds: ReleaseBinding): string | undefined {
+  const ships = binds.ships ?? [];
+  if (ships.length === 0) { return undefined; }
+  const parts: string[] = [`ships ${joinNames(ships)}`];
+  const checkpoints = binds.checkpoints ?? [];
+  if (checkpoints.length > 0) {
+    const passed = checkpoints.filter(c => c.passed).length;
+    const n = checkpoints.length;
+    if (passed === n) {
+      parts.push(n === 1 ? 'its checkpoint passed' : n === 2 ? 'both checkpoints passed' : `all ${n} checkpoints passed`);
+    } else {
+      parts.push(`${passed} of ${n} checkpoints passed`);
+    }
+  }
+  if (binds.checksEntered !== undefined && binds.checksEntered > 0 && binds.checksPassed !== undefined) {
+    parts.push(`${binds.checksPassed} of ${binds.checksEntered} checks passed`);
+  }
+  return parts.join(' · ');
 }
 
 /** The question of Approve plan: Confirm sends approve_plan for the sprint, or for one phase of it when a phase is named. */
@@ -620,7 +657,7 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
   /** What the top button does: asks, then sends run. */
   onRunMarked: () => void;
   /** The release word the page is bound to, when it names this sprint and stage: its menu holds the Release… entry. */
-  binds: { sprint: string; stage: string } | null;
+  binds: ReleaseBinding | null;
   asks: Asking;
 }) {
   const args = { sprint, stage: stage.id };

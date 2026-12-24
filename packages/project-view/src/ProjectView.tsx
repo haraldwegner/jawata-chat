@@ -213,10 +213,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             {orderRows.map(o => (
               <li key={o.id} data-role="order-row" data-order={o.id} data-state={o.state}>
                 {`${ORDER_KIND_WORDS[o.kind]} ${o.state === 'OPEN' ? 'in work' : (o.waits !== '' ? o.waits : 'waiting')} `}
-                {o.withdrawable && (
-                  <button type="button" data-role="withdraw-order" title="Withdraw this order. Main never gets it." aria-label={`Withdraw ${ORDER_KIND_WORDS[o.kind]}`}
-                    onClick={e => { if (e.detail <= 1) { onCommand({ name: 'withdraw_order', arguments: { order: o.id } }); } }}>×</button>
-                )}
               </li>
             ))}
           </ul>
@@ -226,7 +222,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
       {empty && (
         <div data-role="empty-start">
           No sprints yet.
-          <p data-role="empty-hint">Right-click a brainstorm document and choose Start a sprint</p>
           <button type="button" data-role="import-existing" title={IMPORT_WORDS} onClick={() => asks.ask(AT_EMPTY, importQuestion)}>Import existing sprints…</button>{' '}
           <button type="button" data-role="new-startup-document" title={STARTUP_WORDS}
             onClick={() => asks.ask(AT_EMPTY, { text: 'Write a new start-up document?', command: { name: 'give_order', arguments: { kind: 'STARTUP_DOCUMENT', subject: '' } } })}>New start-up document</button>

@@ -232,11 +232,6 @@ function withPhases() {
 }
 
 const CONTROLS = [
-  ['P7 the withdraw ×', () => {
-    const s = structuredClone(fixture('marked-two.json'));
-    s.orders = [{ id: 'o-1', kind: 'IMPORT', state: 'WAITING', words: 'w', waits: '', withdrawable: true }];
-    return s;
-  }, {}, '[data-role="order-row"] [data-role="withdraw-order"]', 'Withdraw this order. Main never gets it.'],
   ['P9 the document row Sign off, no lock', () => withSpecToSign(null), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', SIGN_OFF_WORDS],
   ['P9 the document row Sign off, with a lock', () => withSpecToSign('the spec cannot be signed yet'), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', 'the spec cannot be signed yet'],
   ['P9 the waiting Sign off', () => withSpecToSign(null), {}, '[data-role="waiting-sign-off"]', SIGN_OFF_WORDS],

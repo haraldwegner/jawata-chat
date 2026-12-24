@@ -1,5 +1,4 @@
-// The engine's orders drawn as rows: a waiting or in-work order has a row; its cross sends withdraw_order once for a click of detail 1 or
-// less (a keyboard press is detail 0, a double click's second click is detail 2 and sends nothing); no question is asked first.
+// The engine's orders drawn as rows: a waiting or in-work order has a row with its words and no cross; a release order has a row and no cross.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -66,18 +65,12 @@ const withOrders = (orders) => { const s = fixture('marked-two.json'); s.orders 
 const rowOf = (m) => m.$('[data-role="order-row"][data-order="o1"]');
 const crossOf = (m) => m.$('[data-role="withdraw-order"]');
 
-// A click of the given detail on the cross: 1 for a mouse click, 2 for the second click of a double click, 0 for a keyboard press.
-async function clickCross(m, detail) {
-  await act(async () => { crossOf(m).dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail })); });
-  await flush();
-}
-
-test('a waiting Import order that waits for no chat draws a row with that text and a cross', async () => {
+test('a waiting Import order that waits for no chat draws a row with that text and no cross', async () => {
   const m = await mount(stubSource(withOrders([orderOf({ waits: 'no chat is open', withdrawable: true })])).source);
   try {
     assert.ok(rowOf(m), 'the row is drawn');
     assert.match(rowOf(m).textContent, /no chat is open/);
-    assert.ok(crossOf(m), 'the row has a cross');
+    assert.ok(crossOf(m) === null, 'the row has no cross');
   } finally { m.unmount(); }
 });
 
@@ -96,11 +89,11 @@ test('a waiting order with no reason to wait reads waiting', async () => {
   } finally { m.unmount(); }
 });
 
-test('an order in work reads in work and has a cross when withdrawable', async () => {
+test('an order in work reads in work and has no cross when withdrawable', async () => {
   const m = await mount(stubSource(withOrders([orderOf({ state: 'OPEN', withdrawable: true })])).source);
   try {
     assert.match(rowOf(m).textContent, /in work/);
-    assert.ok(crossOf(m), 'the row has a cross');
+    assert.ok(crossOf(m) === null, 'the row has no cross');
   } finally { m.unmount(); }
 });
 
@@ -126,39 +119,3 @@ test('with no waiting or open order the page draws no orders section', async () 
   } finally { m.unmount(); }
 });
 
-test('a lone click on the cross sends one withdraw_order for the order', async () => {
-  const stub = stubSource(withOrders([orderOf({ withdrawable: true })]));
-  const m = await mount(stub.source);
-  try {
-    await clickCross(m, 1);
-    assert.deepEqual(stub.state.commands, [{ name: 'withdraw_order', arguments: { order: 'o1' } }]);
-  } finally { m.unmount(); }
-});
-
-test('a double click on the cross sends one withdraw_order, not two', async () => {
-  const stub = stubSource(withOrders([orderOf({ withdrawable: true })]));
-  const m = await mount(stub.source);
-  try {
-    await clickCross(m, 1);
-    await clickCross(m, 2);
-    assert.deepEqual(stub.state.commands, [{ name: 'withdraw_order', arguments: { order: 'o1' } }]);
-  } finally { m.unmount(); }
-});
-
-test('a keyboard press on the cross sends one withdraw_order', async () => {
-  const stub = stubSource(withOrders([orderOf({ withdrawable: true })]));
-  const m = await mount(stub.source);
-  try {
-    await clickCross(m, 0);
-    assert.deepEqual(stub.state.commands, [{ name: 'withdraw_order', arguments: { order: 'o1' } }]);
-  } finally { m.unmount(); }
-});
-
-test('the row is still drawn after its cross is clicked', async () => {
-  const stub = stubSource(withOrders([orderOf({ withdrawable: true })]));
-  const m = await mount(stub.source);
-  try {
-    await clickCross(m, 1);
-    assert.ok(rowOf(m), 'the row stays until the engine sends a new snapshot');
-  } finally { m.unmount(); }
-});

@@ -68,6 +68,14 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const empty = snapshot.sprints.length === 0;
   // The closed sprints, in name order: they draw under one folded line after the open sprints, never as sprint sections.
   const closedSprints = byName(snapshot.sprints).filter(s => s.standing === 'closed');
+  // The start-up documents the sprints were cut from: each distinct non-empty cutFrom over all sprints, in order of first appearance by name, with the number of sprints it cut.
+  const startupDocs = (() => {
+    const counts = new Map<string, number>();
+    for (const s of byName(snapshot.sprints)) {
+      if (s.cutFrom) { counts.set(s.cutFrom, (counts.get(s.cutFrom) ?? 0) + 1); }
+    }
+    return [...counts].map(([path, count]) => ({ path, count }));
+  })();
   // The answer of the last plans-folder move (the chooser's, or the host's through `toldPlansFolder`): its refusal is said, whether or not a
   // folder is already named, until a snapshot names the folder the answer chose.
   const [chosenFolder, setChosenFolder] = useState<PlansFolderAnswer | null>(null);
@@ -254,6 +262,22 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         </div>
       )}
 
+      {startupDocs.length > 0 && (
+        <ul data-role="startup-documents">
+          {startupDocs.map(({ path, count }) => {
+            const key = `startup/${path}`;
+            return (
+              <li key={path} data-role="startup-document" data-path={path} onContextMenu={e => { e.preventDefault(); setOpenMenu(key); }}>
+                <button type="button" data-role="startup-name" title="The first description of what you want. Click to open it." onClick={() => onOpen(path)}>Start-up document</button>{' '}
+                <span data-role="startup-cut">{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
+                <RowMenu menuKey={key} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="startup-more" moreTitle="The start-up document's menu: opening it." menuRole="startup-menu">
+                  <button type="button" data-role="startup-open-entry" title="Opens the start-up document in the editor." onClick={() => { setOpenMenu(null); onOpen(path); }}>Open the document</button>
+                </RowMenu>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {byName(snapshot.sprints).some(s => (s.standing ?? 'open') !== 'closed') && <h3 data-role="sprints-heading">Sprints</h3>}
       {byName(snapshot.sprints).filter(s => (s.standing ?? 'open') !== 'closed').map(sprint => {
         const standing = sprint.standing ?? 'open';

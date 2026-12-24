@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RowMenu } from './RowMenu.js';
 import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Stage } from './types.js';
 
@@ -83,6 +83,36 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   // the progress rows open: a row's stages start folded (T4b), so the set holds the ones the person opened
   const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
   const toggleRow = (key: string) => setOpenRows(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
+  // The Waiting for you list starts folded; it is also drawn open while the page's open question sits in one of its rows.
+  const [waitingFolded, setWaitingFolded] = useState(true);
+  const waitingHidden = waitingFolded && !(question !== null && (question.where ?? '').startsWith('waiting/'));
+  // The place a waiting row's click went to: the page scrolls to its element once that is drawn.
+  const [gotoTarget, setGotoTarget] = useState<{ sprint: string; phase: string | null; stage: string | null } | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gotoTarget === null || pageRef.current === null) { return; }
+    const sprintPart = `[data-role="sprint"][data-sprint="${gotoTarget.sprint}"]`;
+    const target = gotoTarget.stage !== null
+      ? pageRef.current.querySelector(`${sprintPart} [data-role="stage-row"][data-stage-id="${gotoTarget.stage}"]`)
+      : pageRef.current.querySelector(`${sprintPart} [data-role="phase"][data-phase="${gotoTarget.phase}"]`);
+    if (target !== null && typeof (target as HTMLElement).scrollIntoView === 'function') { (target as HTMLElement).scrollIntoView(); }
+  }, [gotoTarget]);
+  // A click on a waiting row (not on a button in it) unfolds its sprint, opens the progress row naming its stage, and goes to its element.
+  const goToWaitingRow = (w: { kind: string; sprint: string; documentStep?: string | null; phase?: string; stage?: string | null }, target: EventTarget) => {
+    if ((target as Element).closest('button') !== null) { return; }
+    let phase: string | null = null;
+    let stage: string | null = null;
+    if (w.kind === 'signOff') { phase = w.documentStep ?? null; }
+    else if (w.kind === 'approvePlan') { phase = 'PLAN'; }
+    else if (w.kind === 'showstopper') { stage = w.stage ?? null; phase = stage === null ? (w.documentStep ?? null) : null; }
+    else { stage = w.stage ?? null; }
+    setFolded(prev => { const next = new Set(prev); next.delete(`fold/${w.sprint}`); return next; });
+    if (stage !== null) {
+      const row = snapshot.sprints.find(s => s.name === w.sprint)?.progress?.find(r => r.stages.includes(stage));
+      if (row !== undefined) { setOpenRows(prev => new Set(prev).add(`fold/${w.sprint}/row/${row.row}/${row.name}`)); }
+    }
+    if (phase !== null || stage !== null) { setGotoTarget({ sprint: w.sprint, phase, stage }); }
+  };
   // A new snapshot ends every open question, and it ends them while it is drawn. An effect that ran after the draw ended them too late:
   // it also ended a question the person opened between the draw and the effect, so a click straight after a draw seemed to do nothing.
   const [drawn, setDrawn] = useState(snapshot);
@@ -109,7 +139,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const importQuestion: Question = { text: 'Import the existing sprints of this project?', command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: snapshot.plansFolder ?? '' } } };
 
   return (
-    <div className="project-view" style={{ height: '100vh', overflowY: 'auto', boxSizing: 'border-box' }}>
+    <div ref={pageRef} className="project-view" style={{ height: '100vh', overflowY: 'auto', boxSizing: 'border-box' }}>
       <div data-role="header" onContextMenu={(e) => { e.preventDefault(); setOpenMenu('header'); }}>
         <span data-role="header-line">{headerLine(snapshot)}</span>
         {snapshot.fileNote === 'unreadable' && <span data-role="header-sentence">{snapshot.fileState}</span>}
@@ -147,13 +177,15 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
 
       {snapshot.waitingForYou.length > 0 && (
         <section data-role="waiting">
-          <h3>Waiting for you</h3>
-          <ul>
+          <button type="button" data-role="fold-waiting" aria-expanded={!waitingHidden} title="What waits for you: signing off, approving, a release, a stop. Click to open the list."
+            onClick={() => setWaitingFolded(f => !f)}>{`${waitingHidden ? '▸' : '▾'} Waiting for you (${snapshot.waitingForYou.length})`}</button>
+          <ul hidden={waitingHidden}>
             {snapshot.waitingForYou.map(w => {
               if (w.kind === 'signOff') {
                 const inRow = `waiting/signOff/${w.sprint}/${w.documentStep}`;
                 return (
-                  <li key={`signOff/${w.sprint}/${w.documentStep}`} data-role="waiting-row">
+                  <li key={`signOff/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                    onClick={(e) => goToWaitingRow(w, e.target)}>
                     {`Sign off the ${phaseWord(w.documentStep)} of ${w.sprint} `}
                     <button type="button" data-role="waiting-sign-off" title={SIGN_OFF_WORDS} onClick={() => asks.ask(inRow, signPhaseQuestion(w.sprint, w.documentStep))}>Sign off</button>
                     <Ask where={inRow} asks={asks} />
@@ -166,7 +198,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 const rowWords = w.phase === undefined ? `Approve the plan of ${w.sprint} ` : `Approve the plan of phase ${w.phase} of ${w.sprint} `;
                 const rowTitle = w.phase === undefined ? 'Approves this plan as yours. You are asked first.' : w.reason;
                 return (
-                  <li key={rowId} data-role="waiting-row">
+                  <li key={rowId} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                    onClick={(e) => goToWaitingRow(w, e.target)}>
                     {rowWords}
                     <button type="button" data-role="waiting-approve-plan" title={rowTitle} onClick={() => asks.ask(inRow, approvePlanQuestion(w.sprint, w.phase))}>Approve plan</button>
                     <Ask where={inRow} asks={asks} />
@@ -177,7 +210,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 const inRow = `waiting/showstopper/${w.sprint}/${w.id}`;
                 const at = w.stage !== null ? w.stage : (w.documentStep !== null ? phaseWord(w.documentStep) : '');
                 return (
-                  <li key={`showstopper/${w.sprint}/${w.id}`} data-role="waiting-row" data-kind="showstopper" data-showstopper={w.id} data-no-error={w.noErrorFound ? 'true' : undefined}>
+                  <li key={`showstopper/${w.sprint}/${w.id}`} data-role="waiting-row" data-kind="showstopper" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                    onClick={(e) => goToWaitingRow(w, e.target)} data-showstopper={w.id} data-no-error={w.noErrorFound ? 'true' : undefined}>
                     <div data-role="showstopper-lead">{`Stopped: ${at !== '' ? `${w.sprint} ${at}` : w.sprint} after ${w.rounds === 1 ? '1 audit round' : `${w.rounds} audit rounds`}`}</div>
                     <div data-role="showstopper-requirement">{`Needs: ${w.requirement}`}</div>
                     {w.watch !== '' && <div data-role="showstopper-watch">{`Architect: ${w.watch}`}</div>}
@@ -192,7 +226,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               }
               const inRow = `waiting/release/${w.sprint}/${w.stage}`;
               return (
-                <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row">
+                <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                  onClick={(e) => goToWaitingRow({ kind: 'release', sprint: w.sprint, stage: w.stage }, e.target)}>
                   {`${w.sprint} ${w.stage} ready to release `}
                   {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
                     <button type="button" title={RELEASE_SENTENCE} onClick={() => asks.ask(inRow, releaseQuestion(binds))}>Release…</button>

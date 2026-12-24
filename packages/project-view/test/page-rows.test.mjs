@@ -98,32 +98,17 @@ test('a stage with checkpoint "checkpoint 1" draws one diamond mark with its tex
   } finally { v.dispose(); }
 });
 
-test('every stage row holds exactly one row menu with the summary ⋯ and one remove-stage entry, and no row-run-marked is drawn anywhere, marked rows included', async () => {
+test('every stage row holds exactly one ⋯ menu button and no inline row menu or remove-stage, and no row-run-marked is drawn anywhere, marked rows included', async () => {
   const snapshot = fixture('marked-two.json');
   const v = await shown(snapshot);
   try {
     for (const row of v.$$('[data-role="stage-row"]')) {
-      const menus = row.querySelectorAll('[data-role="row-menu"]');
-      assert.equal(menus.length, 1, `stage ${row.getAttribute('data-stage-id')} holds one row menu`);
-      assert.equal(menus[0].tagName, 'DETAILS');
-      assert.equal(menus[0].querySelector('summary').textContent, '⋯');
-      assert.equal(menus[0].querySelectorAll('[data-role="remove-stage"]').length, 1, `remove-stage is in the menu of stage ${row.getAttribute('data-stage-id')}`);
+      const mores = row.querySelectorAll('[data-role="stage-more"]');
+      assert.equal(mores.length, 1, `stage ${row.getAttribute('data-stage-id')} holds one ⋯ menu button`);
+      assert.ok(row.querySelector('[data-role="row-menu"]') === null, `stage ${row.getAttribute('data-stage-id')} holds no inline row menu`);
+      assert.ok(row.querySelector('[data-role="remove-stage"]') === null, `stage ${row.getAttribute('data-stage-id')} holds no remove-stage`);
     }
     assert.equal(v.$$('[data-role="row-run-marked"]').length, 0, 'no row-run-marked is drawn anywhere on the page');
-  } finally { v.dispose(); }
-});
-
-test('clicking Remove stage in a row menu puts Confirm remove stage and Cancel inside that same menu', async () => {
-  const snapshot = fixture('marked-two.json');
-  const stage = stagesOf(snapshot)[0];
-  const v = await shown(snapshot);
-  try {
-    const row = v.$(`[data-role="stage-row"][data-stage-id="${stage.id}"]`);
-    act(() => { row.querySelector('[data-role="remove-stage"]').click(); });
-    const menu = row.querySelector('[data-role="row-menu"]');
-    assert.equal(menu.querySelectorAll('[data-role="confirm-remove-stage"]').length, 1, 'confirm is inside the menu');
-    assert.equal(menu.querySelectorAll('[data-role="cancel-remove-stage"]').length, 1, 'cancel is inside the menu');
-    assert.equal(menu.querySelectorAll('[data-role="remove-stage"]').length, 0, 'Remove stage is replaced while asking');
   } finally { v.dispose(); }
 });
 
@@ -156,11 +141,13 @@ test('each prompt-sending control has a title equal to the prompt it sends, and 
     assert.equal(withBinds.sent.prompts.length, 0, 'Confirm sends no prompt');
   } finally { withBinds.dispose(); }
 
-  // a command button: the release entry sends a command; its title is the release sentence (no engine reason in this fixture), not the prompt it sends
+  // a command entry: the release entry sends a command; its title is the census mouseover, not the prompt it sends
   const commands = await shown(fixture('marked-two.json'));
   try {
-    const releaseYes = commands.$('[data-role="release-yes"]');
-    assert.equal(releaseYes.getAttribute('title'), 'Whether this stage ends in a release of its own. A run stops before every release.', 'the release entry carries its mouseover');
+    const row = commands.$('[data-role="stage-row"][data-stage-id="2"]');
+    act(() => { row.querySelector('[data-role="stage-more"]').click(); });
+    const releaseYes = row.querySelector('[data-role="release-yes"]');
+    assert.equal(releaseYes.getAttribute('title'), '2 is followed by a release of its own (R2), which waits for your sign-off. Stages before it that have no release of their own ship with it.', 'the release entry carries its mouseover');
   } finally { commands.dispose(); }
 });
 

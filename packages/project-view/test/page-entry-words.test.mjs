@@ -268,7 +268,6 @@ const CONTROLS = [
   ['P12 the sprint mark box', () => fixture('marked-two.json'), {}, '[data-role="mark-sprint"]', `Marks every stage of this sprint, or takes the marks off. ${MARKS}`],
   ['P12 the phase mark box', withPhases, {}, '[data-role="mark-phase"]', `Marks every stage of this phase, or takes the marks off. ${MARKS}`],
   ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
-  ['P15 Add audit from file… in the stage menu', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="stage-row"][data-stage-id="3"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
   ['P21 the found Import', importedState, {}, '[data-role="found-sprint"] [data-role="import-sprint"]', 'Brings this sprint into the record from its files. You are asked first.'],
   ['P21 the found Close sprint', importedState, {}, '[data-role="found-sprint"] [data-role="close-found-sprint"]', 'Closes this sprint without bringing it into the record. You are asked first.'],
   ['P24 Sign off import', importedState, {}, '[data-sprint="28h"] [data-role="sign-import-sprint"]', 'Signs the imported audits of this sprint as yours, so that they count. You are asked first.'],

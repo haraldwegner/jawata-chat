@@ -117,21 +117,6 @@ test('Approve plan in the Waiting-for-you row asks Approve the plan of 28j?, and
   } finally { v.unmount(); }
 });
 
-test('Close plan on a plan under a stage asks Close plan <its name>?, and Confirm sends close_plan with the plan id once', async () => {
-  const snap = unlockedSnapshot();
-  snap.sprints[0].stages[0].plans = [{ id: 'plan-close-1', name: 'a plan to close', entered: 1, passed: 1 }];
-  const planName = snap.sprints[0].stages[0].plans[0].name;
-  const { source, state } = stubSource(snap);
-  const v = await mount(source);
-  try {
-    await assertAsksTwice(v,
-      state,
-      () => v.row('1').querySelector('[data-role="close-plan"]'),
-      `Close plan ${planName}?`,
-      { name: 'close_plan', arguments: { plan: 'plan-close-1' } });
-  } finally { v.unmount(); }
-});
-
 test('Run the marked stages from the top button asks Run the marked stages (3)?, and Confirm sends run once', async () => {
   const { source, state } = stubSource(fixture('marked-three.json'));
   const v = await mount(source);

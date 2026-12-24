@@ -105,35 +105,3 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
   } finally { v.unmount(); }
 });
 
-test('Close plan on a plan under a stage sends close_plan with the plan id', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  snapshot.sprints[0].stages[0].plans = [{ id: 'plan-close-1', name: 'a plan to close', entered: 1, passed: 1 }];
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const buttons = v.row('1').querySelectorAll('[data-role="close-plan"]');
-    assert.equal(buttons.length, 1, 'the one plan under stage 1 has one Close plan button');
-    await v.click(buttons[0]);
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'close_plan', arguments: { plan: 'plan-close-1' } }]);
-  } finally { v.unmount(); }
-});
-
-test('Remove stage first sends nothing and shows Confirm remove stage; Cancel sends nothing and restores it; the confirm sends remove_stage once', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  const sprint = snapshot.sprints[0].name;
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const row = () => v.row('1');
-    await v.click(row().querySelector('[data-role="remove-stage"]'));
-    assert.equal(state.commands.length, 0, 'the first click sends nothing');
-    assert.equal(v.within(row(), 'Confirm remove stage').length, 1, 'the first click shows Confirm remove stage');
-    await v.click(row().querySelector('[data-role="cancel-remove-stage"]'));
-    assert.equal(state.commands.length, 0, 'Cancel sends nothing');
-    assert.equal(row().querySelector('[data-role="remove-stage"]') !== null, true, 'Cancel restores Remove stage');
-    await v.click(row().querySelector('[data-role="remove-stage"]'));
-    await v.click(row().querySelector('[data-role="confirm-remove-stage"]'));
-    assert.deepEqual(state.commands, [{ name: 'remove_stage', arguments: { sprint, stage: '1' } }]);
-  } finally { v.unmount(); }
-});

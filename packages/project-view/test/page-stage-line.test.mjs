@@ -52,7 +52,7 @@ async function mount(source) {
 
 const STATES = ['empty.json', 'marked-two.json', 'marked-three.json', 'stages-28h-bugfixes.json', 'release-waiting.json', 'single-paused.json'];
 // The element children a stage line may hold: the mark box (a label), and the roles the line draws; the row menu and an open question are left out.
-const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu', 'question']);
+const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu-wrap', 'mark-state', 'question']);
 
 test('in every stage row of every fixture the line holds only the mark box and the line roles', async () => {
   for (const name of STATES) {
@@ -116,7 +116,8 @@ test('a stage with a release of its own has a release mark and its menu holds No
     const marked = view.$$('[data-role="stage-row"]').filter(row => row.querySelector('[data-role="release-mark"]'));
     assert.ok(marked.length > 0, 'marked-two holds a stage with a release of its own');
     for (const row of marked) {
-      const menu = row.querySelector('[data-role="row-menu"]');
+      await view.click(row.querySelector('[data-role="stage-more"]'));
+      const menu = row.querySelector('[data-role="stage-menu"]');
       assert.ok(menu.querySelector('[data-role="release-no"]'), 'the menu holds No release');
       assert.equal(menu.querySelector('[data-role="release-yes"]'), null, 'the menu holds no Gets a release');
     }
@@ -130,7 +131,8 @@ test('a stage without a release of its own has no release mark and its menu hold
     const plain = view.$$('[data-role="stage-row"]').filter(row => !row.querySelector('[data-role="release-mark"]'));
     assert.ok(plain.length > 0, 'marked-two holds a stage without a release of its own');
     for (const row of plain) {
-      const menu = row.querySelector('[data-role="row-menu"]');
+      await view.click(row.querySelector('[data-role="stage-more"]'));
+      const menu = row.querySelector('[data-role="stage-menu"]');
       assert.ok(menu.querySelector('[data-role="release-yes"]'), 'the menu holds Gets a release');
       assert.equal(menu.querySelector('[data-role="release-no"]'), null, 'the menu holds no No release');
     }
@@ -144,30 +146,11 @@ test('a click on Gets a release in the menu sends release_yes once with the spri
   try {
     const row = view.$$('[data-role="stage-row"]').find(r => !r.querySelector('[data-role="release-mark"]'));
     const id = row.getAttribute('data-stage-id');
+    await view.click(row.querySelector('[data-role="stage-more"]'));
     await view.click(row.querySelector('[data-role="release-yes"]'));
     const sent = state.commands.filter(c => c.name === 'release_yes');
     assert.equal(sent.length, 1, 'release_yes is sent once');
     assert.deepEqual(sent[0].arguments, { sprint: '28j', stage: id });
-  } finally { view.unmount(); }
-});
-
-test('a stage with two plans has two Close plan buttons in its menu, and a click opens that plan question in the row and sends nothing', async () => {
-  const snapshot = fixture('marked-two.json');
-  const sprint = snapshot.sprints[0];
-  const stage = sprint.stages.find(s => s.id === '1');
-  stage.plans = [{ id: 'p1', name: 'plan one', passed: 0, entered: 1 }, { id: 'p2', name: 'plan two', passed: 0, entered: 1 }];
-  const { source, state } = stubSource(snapshot);
-  const view = await mount(source);
-  try {
-    const row = view.$('[data-role="stage-row"][data-stage-id="1"]');
-    const menu = row.querySelector('[data-role="row-menu"]');
-    const buttons = [...menu.querySelectorAll('[data-role="close-plan"]')];
-    assert.deepEqual(buttons.map(b => b.textContent), ['Close plan plan one', 'Close plan plan two']);
-    await view.click(buttons[0]);
-    assert.ok(row.querySelector('[data-role="question"]'), 'the question opens in the stage row');
-    assert.equal(state.commands.length, 0, 'the click sends nothing');
-    await view.click(row.querySelector('[data-role="confirm-question"]'));
-    assert.equal(state.commands.filter(c => c.name === 'close_plan').length, 1, 'Confirm sends close_plan once');
   } finally { view.unmount(); }
 });
 

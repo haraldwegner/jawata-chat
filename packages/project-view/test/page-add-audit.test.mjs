@@ -1,5 +1,5 @@
-// Add audit from file: the button stands on the SPEC row, the PLAN row and each stage row whose checkpoint is not empty. Each sends its own
-// row's gate and checkpoint, with the round of that gate (and that checkpoint, for a stage), one more than the highest round held.
+// Add audit from file: the button stands on the SPEC row and the PLAN row; a stage row has none (R1.2-3). Each sends its own
+// row's gate, with the round of that gate, one more than the highest round held.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -117,39 +117,6 @@ test('gate PLAN: the PLAN row holds the button; Confirm sends SPEC_PLAN with the
     assert.equal(round, 3, 'the snapshot holds one SPEC_PLAN audit of round 2');
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'add_audit_from_file', arguments: { sprint: '28j', gate: 'SPEC_PLAN', checkpoint: '', file: '/x/plan-audit.md', round } }]);
-  } finally { v.unmount(); }
-});
-
-test('gate CHECKPOINT: the stage row with checkpoint 1 holds the button; Confirm sends CHECKPOINT with that checkpoint and its round', async () => {
-  const snapshot = base();
-  const { source, state } = stubSource(snapshot);
-  source.chooseFile = async () => '/x/checkpoint-1-audit.md';
-  const v = await mount(source);
-  try {
-    const buttons = v.row('3').querySelectorAll('[data-role="add-audit-from-file"]');
-    assert.equal(buttons.length, 1, 'the stage row with checkpoint 1 holds exactly one button');
-    await v.click(buttons[0]);
-    assert.deepEqual(state.commands, [], 'the click sends nothing');
-    const round = nextRound(snapshot, 'CHECKPOINT', 'checkpoint 1');
-    assert.equal(round, 2, 'checkpoint 1 holds one CHECKPOINT audit of round 1');
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'add_audit_from_file', arguments: { sprint: '28j', gate: 'CHECKPOINT', checkpoint: 'checkpoint 1', file: '/x/checkpoint-1-audit.md', round } }]);
-  } finally { v.unmount(); }
-});
-
-test('two checkpoints, two buttons: the stage with checkpoint 2 sends checkpoint 2 and round 6, never the other one', async () => {
-  const snapshot = base();
-  const { source, state } = stubSource(snapshot);
-  source.chooseFile = async () => '/x/checkpoint-2-audit.md';
-  const v = await mount(source);
-  try {
-    await v.click(v.row('5').querySelector('[data-role="add-audit-from-file"]'));
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'add_audit_from_file', arguments: { sprint: '28j', gate: 'CHECKPOINT', checkpoint: 'checkpoint 2', file: '/x/checkpoint-2-audit.md', round: 6 } }]);
-    assert.equal(nextRound(snapshot, 'CHECKPOINT', 'checkpoint 2'), 6);
-    await v.click(v.row('3').querySelector('[data-role="add-audit-from-file"]'));
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands[1], { name: 'add_audit_from_file', arguments: { sprint: '28j', gate: 'CHECKPOINT', checkpoint: 'checkpoint 1', file: '/x/checkpoint-2-audit.md', round: 2 } });
   } finally { v.unmount(); }
 });
 

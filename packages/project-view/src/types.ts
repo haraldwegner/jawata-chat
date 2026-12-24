@@ -269,7 +269,7 @@ interface ShowstopperRow {
   id: string;
   stage: string | null;
   documentStep: string | null;
-  step: { gate: string; checkpoint: string; phase: string };
+  step: { gate: string; checkpoint: string; phase?: string | null };
   rounds: number;
   watch: string;
   requirement: string;

@@ -20,7 +20,7 @@ for (const key of Object.getOwnPropertyNames(window)) {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 after(() => window.close());
 
-const { ProjectView, isProjectSnapshot } = await import('../dist/index.js');
+const { ProjectView, ProjectPage, isProjectSnapshot } = await import('../dist/index.js');
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 
@@ -224,4 +224,84 @@ test('the guard accepts the showstopper snapshot and refuses it without choices,
   assert.equal(isProjectSnapshot(textIndex), false, 'refused with a text index');
   assert.equal(isProjectSnapshot(withShowstopper({ rounds: '3' })), false, 'refused with a text rounds');
   assert.equal(isProjectSnapshot(withShowstopper({ noErrorFound: 'false' })), false, 'refused with a text noErrorFound');
+});
+
+test('the guard accepts a showstopper whose step has phase null or no phase key, and still refuses a phase of 7 or a gate of 7', () => {
+  assert.equal(isProjectSnapshot(withShowstopper({ step: { gate: 'RAW_SPEC', checkpoint: '', phase: null } })), true, 'accepted with phase null');
+  assert.equal(isProjectSnapshot(withShowstopper({ step: { gate: 'RAW_SPEC', checkpoint: '' } })), true, 'accepted with no phase key');
+  assert.equal(isProjectSnapshot(withShowstopper({ step: { gate: 'RAW_SPEC', checkpoint: '', phase: 7 } })), false, 'refused with phase 7');
+  assert.equal(isProjectSnapshot(withShowstopper({ step: { gate: 7, checkpoint: '', phase: null } })), false, 'refused with gate 7');
+});
+
+test('the page draws a showstopper whose step has phase null under Waiting for you, with three choices and no null or undefined text', async () => {
+  const v = await drawWith(withShowstopper({ step: { gate: 'RAW_SPEC', checkpoint: '', phase: null } }));
+  try {
+    assert.equal(v.$$(ROW).length, 1, 'one showstopper row');
+    const row = v.$(ROW);
+    assert.ok(v.$('[data-role="waiting"]').contains(row), 'the row is under Waiting for you');
+    assert.ok(row.querySelector('[data-role="showstopper-lead"]') !== null, 'the lead is drawn');
+    assert.ok(row.querySelector('[data-role="showstopper-requirement"]') !== null, 'the requirement is drawn');
+    assert.ok(row.querySelector('[data-role="showstopper-said"]') !== null, 'the said text is drawn');
+    const buttons = [...row.querySelectorAll('[data-role="showstopper-choice"]')];
+    assert.deepEqual(buttons.map(b => b.textContent), ['Fix it', 'Analyse', 'Go on'], 'three choices in the engine order');
+    assert.ok(!/\bnull\b|\bundefined\b/.test(row.textContent), 'the row text has no null or undefined');
+    assert.ok(!v.container.textContent.includes('The project could not be read'), 'the page is not refused');
+  } finally { v.dispose(); }
+});
+
+test('the page draws a showstopper whose step has no phase key, and the override choice opens its question and Confirm sends one decide with index 2', async () => {
+  const snapshot = withShowstopper({ step: { gate: 'RAW_SPEC', checkpoint: '' } });
+  const sprint = snapshot.sprints[0].name;
+  const v = await drawWith(snapshot);
+  try {
+    assert.equal(v.$$(ROW).length, 1, 'one showstopper row');
+    const row = v.$(ROW);
+    assert.ok(v.$('[data-role="waiting"]').contains(row), 'the row is under Waiting for you');
+    assert.ok(!/\bnull\b|\bundefined\b/.test(row.textContent), 'the row text has no null or undefined');
+    assert.ok(!v.container.textContent.includes('The project could not be read'), 'the page is not refused');
+    await v.click(row.querySelectorAll('[data-role="showstopper-choice"]')[2]);
+    assert.equal(v.$$('[data-role="question"]').length, 1, 'the override opens its question');
+    assert.ok(row.contains(v.$('[data-role="question"]')), 'the question is in the row');
+    assert.deepEqual(v.sent.commands, [], 'nothing is sent before Confirm');
+    await v.click(row.querySelector('[data-role="confirm-question"]'));
+    assert.deepEqual(v.sent.commands, [{ name: 'decide', arguments: { sprint, showstopper: 'ss-1', choice: 2 } }], 'exactly one decide with choice 2 and showstopper ss-1');
+    assert.deepEqual(v.sent.prompts, [], 'no prompt is sent');
+  } finally { v.dispose(); }
+});
+
+const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+
+// The page over a source that answers the snapshot it is given; the same stub as audit-awaits-signature.test.mjs.
+async function mountPage(snapshot) {
+  const state = { commands: [] };
+  const source = {
+    snapshot: () => Promise.resolve(snapshot),
+    onChanged: () => () => {},
+    command(command) { state.commands.push(command); return Promise.resolve({ ok: true }); },
+    open() {},
+  };
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => { root.render(createElement(ProjectPage, { source })); });
+  await flush();
+  return {
+    container,
+    $: (selector) => container.querySelector(selector),
+    $$: (selector) => [...container.querySelectorAll(selector)],
+    unmount: () => { act(() => root.unmount()); container.remove(); },
+  };
+}
+
+test('the page mounted over a source draws a showstopper whose step has phase null or no phase key, and says the project could not be read nowhere', async () => {
+  for (const step of [{ gate: 'RAW_SPEC', checkpoint: '', phase: null }, { gate: 'RAW_SPEC', checkpoint: '' }]) {
+    const v = await mountPage(withShowstopper({ step }));
+    try {
+      assert.equal(v.$$(ROW).length, 1, 'one showstopper row');
+      assert.ok(v.$('[data-role="waiting"]').contains(v.$(ROW)), 'the row is under Waiting for you');
+      assert.equal(v.$$(`${ROW} [data-role="showstopper-choice"]`).length, 3, 'three choices');
+      assert.ok(!v.container.textContent.includes('The project could not be read'), 'no could-not-be-read text');
+      assert.ok(!v.container.textContent.includes('not a project snapshot'), 'no not-a-project-snapshot text');
+    } finally { v.unmount(); }
+  }
 });

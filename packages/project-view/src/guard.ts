@@ -104,7 +104,7 @@ function isWaitingRow(v: unknown): boolean {
   }
   if (v.kind === 'showstopper') {
     return isText(v.sprint) && isText(v.id) && (v.stage === null || isText(v.stage)) && (v.documentStep === null || isText(v.documentStep))
-      && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && isText(v.step.phase)
+      && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && (v.step.phase === undefined || v.step.phase === null || isText(v.step.phase))
       && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
       && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind));
   }

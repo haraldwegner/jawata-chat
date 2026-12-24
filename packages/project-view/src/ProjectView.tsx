@@ -315,6 +315,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             {!sprintFolded && (sprint.otherHeadings ?? 0) > 0 && (
               <p data-role="other-headings" title={otherHeadingsWords(sprint.otherHeadings ?? 0).title}>{otherHeadingsWords(sprint.otherHeadings ?? 0).text}</p>
             )}
+            {!sprintFolded && sprint.stagesDone !== undefined && sprint.stagesTotal !== undefined && sprint.stagesTotal > 0 && (
+              <p data-role="stages-count"><span data-role="stages-count-name">Stages</span>{' '}<span data-role="stages-count-figure" title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span></p>
+            )}
             {!sprintFolded && sprint.progress !== undefined && sprint.progress.length > 0 && (
               <ul data-role="progress">
                 {sprint.progress.map((row, i) => {

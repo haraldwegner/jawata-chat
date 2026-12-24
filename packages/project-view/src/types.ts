@@ -113,6 +113,10 @@ export interface Sprint {
   unread?: string[];
   /** The count of the plan's headings that are no stage, counted by the engine; absent reads as 0. */
   otherHeadings?: number;
+  /** The stages closed or released the engine counts, of the stages the plan names; absent reads as no count. */
+  stagesDone?: number;
+  /** The stages the plan names, as the engine counts them; absent reads as no count. */
+  stagesTotal?: number;
   /** The audits of an open or imported sprint; a closed sprint carries none. */
   audits?: AuditRow[];
   /** The progress rows of the sprint in the engine's order (deliverables, fixes, not placed, release); absent reads as none. */

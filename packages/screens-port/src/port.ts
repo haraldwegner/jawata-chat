@@ -9,6 +9,9 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 /** How a call crosses the line: answered at once, or a promise answered later and never on the interface thread. */
 export type CallKind = 'at-once' | 'promise';
 
+/** Who answers a call: the resident engine, the studio's own backend, or the host window and machine. */
+export type Owner = 'engine' | 'manager' | 'host';
+
 /** What the host can do for a screen. */
 export interface ScreensPort {
   /** What the knowledge store holds. */
@@ -45,6 +48,96 @@ export interface ScreensPort {
   version(): Promise<string>;
   /** Whether the host is light or dark now; the one call answered at once, so a screen draws the right colours first time. */
   theme(): 'light' | 'dark';
+  /** Whether the host has a startup problem to show before the page draws. */
+  startupProblem(): Promise<Json>;
+  /** The dashboard: the settings, the projects and the status of every service. */
+  getDashboard(): Promise<Json>;
+  /** Adds a project to a workspace. */
+  addProject(input: Json): Promise<Json>;
+  /** Moves a project to another workspace. */
+  setProjectWorkspace(input: Json): Promise<Json>;
+  /** Renames a workspace. */
+  renameWorkspace(input: Json): Promise<Json>;
+  /** Sets a workspace's heap ceiling, or clears it with null. */
+  setWorkspaceMaxHeap(workspaceName: string, maxHeapMb: number | null): Promise<Json>;
+  /** Names the folder a workspace keeps its plans in, or clears it with null. */
+  setWorkspacePlansFolder(workspaceName: string, folder: string | null): Promise<Json>;
+  /** Turns the debug agent on or off for a workspace. */
+  setWorkspaceDebuggable(workspaceName: string, debuggable: boolean): Promise<Json>;
+  /** Deletes a workspace and its projects. */
+  deleteWorkspace(workspaceName: string): Promise<Json>;
+  /** Renames a project. */
+  renameProject(input: Json): Promise<Json>;
+  /** Deletes one project. */
+  deleteProject(projectId: string): Promise<Json>;
+  /** Starts every project's service. */
+  startAllRuntimes(): Promise<Json>;
+  /** Stops every project's service. */
+  stopAllRuntimes(): Promise<Json>;
+  /** Stops and starts again every service. */
+  reloadAllRuntimes(): Promise<Json>;
+  /** Deletes every project. */
+  deleteAllProjects(): Promise<Json>;
+  /** Lists the projects a workspace file names. */
+  discoverWorkspaceProjects(workspaceFile: string): Promise<Json>;
+  /** Lists the Java projects found in a folder. */
+  scanFolderForProjects(folder: string): Promise<Json>;
+  /** Imports the selected projects into a workspace. */
+  importWorkspaceProjects(input: Json): Promise<Json>;
+  /** The engine's permission file: the allow, deny and environment lists. */
+  permissionsView(): Promise<Json>;
+  /** Writes the engine's permission lists. */
+  savePermissions(allow: string[], deny: string[], environment: string[], shellWithoutHooks: string): Promise<Json>;
+  /** Turns the start at login on or off. */
+  setAutostartOnBoot(enabled: boolean): Promise<Json>;
+  /** Looks again for the agents' configuration paths. */
+  redetectMcpClientPaths(): Promise<Json>;
+  /** Downloads the engine, or updates it to the newest release. */
+  downloadOrUpdateJawata(): Promise<Json>;
+  /** Starts one project's service. */
+  startRuntime(projectId: string): Promise<Json>;
+  /** Stops one project's service. */
+  stopRuntime(projectId: string): Promise<Json>;
+  /** The status of one project's service. */
+  getRuntimeStatus(projectId: string): Promise<Json>;
+  /** What services the installed engine offers. */
+  getServicesInventory(): Promise<Json>;
+  /** Deletes the log files. */
+  cleanLogs(): Promise<Json>;
+  /** Deletes the workspace data. */
+  cleanWorkspaces(): Promise<Json>;
+  /** Deletes the generated data. */
+  cleanGeneratedData(): Promise<Json>;
+  /** Runs the installed engine's service probe. */
+  probeServices(): Promise<Json>;
+  /** Writes the engine's configuration into the agents' files. */
+  deployToAgents(input: Json): Promise<Json>;
+  /** Writes the seat commands into the agents' files. */
+  deploySeats(): Promise<Json>;
+  /** What the quit prompt needs: the running services and whether the tray is on. */
+  getQuitPromptContext(): Promise<Json>;
+  /** Quits, hides to the tray, or stops the services and quits, as the person chose. */
+  performQuitAction(action: 'cancel' | 'hideToTray' | 'stopAndQuit' | 'quit'): Promise<Json>;
+  /** Whether each workspace can be read, as its last canary said. */
+  workspaceReadability(): Promise<Json>;
+  /** The Eclipse workspaces, running or not. */
+  eclipseWorkspaces(): Promise<Json>;
+  /** Stops listing one Eclipse workspace that is not running. */
+  forgetEclipseWorkspace(path: string): Promise<Json>;
+  /** The editor's colour theme as the editor left it, or null. */
+  editorTheme(): Promise<Json>;
+  /** The version each workspace's engine reports about itself. */
+  engineVersions(): Promise<Json>;
+  /** Starts a brain's own login; the browser opens and the person signs in. */
+  brainConnect(brain: string): Promise<Json>;
+  /** Stores every seat's shown choice under a name. */
+  seatConfigSave(name: string): Promise<Json>;
+  /** Stores a saved configuration's choices for the seats. */
+  seatConfigApply(name: string): Promise<Json>;
+  /** The editor workspaces that need updating, each with its projects. */
+  editorUpdatePrompts(): Promise<Json>;
+  /** Answers one editor workspace's question: update it, or not now. */
+  answerEditorUpdate(id: string, update: boolean): Promise<Json>;
 }
 
 /**
@@ -52,25 +145,85 @@ export interface ScreensPort {
  * here and not on the port, fails to compile.
  * @public a host outside this repository (Eclipse's Java side) reads it to know what it must answer at once
  */
-export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: CallKind } = {
-  knowledgeStatus: 'promise',
-  experienceVerb: 'promise',
-  updateSettings: 'promise',
-  resolutionStatus: 'promise',
-  fieldStatus: 'promise',
-  fieldSetSilence: 'promise',
-  seatsView: 'promise',
-  seatChange: 'promise',
-  workflowView: 'promise',
-  brainsStatus: 'promise',
-  brainProbe: 'promise',
-  conversationBrains: 'promise',
-  conversationModels: 'promise',
-  openDialog: 'promise',
-  saveDialog: 'promise',
-  version: 'promise',
-  theme: 'at-once',
+export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readonly kind: CallKind; readonly owner: Owner } } = {
+  knowledgeStatus: { kind: 'promise', owner: 'engine' },
+  experienceVerb: { kind: 'promise', owner: 'engine' },
+  updateSettings: { kind: 'promise', owner: 'manager' },
+  resolutionStatus: { kind: 'promise', owner: 'engine' },
+  fieldStatus: { kind: 'promise', owner: 'engine' },
+  fieldSetSilence: { kind: 'promise', owner: 'engine' },
+  seatsView: { kind: 'promise', owner: 'engine' },
+  seatChange: { kind: 'promise', owner: 'engine' },
+  workflowView: { kind: 'promise', owner: 'manager' },
+  brainsStatus: { kind: 'promise', owner: 'engine' },
+  brainProbe: { kind: 'promise', owner: 'engine' },
+  conversationBrains: { kind: 'promise', owner: 'engine' },
+  conversationModels: { kind: 'promise', owner: 'engine' },
+  openDialog: { kind: 'promise', owner: 'host' },
+  saveDialog: { kind: 'promise', owner: 'host' },
+  version: { kind: 'promise', owner: 'host' },
+  theme: { kind: 'at-once', owner: 'host' },
+  startupProblem: { kind: 'promise', owner: 'host' },
+  getDashboard: { kind: 'promise', owner: 'manager' },
+  addProject: { kind: 'promise', owner: 'manager' },
+  setProjectWorkspace: { kind: 'promise', owner: 'manager' },
+  renameWorkspace: { kind: 'promise', owner: 'manager' },
+  setWorkspaceMaxHeap: { kind: 'promise', owner: 'manager' },
+  setWorkspacePlansFolder: { kind: 'promise', owner: 'manager' },
+  setWorkspaceDebuggable: { kind: 'promise', owner: 'manager' },
+  deleteWorkspace: { kind: 'promise', owner: 'manager' },
+  renameProject: { kind: 'promise', owner: 'manager' },
+  deleteProject: { kind: 'promise', owner: 'manager' },
+  startAllRuntimes: { kind: 'promise', owner: 'manager' },
+  stopAllRuntimes: { kind: 'promise', owner: 'manager' },
+  reloadAllRuntimes: { kind: 'promise', owner: 'manager' },
+  deleteAllProjects: { kind: 'promise', owner: 'manager' },
+  discoverWorkspaceProjects: { kind: 'promise', owner: 'manager' },
+  scanFolderForProjects: { kind: 'promise', owner: 'manager' },
+  importWorkspaceProjects: { kind: 'promise', owner: 'manager' },
+  permissionsView: { kind: 'promise', owner: 'manager' },
+  savePermissions: { kind: 'promise', owner: 'manager' },
+  setAutostartOnBoot: { kind: 'promise', owner: 'host' },
+  redetectMcpClientPaths: { kind: 'promise', owner: 'manager' },
+  downloadOrUpdateJawata: { kind: 'promise', owner: 'manager' },
+  startRuntime: { kind: 'promise', owner: 'manager' },
+  stopRuntime: { kind: 'promise', owner: 'manager' },
+  getRuntimeStatus: { kind: 'promise', owner: 'manager' },
+  getServicesInventory: { kind: 'promise', owner: 'manager' },
+  cleanLogs: { kind: 'promise', owner: 'manager' },
+  cleanWorkspaces: { kind: 'promise', owner: 'manager' },
+  cleanGeneratedData: { kind: 'promise', owner: 'manager' },
+  probeServices: { kind: 'promise', owner: 'manager' },
+  deployToAgents: { kind: 'promise', owner: 'manager' },
+  deploySeats: { kind: 'promise', owner: 'manager' },
+  getQuitPromptContext: { kind: 'promise', owner: 'host' },
+  performQuitAction: { kind: 'promise', owner: 'host' },
+  workspaceReadability: { kind: 'promise', owner: 'manager' },
+  eclipseWorkspaces: { kind: 'promise', owner: 'manager' },
+  forgetEclipseWorkspace: { kind: 'promise', owner: 'manager' },
+  editorTheme: { kind: 'promise', owner: 'host' },
+  engineVersions: { kind: 'promise', owner: 'engine' },
+  brainConnect: { kind: 'promise', owner: 'engine' },
+  seatConfigSave: { kind: 'promise', owner: 'engine' },
+  seatConfigApply: { kind: 'promise', owner: 'engine' },
+  editorUpdatePrompts: { kind: 'promise', owner: 'manager' },
+  answerEditorUpdate: { kind: 'promise', owner: 'manager' },
 };
+
+/**
+ * The events a host sends the screens, each with the owner that fires it. The type requires every name listed, so an event added here
+ * without its owner, or an owner outside the three, fails to compile.
+ * @public a host outside this repository (Eclipse's Java side) reads it to know which events it must send, and from whom
+ */
+export const PORT_EVENTS = {
+  'jawata://settings-changed': { owner: 'manager' },
+  'jawata://editor-prompts-changed': { owner: 'manager' },
+  'jawata://quit-requested': { owner: 'host' },
+  'jawata://brain-login-failed': { owner: 'manager' },
+} as const satisfies Record<string, { readonly owner: Owner }>;
+
+/** The full name of an event the port sends. */
+export type PortEventName = keyof typeof PORT_EVENTS;
 
 /**
  * The style names a host sets on the page's root element to give the screens its theme: colours, accent, font and its size. The stylesheet

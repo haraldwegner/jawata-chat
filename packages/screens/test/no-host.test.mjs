@@ -49,8 +49,8 @@ test('the package depends on no host', () => {
 });
 
 test('every call of the port is classified, and only the theme is answered at once', () => {
-  assert.deepEqual(Object.entries(PORT_CALLS).filter(([, kind]) => kind === 'at-once').map(([name]) => name), ['theme']);
-  assert.equal(Object.keys(PORT_CALLS).length, 17, 'the 13 calls, the two file dialogs, the version and the theme');
+  assert.deepEqual(Object.entries(PORT_CALLS).filter(([, row]) => row.kind === 'at-once').map(([name]) => name), ['theme']);
+  assert.equal(Object.keys(PORT_CALLS).length, 62, 'the 57 calls of the studio, conversationBrains, the two file dialogs, the version and the theme');
 });
 
 test('every style name a host sets has a value of the screens\' own, for a host that sets none, and the stylesheet reads it', () => {

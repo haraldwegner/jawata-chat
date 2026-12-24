@@ -66,8 +66,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const [seenTold, setSeenTold] = useState<PlansFolderAnswer | null>(toldPlansFolder ?? null);
   if ((toldPlansFolder ?? null) !== seenTold) { setSeenTold(toldPlansFolder ?? null); setChosenFolder(toldPlansFolder ?? null); }
   if (chosenFolder !== null && snapshot.plansFolder !== null && samePlace(snapshot.plansFolder, chosenFolder.path)) { setChosenFolder(null); }
-  // The stage whose Remove stage was pressed and waits for its confirm, as `sprint/stage`; a new snapshot ends the question.
-  const [asking, setAsking] = useState<string | null>(null);
   // The key of the open pop-up menu of the page (the header's is `header`); a new snapshot closes it.
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   // The one open question of the page (one at a time) and its row: Confirm sends its command once, Cancel sends nothing; a new snapshot ends it.
@@ -83,7 +81,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const [drawn, setDrawn] = useState(snapshot);
   if (drawn !== snapshot) {
     setDrawn(snapshot);
-    setAsking(null);
     setQuestion(null);
     setOpenMenu(null);
   }
@@ -137,7 +134,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
 
       {marked >= 1 && (
         <div data-role="top-run">
-          <button type="button" data-role="run-marked" onClick={() => asks.ask(AT_TOP, runMarkedQuestion(marked))}>{`Run the marked stages (${marked})`}</button>
+          <button type="button" data-role="run-marked" onClick={() => asks.ask(AT_TOP, runMarkedQuestion(marked))}>{`Run the marked stages (${marked}) → chat`}</button>
           <Ask where={AT_TOP} asks={asks} />
         </div>
       )}
@@ -253,12 +250,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const phaseNames = sprint.phases.map(p => p.name);
         const looseStages = stagesSorted.filter(s => !phaseNames.includes(s.phase));
         const stageRow = (stage: Stage) => (
-          <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand} asks={asks}
+          <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
-            onAddAudit={canAddAudit ? where => addAudit(where, 'CHECKPOINT', stage.checkpoint) : undefined}
-            asking={asking === `${sprint.name}/${stage.id}`}
-            onAsk={() => setAsking(`${sprint.name}/${stage.id}`)}
-            onCancel={() => setAsking(null)} />
+            openMenu={openMenu} setOpenMenu={setOpenMenu} marked={marked}
+            onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} />
         );
         return (
           <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}
@@ -490,10 +485,6 @@ function signPhaseQuestion(sprint: string, documentStep: DocumentStepName): Ques
 }
 
 /** The question of Close plan on a plan under a stage: Confirm sends close_plan with the plan's id. */
-function closePlanQuestion(name: string, id: string): Question {
-  return { text: `Close plan ${name}?`, command: { name: 'close_plan', arguments: { plan: id } } };
-}
-
 /** The question of the top button Run the marked stages: Confirm sends run. */
 function runMarkedQuestion(marked: number): Question {
   return { text: `Run the marked stages (${marked})?`, command: { name: 'run' } };
@@ -672,36 +663,32 @@ function MarkBox({ role, stages, sprint, phase, onCommand }: {
   );
 }
 
-function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, asking, onAsk, onCancel }: {
+function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMenu, marked, onRunMarked }: {
   stage: Stage;
   sprint: string;
   onCommand: (command: PersonCommand) => void;
-  /** The page's open question and how this row asks one: a question of the stage is drawn in its row, one of a plan in that plan's row. */
-  asks: Asking;
   /** The stage of an imported sprint that is done: it reads imported, not seen run. */
   importedDone?: boolean;
-  /** Add audit from file for this stage's checkpoint, asked in the given row; drawn only when given and the stage has a checkpoint. */
-  onAddAudit?: (where: string) => void;
-  asking: boolean;
-  onAsk: () => void;
-  onCancel: () => void;
+  /** The page's open pop-up menu and how this row sets it: a right click on the row or its ⋯ button opens the row's menu. */
+  openMenu: string | null;
+  setOpenMenu: (key: string | null) => void;
+  /** The number of marked stages, the N of the run entry. */
+  marked: number;
+  /** What the top button does: asks, then sends run. */
+  onRunMarked: () => void;
 }) {
   const args = { sprint, stage: stage.id };
-  const inRow = `stage/${sprint}/${stage.id}`;
-  // the release entry's mouseover: the engine's reason for the release, then what the release entry means
-  const releaseTitle = [stage.release.reason, 'Whether this stage ends in a release of its own. A run stops before every release.'].filter(part => part !== '').join(' ');
+  const menuKey = `stage/${sprint}/${stage.id}`;
   return (
-    <li data-role="stage-row" data-stage-id={stage.id}>
+    <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
+      style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
+      onContextMenu={(e) => { e.preventDefault(); setOpenMenu(menuKey); }}>
       <span data-role="stage-id">{stage.id}</span>{' '}
       <span data-role="stage-title">{stage.title}</span>{' '}
       {typeof stage.noPlan === 'string' && stage.noPlan !== '' && <><span data-role="no-plan">{stage.noPlan}</span>{' '}</>}
       {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={`Ends in checkpoint ${stage.checkpoint}: audited before its release.`}>{`◆ ${stage.checkpoint}`}</span>}
       {stage.checkpoint !== '' && stage.audit && WARNING_STATES.includes(stage.audit.state) && <span data-role="checkpoint-audit" data-audit-state={stage.audit.state} data-warning="true" style={WARNING_STYLE}>{stage.audit.text}</span>}{' '}
-      <label title="Marked stages are worked, in order, when you press Run. The work stops at every step that is yours.">
-        <input type="checkbox" data-role="mark" checked={stage.mark}
-          onChange={() => onCommand({ name: stage.mark ? 'unmark' : 'mark', arguments: args })} />
-        mark
-      </label>{' '}
+      {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}{' '}
       <span data-role="bar" role="progressbar" aria-valuemin={0} aria-valuemax={stage.bar.entered} aria-valuenow={stage.bar.passed}
         title={`${stage.bar.passed} of ${stage.bar.entered} checks passed`}>
         <span data-role="bar-track" style={{ display: 'inline-block', width: '6em', height: '0.6em', border: '1px solid currentColor', verticalAlign: 'middle' }}>
@@ -711,30 +698,21 @@ function StageRow({ stage, sprint, onCommand, asks, importedDone, onAddAudit, as
       {importedDone && <span data-role="imported-not-seen-run" title="Read from the plan's files at import. jawata did not see these checks run.">imported, not seen run</span>}{' '}
       {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}{' '}
       {stage.release.row && <span data-role="release-mark" title="Ends in a release of its own.">⚑</span>}{' '}
-      <details data-role="row-menu">
-        <summary>⋯</summary>
-        {stage.release.row ? (
-          <button type="button" data-role="release-no" title={releaseTitle} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
+      <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
+        {stage.mark ? (
+          <button type="button" data-role="unmark-entry" title={`Takes the mark off ${stage.id}.`} onClick={() => onCommand({ name: 'unmark', arguments: args })}>Unmark</button>
         ) : (
-          <button type="button" data-role="release-yes" title={releaseTitle} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
+          <button type="button" data-role="mark-entry" title={`Marks ${stage.id} to be done. Marking only selects: nothing starts until you run the marked stages. The mark is kept in the engine's record of the plan, not in this view, so every editor shows the same mark.`} onClick={() => onCommand({ name: 'mark', arguments: args })}>Mark to be done</button>
         )}{' '}
-        {onAddAudit && stage.checkpoint !== '' && (
-          <><button type="button" data-role="add-audit-from-file" title={ADD_AUDIT_WORDS} onClick={() => onAddAudit(inRow)}>Add audit from file…</button>{' '}</>
-        )}
-        {asking ? (
-          <>
-            <button type="button" className="primary" data-role="confirm-remove-stage" onClick={() => { onCommand({ name: 'remove_stage', arguments: args }); onCancel(); }}>Confirm remove stage</button>{' '}
-            <button type="button" data-role="cancel-remove-stage" onClick={onCancel}>Cancel</button>
-          </>
+        {stage.mark && (
+          <button type="button" data-role="run-marked-entry" title={`Starts the work on the ${marked} marked stages, once, in the chat. A stage you mark while it runs joins that run. Asks once more before it does.`} onClick={onRunMarked}>{`Run the marked stages (${marked}) → chat`}</button>
+        )}{' '}
+        {stage.release.row ? (
+          <button type="button" data-role="release-no" title={`${stage.id} gets no release of its own: its work ships with the next release in the plan, and the row R${stage.id} goes.`} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
         ) : (
-          <button type="button" data-role="remove-stage" onClick={onAsk}>Remove stage</button>
+          <button type="button" data-role="release-yes" title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
         )}
-        {stage.plans.map(p => (
-          <button key={p.id} type="button" data-role="close-plan" onClick={() => asks.ask(`plan/${sprint}/${stage.id}/${p.id}`, closePlanQuestion(p.name, p.id))}>{`Close plan ${p.name}`}</button>
-        ))}
-      </details>
-      <Ask where={inRow} asks={asks} />
-      {stage.plans.map(p => <Ask key={p.id} where={`plan/${sprint}/${stage.id}/${p.id}`} asks={asks} />)}
+      </RowMenu>
     </li>
   );
 }

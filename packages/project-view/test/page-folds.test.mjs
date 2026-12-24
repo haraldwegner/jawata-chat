@@ -81,8 +81,8 @@ test('a sprint with two phases draws one element per phase, each holding its own
   const m = await mount(stubSource(snapshotWithPhases()).source);
   try {
     assert.equal(m.$$('[data-role="his-phase"]').length, 2);
-    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="mark"]').length, 2);
-    assert.equal(phaseEl(m, 'two').querySelectorAll('[data-role="mark"]').length, 3);
+    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="stage-row"]').length, 2);
+    assert.equal(phaseEl(m, 'two').querySelectorAll('[data-role="stage-row"]').length, 3);
   } finally { m.unmount(); }
 });
 
@@ -90,7 +90,7 @@ test('a sprint with one plan and no phases draws its stages directly under the s
   const m = await mount(stubSource(fixture('marked-two.json')).source);
   try {
     assert.equal(m.$$('[data-role="his-phase"]').length, 0);
-    assert.equal(m.$$('[data-role="mark"]').length, 5);
+    assert.equal(m.$$('[data-role="stage-row"]').length, 5);
   } finally { m.unmount(); }
 });
 
@@ -103,7 +103,7 @@ test('a sprint with deliverables and no stages draws the deliverables, no stage 
   const m = await mount(stubSource(snap).source);
   try {
     assert.deepEqual(m.$$('[data-role="deliverables"] li').map(li => li.textContent), ['first', 'second']);
-    assert.equal(m.$$('[data-sprint="28j"] [data-role="mark"]').length, 0);
+    assert.equal(m.$$('[data-sprint="28j"] [data-role="stage-row"]').length, 0);
     assert.equal(m.$$('[data-sprint="28j"] [data-role="run-marked"]').length, 0);
     assert.equal(m.$$('[data-sprint="28j"] [data-role="row-run-marked"]').length, 0);
   } finally { m.unmount(); }
@@ -113,10 +113,10 @@ test('the fold button of a phase hides that phase\'s stages, and a second click 
   const m = await mount(stubSource(snapshotWithPhases()).source);
   try {
     await m.click(phaseEl(m, 'one').querySelector('[data-role="fold-phase"]'));
-    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="mark"]').length, 0);
-    assert.equal(phaseEl(m, 'two').querySelectorAll('[data-role="mark"]').length, 3);
+    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="stage-row"]').length, 0);
+    assert.equal(phaseEl(m, 'two').querySelectorAll('[data-role="stage-row"]').length, 3);
     await m.click(phaseEl(m, 'one').querySelector('[data-role="fold-phase"]'));
-    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="mark"]').length, 2);
+    assert.equal(phaseEl(m, 'one').querySelectorAll('[data-role="stage-row"]').length, 2);
   } finally { m.unmount(); }
 });
 
@@ -124,9 +124,9 @@ test('the fold button of the sprint hides all its stage rows and phases, and a s
   const m = await mount(stubSource(snapshotWithPhases()).source);
   try {
     await m.click(m.$('[data-role="fold-sprint"]'));
-    assert.equal(m.$$('[data-role="mark"]').length, 0);
+    assert.equal(m.$$('[data-role="stage-row"]').length, 0);
     await m.click(m.$('[data-role="fold-sprint"]'));
-    assert.equal(m.$$('[data-role="mark"]').length, 5);
+    assert.equal(m.$$('[data-role="stage-row"]').length, 5);
   } finally { m.unmount(); }
 });
 
@@ -138,7 +138,7 @@ test('a new snapshot pushed to the page keeps a folded sprint folded', async () 
     state.snapshot = snapshotWithPhases({ '1': true });
     notify();
     await flush();
-    assert.equal(m.$$('[data-role="mark"]').length, 0);
+    assert.equal(m.$$('[data-role="stage-row"]').length, 0);
   } finally { m.unmount(); }
 });
 
@@ -189,7 +189,9 @@ test('the stage box still sends mark with the sprint and the stage', async () =>
   const { source, state } = stubSource(fixture('marked-two.json'));
   const m = await mount(source);
   try {
-    await m.click(m.$$('[data-role="mark"]')[1]);
+    const row = m.$('[data-role="stage-row"][data-stage-id="2"]');
+    await m.click(row.querySelector('[data-role="stage-more"]'));
+    await m.click(row.querySelector('[data-role="mark-entry"]'));
     assert.deepEqual(state.commands, [{ name: 'mark', arguments: { sprint: '28j', stage: '2' } }]);
   } finally { m.unmount(); }
 });

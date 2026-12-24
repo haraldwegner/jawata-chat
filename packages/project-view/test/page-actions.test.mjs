@@ -68,8 +68,8 @@ test('the mark box of a marked row sends unmark, and of an unmarked row sends ma
   const { source, state } = stubSource(fixture('marked-two.json'));
   const v = await mount(source);
   try {
-    await v.click(v.row('1').querySelector('[data-role="mark"]'));
-    await v.click(v.row('2').querySelector('[data-role="mark"]'));
+    await choose(v, '1', 'unmark-entry');
+    await choose(v, '2', 'mark-entry');
     assert.deepEqual(state.commands, [
       { name: 'unmark', arguments: { sprint: '28j', stage: '1' } },
       { name: 'mark', arguments: { sprint: '28j', stage: '2' } },
@@ -77,13 +77,20 @@ test('the mark box of a marked row sends unmark, and of an unmarked row sends ma
   } finally { v.unmount(); }
 });
 
+// a stage's menu: its ⋯ button, then the entry with the role
+// (the menu opens only when the entry is not drawn yet: a second choice on the same row keeps it open)
+const choose = async (v, id, role) => {
+  if (!v.row(id).querySelector(`[data-role="${role}"]`)) { await v.click(v.row(id).querySelector('[data-role="stage-more"]')); }
+  await v.click(v.row(id).querySelector(`[data-role="${role}"]`));
+};
+
 test('Gets a release sends release_yes and No release sends release_no, with that row sprint and stage', async () => {
   const { source, state } = stubSource(fixture('marked-two.json'));
   const v = await mount(source);
   try {
     // a stage shows the one release entry its state asks for: stage 2 Gets a release, stage 3 (with a release) No release
-    await v.click(v.row('2').querySelector('[data-role="release-yes"]'));
-    await v.click(v.row('3').querySelector('[data-role="release-no"]'));
+    await choose(v, '2', 'release-yes');
+    await choose(v, '3', 'release-no');
     assert.deepEqual(state.commands, [
       { name: 'release_yes', arguments: { sprint: '28j', stage: '2' } },
       { name: 'release_no', arguments: { sprint: '28j', stage: '3' } },
@@ -195,12 +202,12 @@ test('a new snapshot ends an open release question', async () => {
   } finally { v.unmount(); }
 });
 
-test('the top Run the marked stages (3) asks and sends the run command once with no prompt, and no row-run-marked is drawn on the page', async () => {
+test('the top Run the marked stages (3) → chat asks and sends the run command once with no prompt, and no row-run-marked is drawn on the page', async () => {
   const snapshot = fixture('marked-three.json');
   const { source, state } = stubSource(snapshot);
   const v = await mount(source);
   try {
-    await v.click(v.button('Run the marked stages (3)'));
+    await v.click(v.button('Run the marked stages (3) → chat'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'run' }], 'the top action sends the run command once');
     assert.deepEqual(state.prompts, [], 'the top action sends no prompt');
@@ -212,7 +219,7 @@ test('a refused run shows Refused with the reason from the engine', async () => 
   const { source } = stubSource(fixture('marked-three.json'), [{ ok: false, refused: 'the run is paused' }]);
   const v = await mount(source);
   try {
-    await v.click(v.button('Run the marked stages (3)'));
+    await v.click(v.button('Run the marked stages (3) → chat'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.match(v.text(), /Refused: the run is paused/);
   } finally { v.unmount(); }
@@ -437,9 +444,9 @@ test('a refused answer shows Refused with the reason, and a later accepted answe
   const { source } = stubSource(fixture('marked-two.json'), [{ ok: false, refused: 'only he may' }, { ok: true }]);
   const v = await mount(source);
   try {
-    await v.click(v.row('2').querySelector('[data-role="mark"]'));
+    await choose(v, '2', 'mark-entry');
     assert.match(v.text(), /Refused: only he may/);
-    await v.click(v.row('2').querySelector('[data-role="release-yes"]'));
+    await choose(v, '2', 'release-yes');
     assert.doesNotMatch(v.text(), /Refused: only he may/);
   } finally { v.unmount(); }
 });
@@ -448,7 +455,7 @@ test('a command that rejects shows The command could not be sent with the reason
   const { source } = stubSource(fixture('marked-two.json'), [new Error('the engine is gone')]);
   const v = await mount(source);
   try {
-    await v.click(v.row('2').querySelector('[data-role="mark"]'));
+    await choose(v, '2', 'mark-entry');
     assert.match(v.text(), /The command could not be sent: the engine is gone/);
   } finally { v.unmount(); }
 });
@@ -458,14 +465,14 @@ test('after a click the stage rows are unchanged until the engine news arrives a
   const { source, state, notify } = stubSource(snapshot);
   const v = await mount(source);
   try {
-    await v.click(v.row('2').querySelector('[data-role="mark"]'));
+    await choose(v, '2', 'mark-entry');
     assert.equal(state.commands.length, 1);
-    assert.equal(v.row('2').querySelector('[data-role="mark"]').checked, false, 'the row is not changed by the command answer');
+    assert.equal(v.row('2').getAttribute('data-marked'), null, 'the row is not changed by the command answer');
     const changed = structuredClone(snapshot);
     changed.sprints[0].stages[1].mark = true;
     state.snapshot = changed;
     notify();
     await flush();
-    assert.equal(v.row('2').querySelector('[data-role="mark"]').checked, true, 'after the news the page shows the new snapshot');
+    assert.equal(v.row('2').getAttribute('data-marked'), 'true', 'after the news the page shows the new snapshot');
   } finally { v.unmount(); }
 });

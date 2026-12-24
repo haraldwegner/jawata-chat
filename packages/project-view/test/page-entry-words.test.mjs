@@ -93,13 +93,6 @@ test("every work entry's mouseover is one plain sentence that says what happens 
     assertPlainSentence(button.getAttribute('title'), ENTRY_RELEASE, waiting);
   } finally { waitingView.dispose(); }
 
-  const marked = fixture('marked-two.json');
-  const markedView = await shown(marked);
-  try {
-    const entry = markedView.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]');
-    assert.ok(entry, 'the cut-into-phases entry of 28j is drawn');
-    assertPlainSentence(entry.getAttribute('title'), ENTRY_PHASES, marked);
-  } finally { markedView.dispose(); }
 });
 
 test('the import-existing button of an empty page carries the page\'s import sentence, not the IMPORT words of orderWords', async () => {
@@ -143,18 +136,6 @@ test('the Release… button of the waiting row of 28j stage 3 carries the page\'
   } finally { v.dispose(); }
 });
 
-test('the cut-into-phases entry of 28j carries its sentence whatever PHASES rows orderWords holds', async () => {
-  const snapshot = structuredClone(fixture('marked-two.json'));
-  snapshot.orderWords.PHASES = snapshot.orderWords.PHASES.filter(r => r.sprint !== '28j');
-  const v = await shown(snapshot);
-  try {
-    const entry = v.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]');
-    assert.ok(entry, 'the cut-into-phases entry of 28j is drawn');
-    assert.equal(entry.getAttribute('title'), ENTRY_PHASES);
-    assert.notEqual(entry.getAttribute('title'), PHASES_28J(fixture('marked-two.json')));
-  } finally { v.dispose(); }
-});
-
 test('the import-existing button carries the page\'s sentence, not the words of an order row, also when orderWords holds no IMPORT words', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   delete snapshot.orderWords.IMPORT;
@@ -179,7 +160,6 @@ test('with no orderWords key the page still accepts the snapshot and the four en
     const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
     assert.ok(button, 'the Release… button is in the row');
     assert.equal(button.getAttribute('title'), ENTRY_RELEASE);
-    assert.equal(v.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]').getAttribute('title'), ENTRY_PHASES);
   } finally { v.dispose(); }
 });
 
@@ -265,12 +245,10 @@ const CONTROLS = [
     s.waitingForYou = [{ kind: 'approvePlan', sprint: s.sprints[0].name }];
     return s;
   }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
-  ['P12 the sprint mark box', () => fixture('marked-two.json'), {}, '[data-role="mark-sprint"]', `Marks every stage of this sprint, or takes the marks off. ${MARKS}`],
   ['P12 the phase mark box', withPhases, {}, '[data-role="mark-phase"]', `Marks every stage of this phase, or takes the marks off. ${MARKS}`],
   ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
   ['P21 the found Import', importedState, {}, '[data-role="found-sprint"] [data-role="import-sprint"]', 'Brings this sprint into the record from its files. You are asked first.'],
   ['P21 the found Close sprint', importedState, {}, '[data-role="found-sprint"] [data-role="close-found-sprint"]', 'Closes this sprint without bringing it into the record. You are asked first.'],
-  ['P24 Sign off import', importedState, {}, '[data-sprint="28h"] [data-role="sign-import-sprint"]', 'Signs the imported audits of this sprint as yours, so that they count. You are asked first.'],
 ];
 
 for (const [name, build, props, selector, words] of CONTROLS) {

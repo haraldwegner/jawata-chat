@@ -350,67 +350,6 @@ test('a new snapshot ends an open found-sprint question', async () => {
   } finally { v.unmount(); }
 });
 
-test('Close sprint on the open 28i is in the sprint ⋯ with its mouseover, not in the head (P11): one click sends nothing, Confirm sends close_sprint once', async () => {
-  const { source, state } = stubSource(importedState());
-  const v = await mount(source);
-  try {
-    const head = sprintOf(v, '28i').querySelector('[data-role="sprint-head"]');
-    assert.equal([...head.children].some(c => c.matches('[data-role="close-sprint"]')), false, 'the head holds no Close sprint of its own');
-    const menu = sprintOf(v, '28i').querySelector('[data-role="sprint-menu"]');
-    assert.ok(menu, 'the open sprint draws its ⋯');
-    const close = menu.querySelector('[data-role="close-sprint"]');
-    assert.ok(close, 'the ⋯ holds Close sprint');
-    assert.equal(close.getAttribute('title'), 'Closes this sprint: it is greyed out and takes no more work. You are asked first.');
-    await v.click(close);
-    assert.deepEqual(state.commands, []);
-    assert.equal(questionOf(v), 'Close 28i?');
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'close_sprint', arguments: { sprint: '28i' } }]);
-  } finally { v.unmount(); }
-});
-
-test('the imported 28h draws the sprint ⋯ with Close sprint and without Cut this sprint into phases…; its click asks Close 28h? (P11)', async () => {
-  const { source, state } = stubSource(importedState());
-  const v = await mount(source);
-  try {
-    const sprint = sprintOf(v, '28h');
-    assert.equal(sprint.getAttribute('data-standing'), 'imported');
-    assert.equal([...sprint.querySelector('[data-role="sprint-head"]').children].some(c => c.matches('[data-role="close-sprint"]')), false, 'no Close sprint directly in the head');
-    const menu = sprint.querySelector('[data-role="sprint-menu"]');
-    assert.ok(menu, 'the imported sprint draws its ⋯');
-    assert.ok(menu.querySelector('[data-role="menu-cut-phases"]') === null, 'no cut into phases for an imported sprint');
-    await v.click(menu.querySelector('[data-role="close-sprint"]'));
-    assert.equal(questionOf(v), 'Close 28h?');
-    assert.deepEqual(state.commands, []);
-  } finally { v.unmount(); }
-});
-
-test('Sign off import of 28h reads the exact question, Cancel sends nothing, Confirm sends sign_import once', async () => {
-  const { source, state } = stubSource(importedState());
-  const v = await mount(source);
-  try {
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    assert.equal(questionOf(v), 'Sign off the import of 28h? It signs: R1-spec-audit.md (round 1, signed off), R2-spec-audit.md (round 2, refused).');
-    assert.deepEqual(state.commands, []);
-    await v.click(v.$('[data-role="cancel-question"]'));
-    assert.deepEqual(state.commands, []);
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'sign_import', arguments: { sprint: '28h' } }]);
-  } finally { v.unmount(); }
-});
-
-test('the sign-off question of an imported sprint with no waiting audit reads No audit is waiting for it', async () => {
-  const snapshot = importedState();
-  snapshot.sprints.find(s => s.name === '28h').audits = [];
-  const { source } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    assert.equal(questionOf(v), 'Sign off the import of 28h? No audit is waiting for it.');
-  } finally { v.unmount(); }
-});
-
 test('Add audit from file on 28h opens the question, the click sends nothing, Confirm sends round 3 once', async () => {
   const snapshot = importedState();
   const { source, state } = stubSource(snapshot);

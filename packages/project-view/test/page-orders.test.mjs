@@ -128,15 +128,6 @@ test('Release from the Waiting-for-you row opens the release question and Confir
   });
 });
 
-test('Cut this sprint into phases opens the question and Confirm sends give_order PHASES for the sprint', async () => {
-  await checkEntry({
-    snapshot: fixture('marked-two.json'),
-    open: m => m.$('[data-role="menu-cut-phases"]'),
-    question: 'Cut sprint 28j into phases?',
-    command: { name: 'give_order', arguments: { kind: 'PHASES', subject: '28j' } },
-  });
-});
-
 test('the empty page draws no Start a sprint and no Set up this project button', async () => {
   const m = await mount(stubSource(fixture('empty.json')).source);
   try {
@@ -168,21 +159,20 @@ test('the empty page Import entry with no IMPORT words in orderWords still shows
   } finally { m.unmount(); }
 });
 
-test('a closed sprint has no sprint ⋯ menu; an open one and an imported one have it (P11)', async () => {
+test('a closed sprint draws no section; an open one and an imported one draw their sprint ⋯ (P11)', async () => {
   const snap = fixture('marked-two.json');
+  const name = snap.sprints[0].name;
   snap.sprints[0].standing = 'closed';
   const m = await mount(stubSource(snap).source);
   try {
-    assert.equal(m.$$('[data-role="sprint-menu"]').length, 0);
+    assert.ok(m.$(`[data-role="sprint"][data-sprint="${name}"]`) === null, 'a closed sprint draws no section');
   } finally { m.unmount(); }
   for (const standing of ['open', 'imported']) {
     const s = fixture('marked-two.json');
     s.sprints[0].standing = standing;
     const n = await mount(stubSource(s).source);
     try {
-      assert.equal(n.$$('[data-role="sprint-menu"]').length, 1, `a ${standing} sprint draws its ⋯`);
-      assert.ok(n.$('[data-role="sprint-menu"] [data-role="close-sprint"]'), `its ⋯ holds Close sprint (${standing})`);
-      assert.equal(n.$$('[data-role="menu-cut-phases"]').length, standing === 'open' ? 1 : 0, `cut into phases only for an open sprint (${standing})`);
+      assert.ok(n.$(`[data-role="sprint"][data-sprint="${name}"] [data-role="sprint-more"]`), `a ${standing} sprint draws its ⋯`);
     } finally { n.unmount(); }
   }
 });

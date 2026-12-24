@@ -98,8 +98,6 @@ const QUESTIONS = '[data-role="question"], [data-role="release-question"]';
 /** Each question the page asks: its name, the button that opens it, and the words it asks with. */
 const ASKED = [
   ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off the spec of 28j?'],
-  ['Close sprint, in the sprint ⋯', v => v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close 28j?'],
-  ['Sign off import', v => v.sprint('28h').querySelector('[data-role="sign-import-sprint"]'), 'Sign off the import of 28h?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
   ['Add audit from file… on the SPEC step', v => v.phase('28j', 'SPEC').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
   ['Import of a found sprint', v => v.$('[data-role="import-sprint"]'), 'Import 28k?'],
@@ -142,7 +140,7 @@ test('the page draws no Approve plan in a sprint head and no header menu with Re
 test('one question is open at a time: asking in another row moves it there', async () => {
   const v = await shown(everythingAsks());
   try {
-    await v.click(v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'));
+    await v.click(v.$('[data-role="run-marked"]'));
     await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
     const open = v.$$('[data-role="question"]');
     assert.equal(open.length, 1, 'one question');

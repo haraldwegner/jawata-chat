@@ -187,7 +187,7 @@ test('the sprints are drawn by name ascending, the found sprints too, numericall
   try {
     const names = v.$$('[data-role="sprint"]').map(s => s.getAttribute('data-sprint'));
     assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), 'sprints drawn by name');
-    assert.deepEqual(names, ['28g', '28h', '28i'], 'the fixture sprints 28g, 28h, 28i');
+    assert.deepEqual(names, ['28h', '28i'], 'the drawn fixture sprints 28h, 28i (the closed 28g is not drawn)');
   } finally { v.dispose(); }
   assert.equal(JSON.stringify(snapshot), before, 'the input snapshot is not mutated');
 

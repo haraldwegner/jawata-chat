@@ -155,7 +155,8 @@ test('a click on the box of the sprint with no stage marked sends one mark comma
   const { source, state } = stubSource(snapshotWithPhases({ '1': false, '2': false, '3': false, '4': false, '5': false }));
   const m = await mount(source);
   try {
-    await m.click(m.$('[data-role="mark-sprint"]'));
+    await m.click(m.$('[data-role="sprint-more"]'));
+    await m.click(m.$('[data-role="mark-sprint-entry"]'));
     assert.deepEqual(state.commands, [{ name: 'mark', arguments: { sprint: '28j' } }]);
   } finally { m.unmount(); }
 });
@@ -165,10 +166,7 @@ test('with every stage of phase one marked, its box is checked, the sprint box i
   const m = await mount(source);
   try {
     const one = phaseEl(m, 'one').querySelector('[data-role="mark-phase"]');
-    const all = m.$('[data-role="mark-sprint"]');
     assert.equal(one.checked, true);
-    assert.equal(all.checked, false);
-    assert.equal(all.indeterminate, true);
     await m.click(one);
     assert.deepEqual(state.commands, [{ name: 'unmark', arguments: { sprint: '28j', phase: 'one' } }]);
   } finally { m.unmount(); }
@@ -178,9 +176,8 @@ test('with every stage marked, the sprint box is checked and a click sends unmar
   const { source, state } = stubSource(snapshotWithPhases({ '1': true, '2': true, '3': true, '4': true, '5': true }));
   const m = await mount(source);
   try {
-    const all = m.$('[data-role="mark-sprint"]');
-    assert.equal(all.checked, true);
-    await m.click(all);
+    await m.click(m.$('[data-role="sprint-more"]'));
+    await m.click(m.$('[data-role="unmark-sprint-entry"]'));
     assert.deepEqual(state.commands, [{ name: 'unmark', arguments: { sprint: '28j' } }]);
   } finally { m.unmount(); }
 });

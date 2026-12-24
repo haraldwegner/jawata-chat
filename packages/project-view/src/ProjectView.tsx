@@ -10,7 +10,6 @@ const ADD_AUDIT_WORDS = 'Takes in an audit that was written elsewhere: you choos
 const RELEASE_SENTENCE = 'Asks main to release the stage that is ready; you are asked first.';
 const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
-const PHASES_WORDS = 'Asks main to cut this sprint into phases with you, entering only the phases you agree to and placing the stages in them; you are asked first.';
 
 /** True when a refusal of the plans-folder move waits for jawata's next start: a run exists, or an order is in work. */
 function waitsForNextStart(refusal: string): boolean {
@@ -227,7 +226,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         </div>
       )}
 
-      {byName(snapshot.sprints).map(sprint => {
+      {byName(snapshot.sprints).filter(s => (s.standing ?? 'open') !== 'closed').map(sprint => {
         const standing = sprint.standing ?? 'open';
         const closed = standing === 'closed';
         const unread = sprint.unread ?? [];
@@ -256,9 +255,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} />
         );
         return (
-          <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}
-            style={closed ? { opacity: 0.5 } : undefined}>
-            <div data-role="sprint-head">
+          <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}>
+            <div data-role="sprint-head" onContextMenu={e => { e.preventDefault(); setOpenMenu(inHead); }}>
               <h2>{sprint.name}</h2>
               {sprint.whole && (
                 <span data-role="sprint-whole">
@@ -269,23 +267,16 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               {hasShape && (
                 <button type="button" data-role="fold-sprint" aria-expanded={!sprintFolded} onClick={() => toggleFold(sprintKey)}>{sprintFolded ? '▸' : '▾'}</button>
               )}
-              {!closed && sprint.stages.length > 0 && (
-                <MarkBox role="mark-sprint" stages={sprint.stages} sprint={sprint.name} onCommand={onCommand} />
-              )}
-              {standing === 'imported' && (
-                <button type="button" data-role="sign-import-sprint" title="Signs the imported audits of this sprint as yours, so that they count. You are asked first." onClick={() => asks.ask(inHead, signOffQuestion(sprint))}>Sign off import</button>
-              )}
-              {(standing === 'open' || standing === 'imported') && (
-                <details data-role="sprint-menu">
-                  <summary>⋯</summary>
-                  <button type="button" data-role="close-sprint" title="Closes this sprint: it is greyed out and takes no more work. You are asked first."
-                    onClick={() => asks.ask(inHead, closeQuestion(sprint.name))}>Close sprint</button>
-                  {standing === 'open' && (
-                    <button type="button" data-role="menu-cut-phases" title={PHASES_WORDS}
-                      onClick={() => asks.ask(inHead, { text: `Cut sprint ${sprint.name} into phases?`, command: { name: 'give_order', arguments: { kind: 'PHASES', subject: sprint.name } } })}>Cut this sprint into phases…</button>
-                  )}
-                </details>
-              )}
+              <RowMenu menuKey={inHead} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="sprint-more" moreTitle="The sprint's menu: marking its open stages to be done." menuRole="sprint-menu">
+                {sprint.stages.some(s => !s.mark) && (
+                  <button type="button" data-role="mark-sprint-entry" title={`Marks every open stage of ${sprint.name} to be done. Marking only selects: nothing starts until you run the marked stages. The mark is kept in the engine's record of the plan, not in this view, so every editor shows the same mark.`}
+                    onClick={() => onCommand({ name: 'mark', arguments: { sprint: sprint.name } })}>Mark the whole sprint to be done</button>
+                )}
+                {sprint.stages.length > 0 && sprint.stages.every(s => s.mark) && (
+                  <button type="button" data-role="unmark-sprint-entry" title="Takes every mark off this sprint's stages."
+                    onClick={() => onCommand({ name: 'unmark', arguments: { sprint: sprint.name } })}>Unmark the sprint</button>
+                )}
+              </RowMenu>
               <Ask where={inHead} asks={asks} />
             </div>
             {!sprintFolded && sprint.progress !== undefined && sprint.progress.length > 0 && (
@@ -373,17 +364,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           </section>
         );
       })}
-
-      {snapshot.closed.length > 0 && (
-        <section data-role="closed">
-          <h3>Closed</h3>
-          <ul>
-            {snapshot.closed.map(c => (
-              <li key={`${c.sprint}/${c.stage}`} data-role="closed-row">{`${c.sprint} ${c.stage}`}</li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {snapshot.notInTheRecordYet.count >= 1 && (
         <details data-role="not-in-record">
@@ -488,16 +468,6 @@ function signPhaseQuestion(sprint: string, documentStep: DocumentStepName): Ques
 /** The question of the top button Run the marked stages: Confirm sends run. */
 function runMarkedQuestion(marked: number): Question {
   return { text: `Run the marked stages (${marked})?`, command: { name: 'run' } };
-}
-
-/** The sign-off question of an imported sprint: it lists the audits of that sprint still waiting for the sign-off. */
-function signOffQuestion(sprint: Sprint): Question {
-  const waiting = (sprint.audits ?? []).filter(a => a.awaitsSignature);
-  const listed = waiting.map(a => `${lastSegment(a.file ?? '')} (round ${a.round}, ${verdictWord(a.verdict)})`);
-  const text = listed.length === 0
-    ? `Sign off the import of ${sprint.name}? No audit is waiting for it.`
-    : `Sign off the import of ${sprint.name}? It signs: ${listed.join(', ')}.`;
-  return { text, command: { name: 'sign_import', arguments: { sprint: sprint.name } } };
 }
 
 /**

@@ -121,15 +121,14 @@ test('the waiting section comes before the first sprint section on marked-two wi
   } finally { view.unmount(); }
 });
 
-test('the closed section and the not-in-record section come after the sprints', async () => {
+test('no closed section is drawn, and the not-in-record section comes after the sprints', async () => {
   const snapshot = fixture('release-waiting.json');
   const { source } = stubSource(snapshot);
   const view = await mount(source);
   try {
     const lastSprint = view.$$('[data-role="sprint"]').at(-1);
-    const closed = view.$('[data-role="closed"]');
-    assert.ok(lastSprint && closed, 'the last sprint and the closed section are drawn');
-    assert.ok(lastSprint.compareDocumentPosition(closed) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the closed section comes after the sprints');
+    assert.ok(lastSprint, 'the last sprint is drawn');
+    assert.ok(view.$('[data-role="closed"]') === null, 'no closed section is drawn');
     const notInRecord = view.$('[data-role="not-in-record"]');
     if (notInRecord) {
       assert.ok(lastSprint.compareDocumentPosition(notInRecord) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the not-in-record section comes after the sprints');

@@ -174,22 +174,18 @@ test('a not-in-the-record count of 0 has no such line', async () => {
   } finally { none.dispose(); }
 });
 
-test('the import-found sprints: the closed 28g is greyed and holds no button, 28h has Close sprint, Sign off import and Add audit from file…, 28i has Close sprint and Add audit from file… and no Sign off import', async () => {
+test('the import-found sprints: the closed 28g is not drawn, 28h has Add audit from file… and no Sign off import, 28i has Add audit from file… and no Sign off import', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(createElement(ProjectView, { snapshot: importedState(), onCommand() {}, onOpen() {}, onChooseFile: async () => null })); });
   const v = { $: (s) => container.querySelector(s), dispose: () => { act(() => root.unmount()); container.remove(); } };
   try {
-    const closed = v.$('[data-role="sprint"][data-sprint="28g"]');
-    assert.equal(closed.getAttribute('data-standing'), 'closed');
-    assert.ok(Number(closed.style.opacity) < 1, 'the closed sprint is greyed');
-    assert.equal(closed.querySelectorAll('button:not([data-role="fold-sprint"]):not([data-role="fold-documents"])').length, 0, 'no action button; the fold toggles are drawn on every sprint');
+    assert.ok(v.$('[data-role="sprint"][data-sprint="28g"]') === null, 'the closed 28g is not drawn');
     const imported = v.$('[data-role="sprint"][data-sprint="28h"]');
-    for (const role of ['sign-import-sprint', 'add-audit-from-file']) { assert.ok(imported.querySelector(`[data-role="${role}"]`), `28h has ${role}`); }
-    assert.ok(imported.querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close sprint is in the sprint ⋯ of 28h');
+    assert.ok(imported.querySelector('[data-role="add-audit-from-file"]'), '28h has add-audit-from-file');
+    assert.ok(imported.querySelector('[data-role="sign-import-sprint"]') === null, '28h has no Sign off import');
     const open = v.$('[data-role="sprint"][data-sprint="28i"]');
-    assert.ok(open.querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close sprint is in the sprint ⋯ of 28i');
     assert.ok(open.querySelector('[data-role="add-audit-from-file"]'));
     assert.equal(open.querySelector('[data-role="sign-import-sprint"]'), null);
   } finally { v.dispose(); }

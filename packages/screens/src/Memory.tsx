@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactElement } from 'react';
 import { ACTIONS, memoryView, summarize } from './memory-model.js';
 import type { MemoryStatus, StoreAction } from './memory-model.js';
-import type { Json } from './port.js';
+import type { Json } from '@jawata/screens-port';
 import type { ScreenProps } from './screen.js';
 
 /** One row of a curation list, as the store's list verb answers it. */

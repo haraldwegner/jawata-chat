@@ -1,4 +1,4 @@
-import type { ScreensPort } from './port.js';
+import type { ScreensPort } from '@jawata/screens-port';
 
 /** What a host can ask of a mounted screen. */
 export interface ScreenHandle {

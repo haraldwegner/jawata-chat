@@ -1,5 +1,5 @@
-export { HOST_VARIABLES, PORT_CALLS } from './port.js';
-export type { CallKind, Json, ScreensPort } from './port.js';
+export { HOST_VARIABLES, PORT_CALLS } from '@jawata/screens-port';
+export type { CallKind, Json, ScreensPort } from '@jawata/screens-port';
 export { mountScreen } from './mount.js';
 export type { ScreenHandle } from './screen.js';
 export { reportingView, WORTH_REPORTING_AT } from './reporting-model.js';

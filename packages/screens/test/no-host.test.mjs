@@ -30,8 +30,8 @@ test('control: the check names a file that reaches a host', () => {
   assert.deepEqual(reachHost(planted), ['a.ts', 'b.ts']);
 });
 
-test('the package imports nothing but React and its own files', () => {
-  assert.deepEqual([...importsOf(sources)].filter(name => name !== 'react' && name !== 'react-dom/client'), []);
+test('the package imports nothing but React, the port package and its own files', () => {
+  assert.deepEqual([...importsOf(sources)].filter(name => name !== 'react' && name !== 'react-dom/client' && name !== '@jawata/screens-port'), []);
 });
 
 test('control: the import check names a module imported statically or dynamically, and not a string that merely says import', () => {

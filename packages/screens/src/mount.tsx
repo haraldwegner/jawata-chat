@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import type { FunctionComponent } from 'react';
-import type { ScreensPort } from './port.js';
+import type { ScreensPort } from '@jawata/screens-port';
 import { Memory } from './Memory.js';
 import { Reporting } from './Reporting.js';
 import { Seats } from './Seats.js';

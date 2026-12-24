@@ -6,7 +6,7 @@ import {
 } from './seats-model.js';
 import type { BrainStatus, ConversationBrain, ProbeResult, SeatRow, SeatsState } from './seats-model.js';
 import type { ScreenProps } from './screen.js';
-import type { Json } from './port.js';
+import type { Json } from '@jawata/screens-port';
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 

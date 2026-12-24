@@ -167,7 +167,7 @@ function isRefreshState(v: unknown): boolean {
 function isOrderWords(v: unknown): boolean {
   if (v === undefined) { return true; }
   if (!isRecord(v)) { return false; }
-  for (const key of ['IMPORT', 'STARTUP_DOCUMENT', 'RELEASE', 'REFRESH'] as const) {
+  for (const key of ['IMPORT', 'STARTUP_DOCUMENT', 'RELEASE', 'REFRESH', 'SETUP'] as const) {
     if (v[key] !== undefined && !isText(v[key])) { return false; }
   }
   if (v.PHASES !== undefined && !(Array.isArray(v.PHASES) && v.PHASES.every(r => isRecord(r) && isText(r.sprint) && isText(r.words)))) { return false; }

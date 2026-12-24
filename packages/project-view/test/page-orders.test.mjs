@@ -1,5 +1,5 @@
 // The page's work entries give an order: a click opens one question and sends nothing, Confirm sends the one give_order command, Cancel
-// sends nothing; nothing is ever passed to the prompt channel. The empty page keeps two of its buttons; a work entry's mouseover shows
+// sends nothing; nothing is ever passed to the prompt channel. The empty page keeps its start buttons after the set-up button; a work entry's mouseover shows
 // the words of the newest order of its kind; a sprint not open has no cut-into-phases menu.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
@@ -145,11 +145,10 @@ test('Release from the Waiting-for-you row opens the release question and Confir
   } finally { n.unmount(); }
 });
 
-test('the empty page draws no Start a sprint and no Set up this project button', async () => {
+test('the empty page draws no Start a sprint button', async () => {
   const m = await mount(stubSource(fixture('empty.json')).source);
   try {
     assert.equal(m.$$('button').filter(b => b.textContent === 'Start a sprint').length, 0);
-    assert.equal(m.$$('button').filter(b => b.textContent === 'Set up this project').length, 0);
   } finally { m.unmount(); }
 });
 

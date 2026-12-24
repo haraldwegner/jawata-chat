@@ -80,11 +80,12 @@ interface OrderWords {
   IMPORT?: string;
   STARTUP_DOCUMENT?: string;
   RELEASE?: string;
+  SETUP?: string;
   PHASES?: { sprint: string; words: string }[];
 }
 
 /** The kinds of order the person may give (the engine's Order.Kind). */
-export type OrderKind = 'RELEASE' | 'IMPORT' | 'STARTUP_DOCUMENT' | 'PHASES' | 'DECISION' | 'REFRESH';
+export type OrderKind = 'RELEASE' | 'IMPORT' | 'STARTUP_DOCUMENT' | 'PHASES' | 'DECISION' | 'REFRESH' | 'SETUP';
 
 /** How far an order has got (the engine's Order.State). */
 type OrderState = 'WAITING' | 'OPEN' | 'USED' | 'ENDED';

@@ -87,17 +87,17 @@ test('an empty record shows the empty start, and no top action and no stage row'
   const v = await shown(snapshot);
   try {
     assert.match(v.$('[data-role="empty-start"]').textContent, /No sprints yet\./);
-    assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Import existing sprints…');
+    assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Set up this project → chat');
     assert.equal(v.$('[data-role="run-marked"]'), null);
     assert.equal(v.$$('[data-role="stage-row"]').length, 0);
   } finally { v.dispose(); }
 });
 
-test('the empty page draws Import existing sprints… and New start-up document', async () => {
+test('the empty page draws Set up this project → chat, Import existing sprints… and New start-up document, in that order', async () => {
   const v = await shown(fixture('empty.json'));
   try {
     const labels = v.$$('[data-role="empty-start"] button').map(b => b.textContent);
-    assert.deepEqual(labels, ['Import existing sprints…', 'New start-up document']);
+    assert.deepEqual(labels, ['Set up this project → chat', 'Import existing sprints…', 'New start-up document']);
     assert.ok(v.$('[data-role="import-existing"]'));
     assert.ok(v.$('[data-role="new-startup-document"]'));
   } finally { v.dispose(); }

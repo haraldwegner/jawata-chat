@@ -8,6 +8,7 @@ const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with
 const DOCUMENT_ROWS: readonly string[] = ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN'];
 const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
+const SETUP_WORDS = 'Asks jawata in the chat to establish what this project is: its stack, its build, its source folders and the command that says it is green. It writes jawata-project.md at the project\'s root. Sends the /setup command to the chat; nothing here changes until that is done.';
 
 /** The words of a count of headings that are no stage: the text drawn, and the mouseover. */
 function otherHeadingsWords(count: number): { text: string; title: string } {
@@ -255,6 +256,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
       {empty && (
         <div data-role="empty-start">
           No sprints yet.
+          <button type="button" data-role="set-up-project" title={SETUP_WORDS}
+            onClick={() => asks.ask(AT_EMPTY, { text: 'Set up this project?', command: { name: 'give_order', arguments: { kind: 'SETUP', subject: '' } } })}>Set up this project → chat</button>
+          <p data-role="set-up-says">Says what the project is and how it is built, once.</p>
           <button type="button" data-role="import-existing" title={IMPORT_WORDS} onClick={() => asks.ask(AT_EMPTY, importQuestion)}>Import existing sprints…</button>{' '}
           <button type="button" data-role="new-startup-document" title={STARTUP_WORDS}
             onClick={() => asks.ask(AT_EMPTY, { text: 'Write a new start-up document?', command: { name: 'give_order', arguments: { kind: 'STARTUP_DOCUMENT', subject: '' } } })}>New start-up document</button>
@@ -629,6 +633,7 @@ const ORDER_KIND_WORDS: Record<OrderRow['kind'], string> = {
   PHASES: 'Cut a sprint into phases',
   DECISION: 'Carry out your decision',
   REFRESH: 'Refresh the project status',
+  SETUP: 'Set up this project',
 };
 
 /** The last non-empty segment of a path, split on "/" and on "\". */

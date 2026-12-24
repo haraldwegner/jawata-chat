@@ -247,8 +247,6 @@ const CONTROLS = [
   }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
   ['P12 the phase mark box', withPhases, {}, '[data-role="mark-phase"]', `Marks every stage of this phase, or takes the marks off. ${MARKS}`],
   ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
-  ['P21 the found Import', importedState, {}, '[data-role="found-sprint"] [data-role="import-sprint"]', 'Brings this sprint into the record from its files. You are asked first.'],
-  ['P21 the found Close sprint', importedState, {}, '[data-role="found-sprint"] [data-role="close-found-sprint"]', 'Closes this sprint without bringing it into the record. You are asked first.'],
 ];
 
 for (const [name, build, props, selector, words] of CONTROLS) {

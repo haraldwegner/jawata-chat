@@ -100,8 +100,6 @@ const ASKED = [
   ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off the spec of 28j?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
   ['Add audit from file… on the SPEC step', v => v.phase('28j', 'SPEC').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
-  ['Import of a found sprint', v => v.$('[data-role="import-sprint"]'), 'Import 28k?'],
-  ['Close sprint of a found sprint', v => v.$('[data-role="close-found-sprint"]'), 'Close 28k?'],
   ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off the spec of 28j?'],
   ['Approve plan in a waiting row', v => v.$('[data-role="waiting-approve-plan"]'), 'Approve the plan of 28j?'],
   ['Release… in a waiting row', v => v.waiting('ready to release').querySelector('button'), 'Release 28j 1?'],

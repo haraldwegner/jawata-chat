@@ -302,6 +302,7 @@ test('Import on a found sprint opens Import 28k? and sends nothing; Cancel sends
   const { source, state } = stubSource(importFound());
   const v = await mount(source);
   try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="found-more"]'));
     await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
     assert.equal(questionOf(v), 'Import 28k?');
     assert.deepEqual(state.commands, [], 'the click sends nothing');
@@ -315,6 +316,7 @@ test('Confirm on Import 28k sends import_sprint once and ends the question', asy
   const { source, state } = stubSource(importFound());
   const v = await mount(source);
   try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="found-more"]'));
     await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'import_sprint', arguments: { sprint: '28k' } }]);
@@ -322,25 +324,11 @@ test('Confirm on Import 28k sends import_sprint once and ends the question', asy
   } finally { v.unmount(); }
 });
 
-test('Close sprint on a found sprint opens Close 28k?, Cancel sends nothing, Confirm sends close_sprint once', async () => {
-  const { source, state } = stubSource(importFound());
-  const v = await mount(source);
-  try {
-    await v.click(foundRow(v, '28k').querySelector('[data-role="close-found-sprint"]'));
-    assert.equal(questionOf(v), 'Close 28k?');
-    assert.deepEqual(state.commands, []);
-    await v.click(v.$('[data-role="cancel-question"]'));
-    assert.deepEqual(state.commands, []);
-    await v.click(foundRow(v, '28k').querySelector('[data-role="close-found-sprint"]'));
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'close_sprint', arguments: { sprint: '28k' } }]);
-  } finally { v.unmount(); }
-});
-
 test('a new snapshot ends an open found-sprint question', async () => {
   const { source, state, notify } = stubSource(importFound());
   const v = await mount(source);
   try {
+    await v.click(foundRow(v, '28k').querySelector('[data-role="found-more"]'));
     await v.click(foundRow(v, '28k').querySelector('[data-role="import-sprint"]'));
     assert.notEqual(questionOf(v), null);
     state.snapshot = importFound();

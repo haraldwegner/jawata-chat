@@ -144,16 +144,6 @@ test('any other verdict (the guard lets NONE through) reads lower case (P16)', a
   } finally { view.unmount(); }
 });
 
-test('the found document of the kind raw reads raw spec and keeps data-document raw; the other kinds read as they are (P20)', async () => {
-  const { source } = stubSource(importedState());
-  const view = await mount(source);
-  try {
-    const items = view.$$('[data-role="found-sprint"]')[0].querySelectorAll('[data-role="found-document"]');
-    assert.deepEqual([...items].map(li => li.getAttribute('data-document')), ['raw', 'spec', 'plan']);
-    assert.deepEqual([...items].map(li => li.textContent.replace(/\s*Open$/, '')), ['raw spec: raw.md', 'spec: spec.md', 'plan: plan.md']);
-  } finally { view.unmount(); }
-});
-
 test('the sign-off question of a document step reads in words and Confirm still sends sign_off', async () => {
   const snapshot = fixture('marked-two.json');
   const sprint = snapshot.sprints[0];

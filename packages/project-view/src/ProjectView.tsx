@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { RowMenu } from './RowMenu.js';
 import type { AuditGate, AuditRow, AuditState, DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
 
-/** The five document kinds of a found sprint, in the order the page draws them. */
-const FOUND_KINDS = ['raw', 'brainstorm', 'spec', 'plan', 'design'] as const;
 const SIGN_OFF_WORDS = 'Signs this document off as yours. You are asked first.';
 const ADD_AUDIT_WORDS = 'Takes in an audit that was written elsewhere: you choose its file, and you are asked before it is added.';
 // A work entry's mouseover: one plain sentence of what happens and that you are asked first. It is never the prompt the agent is given (the engine's orderWords).
@@ -369,38 +367,14 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         <details data-role="not-in-record">
           <summary>{`Not in the record yet (${snapshot.notInTheRecordYet.count})`}</summary>
           {byName(snapshot.notInTheRecordYet.sprints ?? []).map(found => (
-            <div key={found.name} data-role="found-sprint">
+            <div key={found.name} data-role="found-sprint" onContextMenu={e => { e.preventDefault(); setOpenMenu(`found/${found.name}`); }}>
               <span>{found.name}</span>{' '}
               <span>{`${found.stageCount} stages`}</span>{' '}
               <span>{`${found.progress.passed} of ${found.progress.entered} steps`}</span>{' '}
               {found.unread.length > 0 && <span data-role="unread">{`Could not read: ${found.unread.join(', ')}`}</span>}{' '}
-              {found.phases.length > 0 && (
-                <ul data-role="found-phases">
-                  {found.phases.map((p, i) => (
-                    <li key={`${i}-${p.name}`} data-role="found-phase">{p.plan !== '' ? `${p.name} · ${lastSegment(p.plan)}` : p.name}</li>
-                  ))}
-                </ul>
-              )}
-              {found.unplaced.length > 0 && (
-                <>
-                  <ul data-role="found-unplaced">
-                    {found.unplaced.map((heading, i) => (
-                      <li key={`${i}-${heading}`} data-role="found-unplaced-item">{heading}</li>
-                    ))}
-                  </ul>
-                  <p data-role="found-unplaced-note">Where these headings go is a guess for you to settle.</p>
-                </>
-              )}
-              <ul data-role="found-documents">
-                {FOUND_KINDS.filter(kind => found.documents[kind] !== '').map(kind => (
-                  <li key={kind} data-role="found-document" data-document={kind}>
-                    {`${kind === 'raw' ? 'raw spec' : kind}: ${lastSegment(found.documents[kind])}`}{' '}
-                    <button type="button" data-role="open-found-document" onClick={() => onOpen(found.documents[kind])}>Open</button>
-                  </li>
-                ))}
-              </ul>
-              <button type="button" data-role="import-sprint" title="Brings this sprint into the record from its files. You are asked first." onClick={() => asks.ask(`found/${found.name}`, { text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Import</button>{' '}
-              <button type="button" data-role="close-found-sprint" title="Closes this sprint without bringing it into the record. You are asked first." onClick={() => asks.ask(`found/${found.name}`, closeQuestion(found.name))}>Close sprint</button>
+              <RowMenu menuKey={`found/${found.name}`} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="found-more" moreTitle="The found sprint's menu: taking it into the record." menuRole="found-menu">
+                <button type="button" data-role="import-sprint" title="Brings this sprint into the record from its files. You are asked first." onClick={() => asks.ask(`found/${found.name}`, { text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Take into the record → chat</button>
+              </RowMenu>
               <Ask where={`found/${found.name}`} asks={asks} />
             </div>
           ))}
@@ -445,10 +419,6 @@ function choosePlansQuestion(chooser: () => Promise<PlansFolderAnswer | null>, k
 /** The question of Release…: Confirm sends give_order RELEASE for the stage the release word binds to. */
 function releaseQuestion(binds: { sprint: string; stage: string }): Question {
   return { text: `Release ${binds.sprint} ${binds.stage}?`, command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } } };
-}
-
-function closeQuestion(name: string): Question {
-  return { text: `Close ${name}?`, command: { name: 'close_sprint', arguments: { sprint: name } } };
 }
 
 /** The question of Approve plan: Confirm sends approve_plan for the sprint, or for one phase of it when a phase is named. */

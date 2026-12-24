@@ -22,7 +22,7 @@ import { log, logError, disposeChannels, setRecordingDir } from './utils/Logger'
 import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
 import { ChosenModeState } from './host/ChosenModeState';
-import { nodePorts, StudioStart } from './studio';
+import { nodePorts, StudioStart } from '@jawata/studio-start';
 import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
 

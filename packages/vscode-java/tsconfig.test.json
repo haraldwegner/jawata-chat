@@ -8,7 +8,6 @@
   },
   "include": [
     "src/launch.ts",
-    "src/studio.ts",
     "src/testing.ts",
     "src/profileHost.ts",
     "src/profileSource.ts",

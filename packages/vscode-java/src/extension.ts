@@ -6,7 +6,7 @@ import { refactorMiddleware } from './refactorPrompt';
 import { launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
-import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from './studio';
+import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
 const NAME = 'jawata Java';
@@ -42,7 +42,9 @@ async function lookAfterStudio(log: vscode.OutputChannel, again = false): Promis
   const studio = studioStart = new StudioStart(nodePorts(
     (text, job) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: text, cancellable: false }, job)),
     undefined,
-    text => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); }));
+    text => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); }),
+    undefined,
+    { studio: 'jawataJava.studio', address: 'jawataJava.server', who: 'jawata Java' });
   // the window is named so the studio keeps one list of folders per window, and a change asks again (audit 2026-11-20)
   const outcome = await studio.ensure(addressOf(config.get<ServerSetting>('server')), config.get<StudioSetting>('studio'), windowFolders(),
     { again, window: vscode.env.sessionId });

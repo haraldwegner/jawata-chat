@@ -370,7 +370,8 @@
     "@jawata/acp-contract": "*",
     "@jawata/chat-core": "*",
     "@jawata/chat-view": "*",
-    "@jawata/project-view": "*"
+    "@jawata/project-view": "*",
+    "@jawata/studio-start": "*"
   },
   "devDependencies": {
     "@types/jsdom": "^21.1.7",

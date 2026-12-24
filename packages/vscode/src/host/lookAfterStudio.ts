@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { AgentConfigEntry } from '@jawata/chat-core';
-import { addressOf, editorFoldersOf, StudioStart, toldToThePerson, type Ask, type StudioOutcome, type StudioSetting } from '../studio';
+import { addressOf, editorFoldersOf, StudioStart, toldToThePerson, type Ask, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 import { log } from '../utils/Logger';
 
 /** The name this editor window is known to the studio by, so it keeps one list of folders per window (audit 2026-11-20). */

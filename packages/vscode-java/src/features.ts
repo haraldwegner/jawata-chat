@@ -3,7 +3,7 @@ import type { LanguageClient } from 'vscode-languageclient/node';
 
 import { debugConfigurationOf, debugLaunchOf, type ServerSetting } from './launch';
 import { stagingOf, type Asking } from './refactorPrompt';
-import type { EngineAnswer } from './studio';
+import type { EngineAnswer } from '@jawata/studio-start';
 import { outcomeOf, treeOf, type ListedClass, type RunResult, type TestNode } from './testing';
 
 /** The debug type the extension contributes; the editor's launch configurations name it. */

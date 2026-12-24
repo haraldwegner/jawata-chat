@@ -8,9 +8,9 @@ import * as path from 'node:path';
 /**
  * Starting the jawata studio when the engine's service does not answer (Sprint 28h, stage 21 (d)).
  *
- * The language server's launcher is a pipe to the engine's service, which the studio keeps running. At activation jawata Java asks the address the deploy wrote
- * into `jawataJava.server` (env `JAWATA_URL`) whether anything answers. If something does, nothing else happens. If not, the studio is
- * started from `jawataJava.studio` (command and args, also written by the deploy), detached so it outlives the editor, and the address is
+ * The chat's agent talks to the engine's service, which the studio keeps running. At activation the chat asks the address the deploy wrote
+ * into `jawataChat.agent` (env `JAWATA_URL`) whether anything answers. If something does, nothing else happens. If not, the studio is
+ * started from `jawataChat.studio` (command and args, also written by the deploy), detached so it outlives the editor, and the address is
  * asked again until it answers or the time is up. Every way this can not work is told by its own sentence; nothing is guessed and nothing
  * is tried twice.
  *
@@ -23,13 +23,26 @@ import * as path from 'node:path';
  * Not tied to the editor: the HTTP probe, the process start, the clock, the file read and the status line are ports, so a test supplies its own.
  */
 
-/** The `jawataJava.studio` setting as the deploy writes it. */
+/** The `jawataChat.studio` setting as the deploy writes it. */
 export interface StudioSetting {
   command?: string;
   args?: string[];
   /** An absolute folder the studio writes its answer for a window's folders into. Absent in the earlier shape of the setting. */
   handoffDir?: string;
 }
+
+/** The words the studio's sentences use for the settings and the caller: the chat's, or those of another extension that carries this module. */
+export interface StudioNames {
+  /** The studio setting, as the person sees it in the settings. */
+  readonly studio: string;
+  /** The setting that carries the engine address. */
+  readonly address: string;
+  /** How the extension names itself in the sentence that says it does not look for the studio. */
+  readonly who: string;
+}
+
+/** The chat's names: the sentences say jawataChat.studio, jawataChat.agent and the chat. */
+export const CHAT_NAMES: StudioNames = { studio: 'jawataChat.studio', address: 'jawataChat.agent', who: 'the chat' };
 
 /** The address and key of the engine's service the studio found or made for this window's folders. The key is a secret: it goes into the environment of a program and nowhere else. */
 export interface EngineAnswer {
@@ -92,24 +105,24 @@ export function addressOf(agent: { env?: Record<string, string> } | undefined): 
 type Failed<K extends StudioOutcome['kind']> = { readonly ok: false; readonly outcome: { readonly kind: K; readonly why: string } };
 type Resolved<T, K extends StudioOutcome['kind']> = { readonly ok: true; readonly value: T } | Failed<K>;
 
-function studioOf(setting: StudioSetting | undefined): Resolved<{ command: string; args: string[] }, 'no-studio-setting' | 'bad-studio-setting'> {
+function studioOf(setting: StudioSetting | undefined, names: StudioNames = CHAT_NAMES): Resolved<{ command: string; args: string[] }, 'no-studio-setting' | 'bad-studio-setting'> {
   if (setting === undefined || setting === null || (setting.command === undefined && setting.args === undefined)) {
-    return { ok: false, outcome: { kind: 'no-studio-setting', why: 'jawataJava.studio is not set, so the jawata studio is not started. The studio\'s deploy fills it in; deploy to VS Code from the studio, or start the studio yourself.' } };
+    return { ok: false, outcome: { kind: 'no-studio-setting', why: `${names.studio} is not set, so the jawata studio is not started. The studio\'s deploy fills it in; deploy to VS Code from the studio, or start the studio yourself.` } };
   }
   const command = typeof setting.command === 'string' ? setting.command.trim() : '';
   const args = setting.args ?? [];
   if (command === '' || !Array.isArray(args) || args.some(a => typeof a !== 'string')) {
-    return { ok: false, outcome: { kind: 'bad-studio-setting', why: 'jawataJava.studio needs a command (a program) and args (a list of strings); it is not started.' } };
+    return { ok: false, outcome: { kind: 'bad-studio-setting', why: `${names.studio} needs a command (a program) and args (a list of strings); it is not started.` } };
   }
   return { ok: true, value: { command, args } };
 }
 
-function addressUrl(address: string): Resolved<string, 'bad-address'> {
+function addressUrl(address: string, names: StudioNames = CHAT_NAMES): Resolved<string, 'bad-address'> {
   try {
     const url = new URL(address);
     if (url.protocol === 'http:' || url.protocol === 'https:') { return { ok: true, value: address }; }
   } catch { /* said below */ }
-  return { ok: false, outcome: { kind: 'bad-address', why: `The engine address "${address}" (JAWATA_URL in jawataJava.server) is not an http or https address, so nothing is probed and the studio is not started.` } };
+  return { ok: false, outcome: { kind: 'bad-address', why: `The engine address "${address}" (JAWATA_URL in ${names.address}) is not an http or https address, so nothing is probed and the studio is not started.` } };
 }
 
 /** What the studio says in its answer file about this window's folders. */
@@ -185,14 +198,15 @@ export function editorFoldersOf(folders: readonly string[], real: (folder: strin
  * audit 2026-11-20, finding E).
  * @public read by the tests
  */
-export function launchArguments(args: readonly string[], folders: readonly string[], window?: string): string[] {
-  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : [])];
+export function launchArguments(args: readonly string[], folders: readonly string[], window?: string, plansFolder?: string): string[] {
+  return [...args, ...folders.flatMap(folder => ['--editor-folder', folder]), ...(window ? ['--editor-window', window, '--editor-pid', String(process.pid), '--editor-seq', String(nextLaunch())] : []), ...(plansFolder ? ['--plans-folder', plansFolder] : [])];
 }
 
-/** How a window asks: `again` when its folders changed, so an earlier answer for the same folders is not reused; `window` names it. */
+/** How a window asks: `again` when its folders changed, so an earlier answer for the same folders is not reused; `window` names it; `plansFolder` is the folder the person chose for the studio, which the launch carries. */
 export interface Ask {
   readonly again?: boolean;
   readonly window?: string;
+  readonly plansFolder?: string;
 }
 
 /** The environment of a program started for this window: the one given, with the engine's address and key put over `JAWATA_URL` and `JAWATA_KEY` when the studio gave an engine. */
@@ -214,6 +228,7 @@ interface Plan {
   readonly file: string;
   readonly folders: readonly string[];
   readonly window?: string;
+  readonly plansFolder?: string;
 }
 
 /** What one look at the answer file came to. */
@@ -242,6 +257,7 @@ export class StudioStart {
   constructor(
     private readonly ports: StudioPorts,
     private readonly inProgress: Map<string, Promise<StudioOutcome>> = windowRegister(),
+    private readonly names: StudioNames = CHAT_NAMES,
   ) {}
 
   /** The editor window is closing or the extension is: whatever waits for the studio stops. */
@@ -254,7 +270,7 @@ export class StudioStart {
    * address in the agent setting is asked, as it was before folders were handed over.
    */
   ensure(address: string | undefined, studio: StudioSetting | undefined, folders: readonly string[] = [], ask: Ask = {}): Promise<StudioOutcome> {
-    const plan = planOf(studio, folders, ask.window);
+    const plan = planOf(studio, folders, ask.window, ask.plansFolder, this.names);
     const run = plan === undefined ? this.viaAddress(address, studio)
       : 'outcome' in plan ? Promise.resolve(plan.outcome)
         : this.viaHandoff(address, plan, ask.again === true);
@@ -263,16 +279,16 @@ export class StudioStart {
 
   private viaAddress(address: string | undefined, studio: StudioSetting | undefined): Promise<StudioOutcome> {
     if (address === undefined) {
-      return Promise.resolve({ kind: 'no-address', why: 'There is no engine address (JAWATA_URL in the env of jawataJava.server), so jawata Java does not look for the studio and goes on as it is.' });
+      return Promise.resolve({ kind: 'no-address', why: `There is no engine address (JAWATA_URL in the env of ${this.names.address}), so ${this.names.who} does not look for the studio and goes on as it is.` });
     }
-    const url = addressUrl(address);
+    const url = addressUrl(address, this.names);
     if (!url.ok) { return Promise.resolve(url.outcome); }
     return this.run(url.value, studio);
   }
 
   private async run(address: string, setting: StudioSetting | undefined): Promise<StudioOutcome> {
     if (await this.ports.probe(address)) { return { kind: 'answers', why: `The engine service answers at ${address}.` }; }
-    const studio = studioOf(setting);
+    const studio = studioOf(setting, this.names);
     if (!studio.ok) { return { kind: studio.outcome.kind, why: `The engine service does not answer at ${address}. ${studio.outcome.why}` }; }
     // Only a start that has really begun is kept: whoever finds one under way for this address waits for it and is told its outcome. The check
     // and the registration follow each other with nothing awaited between them, so two asks at once cannot both start.
@@ -315,7 +331,7 @@ export class StudioStart {
    * studio that takes folders (a setting with `handoffDir`) keeps them, so only such a one is told. Never rejects and waits for nothing.
    */
   async forget(studio: StudioSetting | undefined, window: string): Promise<void> {
-    const setting = studioOf(studio);
+    const setting = studioOf(studio, this.names);
     if (studio?.handoffDir === undefined || !setting.ok) { return; }
     // the studio counts the close as the window's latest launch, so no hand-off begun before it is joined afterwards (third audit, finding B)
     latest().run = undefined;
@@ -332,7 +348,8 @@ export class StudioStart {
     // a window whose folders changed hands them again. It joins a hand-off for the same folders only while that one is under way AND is the
     // window's latest, which is the other extension reacting to the same change; one begun before another change in between is not joined,
     // because the studio keeps only the latest a window sent (second audit 2026-11-20)
-    if (cached === undefined || (again && (settled().has(cached) || latest().run !== cached))) { return this.beginHandoff(key, address, plan); }
+    // an ask with a plans folder never joins one: its launch must carry the folder, so it always begins its own hand-off
+    if (cached === undefined || plan.plansFolder !== undefined || (again && (settled().has(cached) || latest().run !== cached))) { return this.beginHandoff(key, address, plan); }
     const outcome = await cached;
     // an engine that has stopped since is not handed out again: the folders are handed to the studio anew, by one of the askers
     if (outcome.engine === undefined || await this.ports.probe(outcome.engine.url)) { return outcome; }
@@ -351,7 +368,7 @@ export class StudioStart {
   private async handOver(address: string | undefined, plan: Plan): Promise<StudioOutcome> {
     // numbered before anything is awaited, so a close the window sends after this hand-off began is numbered above it (sign-off audit
     // 2026-11-20, note 3)
-    const args = launchArguments(plan.args, plan.folders, plan.window);
+    const args = launchArguments(plan.args, plan.folders, plan.window, plan.plansFolder);
     const before = await this.ports.readFile(plan.file);
     try {
       await this.ports.start(plan.command, args);
@@ -412,7 +429,7 @@ export class StudioStart {
 
   private async engineOfSetting(address: string | undefined, wait: boolean): Promise<StudioOutcome> {
     if (address === undefined) { return { kind: 'no-address', why: 'There is no engine address (JAWATA_URL in the agent or server setting).' }; }
-    const url = addressUrl(address);
+    const url = addressUrl(address, this.names);
     if (!url.ok) { return url.outcome; }
     if (await this.ports.probe(address)) { return { kind: 'answers', why: `The engine service answers at ${address}.` }; }
     if (!wait) { return { kind: 'not-in-time', why: `The engine service does not answer at ${address}; going on without it.` }; }
@@ -457,20 +474,20 @@ export class StudioStart {
   }
 
   private async usable(url: string): Promise<boolean> {
-    return addressUrl(url).ok && await this.ports.probe(url);
+    return addressUrl(url, this.names).ok && await this.ports.probe(url);
   }
 }
 
 /** The plan for handing folders to the studio, or the outcome that says why it cannot be (a setting that is wrong), or nothing when the setting and the window do not call for it. */
-function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string): Plan | { readonly outcome: StudioOutcome } | undefined {
+function planOf(setting: StudioSetting | undefined, folders: readonly string[], window?: string, plansFolder?: string, names: StudioNames = CHAT_NAMES): Plan | { readonly outcome: StudioOutcome } | undefined {
   const dir = setting?.handoffDir;
   if (dir === undefined || folders.length === 0) { return undefined; }
-  const studio = studioOf(setting);
+  const studio = studioOf(setting, names);
   if (!studio.ok) { return { outcome: studio.outcome }; }
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) {
     return { outcome: { kind: 'bad-studio-setting', why: 'The studio setting\'s handoffDir has to be an absolute folder; the studio is not started.' } };
   }
-  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window };
+  return { command: studio.value.command, args: studio.value.args, file: path.join(dir, `${handoffId(folders)}.json`), folders, window, plansFolder: plansFolder || undefined };
 }
 
 const REGISTER = Symbol.for('jawata.studio.startInProgress');

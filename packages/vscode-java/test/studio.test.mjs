@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
 // the compiled module is CommonJS (the editor loads it so); npm test compiles it into out/ first
-const { addressOf, nodePorts, POLL_MS, StudioStart, WAIT_MS, windowRegister } = createRequire(import.meta.url)('../out/studio.js');
+import { addressOf, nodePorts, POLL_MS, StudioStart, WAIT_MS, windowRegister } from '@jawata/studio-start';
+
+const JAVA_NAMES = { studio: 'jawataJava.studio', address: 'jawataJava.server', who: 'jawata Java' };
 
 const studio = { command: '/opt/jawata/studio', args: ['--no-window'] };
 const services = [];
@@ -103,7 +105,7 @@ test('no studio setting: said exactly that, nothing is started and nothing waite
   const s = await service({ up: false });
   for (const setting of [undefined, {}]) {
     const p = ports();
-    const outcome = await new StudioStart(p, new Map()).ensure(s.address, setting);
+    const outcome = await new StudioStart(p, new Map(), JAVA_NAMES).ensure(s.address, setting);
     assert.equal(outcome.kind, 'no-studio-setting');
     assert.match(outcome.why, /jawataJava\.studio is not set/);
     assert.deepEqual(p.started, []);

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 // Sprint 28h stage 21 (j): the extension itself, run against a stand-in for the editor's API (the compiled module is loaded with 'vscode' and
 // the language client replaced), so that what reaches the language server's launch and what is written to the log can be read.
 const require = createRequire(import.meta.url);
-const { handoffId, windowRegister } = require('../out/studio.js');
+import { handoffId, windowRegister } from '@jawata/studio-start';
 const fakeStudio = fileURLToPath(new URL('./support/fake-studio.cjs', import.meta.url));
 const SECRET = 'KEY-ext-77be1-do-not-log';
 

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 // Sprint 28h stage 21 (j). His words: "If I start a VScode with a workspace, then we need to start the jawata workspace which includes this."
 // The compiled modules are CommonJS (the editor loads them so); npm test compiles them into out/ first.
 const require = createRequire(import.meta.url);
-const { ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, StudioStart, STALE_MS, toldToThePerson, WAIT_MS, windowRegister, withEngine } = require('../out/studio.js');
+import { ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, StudioStart, STALE_MS, toldToThePerson, WAIT_MS, windowRegister, withEngine } from '@jawata/studio-start';
 const { launchOf } = require('../out/launch.js');
 
 const fakeStudio = fileURLToPath(new URL('./support/fake-studio.cjs', import.meta.url));

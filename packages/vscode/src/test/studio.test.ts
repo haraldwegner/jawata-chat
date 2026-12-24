@@ -6,7 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { AgentProcesses } from '../host/AgentProcesses';
 import { handOnEveryFolderChange, lookAfterStudio } from '../host/lookAfterStudio';
-import { addressOf, ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '../studio';
+import { addressOf, ASKING_WAIT_MS, editorFoldersOf, HANDOFF_WAIT_MS, handoffId, launchArguments, nodePorts, POLL_MS, STALE_MS, StudioStart, toldToThePerson, WAIT_MS, windowRegister, type StudioOutcome, type StudioPorts, type StudioSetting } from '@jawata/studio-start';
 
 /** A server on a free local port that answers every request with `status`, or never answers; `port` is where it is (or will be). */
 class FakeService {

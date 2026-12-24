@@ -4,7 +4,7 @@ import { Readable, Writable } from 'node:stream';
 import { ndJsonStream } from '@agentclientprotocol/sdk';
 import { Emitter, type AgentClosed, type AgentConfigEntry, type AgentFailed, type AgentHandle, type AgentHost, type Disposable } from '@jawata/chat-core';
 import { launchFor } from './launch';
-import { withEngine, type EngineAnswer, type StudioOutcome } from '../studio';
+import { withEngine, type EngineAnswer, type StudioOutcome } from '@jawata/studio-start';
 import { log, logError } from '../utils/Logger';
 
 /** How long an agent is given to end after it is asked to, before it is ended by force. */

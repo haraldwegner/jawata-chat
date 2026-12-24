@@ -1,4 +1,4 @@
-import { withEngine, type EngineAnswer } from './studio';
+import { withEngine, type EngineAnswer } from '@jawata/studio-start';
 
 /** The `jawataJava.server` setting as the person writes it. */
 export interface ServerSetting {

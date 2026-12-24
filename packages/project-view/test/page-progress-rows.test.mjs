@@ -1,6 +1,6 @@
 // PM12: the progress rows of a sprint (28i R1.1, C2c page half, T4).
 // Each sprint draws one row per deliverable, the fixes row, the not-placed row and the release row, each with a bar and the engine's percentage;
-// the sprint's head carries the whole. The page counts nothing: the width of a bar is the engine's `percent`, its title the engine's `said`.
+// the sprint's head carries the whole. The page counts nothing: the width of a bar is the engine's `percent`, its title "<passed> of <total> steps passed".
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -68,15 +68,15 @@ test('the sprint draws one progress row per row in the engine\'s order, the fixe
   } finally { v.dispose(); }
 });
 
-test('each row holds one progress bar with the passed and total steps, the engine\'s said as its title, and a fill whose width is exactly the engine\'s percent', async () => {
+test('each row holds one progress bar with the passed and total steps, the counts as its title, and a fill whose width is exactly the engine\'s percent', async () => {
   const v = await drawWith(withRows());
   try {
     const rows = [...sprintOf(v).querySelectorAll(ROWS)];
     const expected = [
-      { now: '6', max: '10', title: '6 of 10 steps; 3 added on 2026-12-20', width: '60%' },
-      { now: '2', max: '8', title: '2 of 8 steps', width: '25%' },
-      { now: '1', max: '2', title: '1 of 2 steps', width: '50%' },
-      { now: '0', max: '1', title: '0 of 1 steps', width: '0%' },
+      { now: '6', max: '10', title: '6 of 10 steps passed', width: '60%' },
+      { now: '2', max: '8', title: '2 of 8 steps passed', width: '25%' },
+      { now: '1', max: '2', title: '1 of 2 steps passed', width: '50%' },
+      { now: '0', max: '1', title: '0 of 1 steps passed', width: '0%' },
     ];
     assert.equal(rows.length, 4);
     rows.forEach((r, i) => {
@@ -103,7 +103,7 @@ test('the percentage text of each row is the engine\'s percent with a percent si
   } finally { v.dispose(); }
 });
 
-test('the page counts nothing: percent 33 over 6 of 10 draws 33%, and total 0 with percent null draws a fill of 0%, no percent text and still the said title', async () => {
+test('the page counts nothing: percent 33 over 6 of 10 draws 33%, and total 0 with percent null draws a fill of 0%, no percent text and still the counts as its title', async () => {
   const snapshot = withRows();
   snapshot.sprints[0].progress = [
     row({ row: 'deliverable', name: 'Counted', passed: 6, total: 10, percent: 33, said: '6 of 10 steps' }),
@@ -116,11 +116,11 @@ test('the page counts nothing: percent 33 over 6 of 10 draws 33%, and total 0 wi
     assert.equal(counted.querySelector('[data-role="progress-percent"]').textContent, '33%');
     assert.equal(empty.querySelector('[data-role="progress-fill"]').style.width, '0%');
     assert.equal(empty.querySelectorAll('[data-role="progress-percent"]').length, 0);
-    assert.equal(empty.querySelector('[data-role="progress-bar"]').getAttribute('title'), 'no steps yet');
+    assert.equal(empty.querySelector('[data-role="progress-bar"]').getAttribute('title'), '0 of 0 steps passed');
   } finally { v.dispose(); }
 });
 
-test('the whole is drawn once in the sprint\'s head, a bar with 9 of 21, a fill of 42%, the text 42% and the engine\'s said as its title', async () => {
+test('the whole is drawn once in the sprint\'s head, a bar with 9 of 21, a fill of 42%, the text 42% and the counts as its title', async () => {
   const v = await drawWith(withRows());
   try {
     const wholes = sprintOf(v).querySelectorAll('[data-role="sprint-head"] [data-role="sprint-whole"]');
@@ -129,7 +129,7 @@ test('the whole is drawn once in the sprint\'s head, a bar with 9 of 21, a fill 
     const bar = wholes[0].querySelector('[data-role="progress-bar"]');
     assert.equal(bar.getAttribute('aria-valuenow'), '9');
     assert.equal(bar.getAttribute('aria-valuemax'), '21');
-    assert.equal(bar.getAttribute('title'), '9 of 21 steps; 3 added on 2026-12-20');
+    assert.equal(bar.getAttribute('title'), '9 of 21 steps passed');
     assert.equal(wholes[0].querySelector('[data-role="progress-fill"]').style.width, '42%');
     assert.equal(wholes[0].querySelector('[data-role="progress-percent"]').textContent, '42%');
   } finally { v.dispose(); }

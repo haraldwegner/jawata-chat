@@ -284,6 +284,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     <span data-role="progress-name">{row.name}</span>{' '}
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
+                    {' '}<span data-role="progress-count">{`${row.passed} of ${row.total}`}</span>
                   </li>
                 ))}
               </ul>
@@ -356,9 +357,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               );
             })}
             {!closed && !sprintFolded && looseStages.length > 0 && <ol>{looseStages.map(stageRow)}</ol>}
-            {!sprintFolded && sprint.stages.length === 0 && sprint.deliverables.length > 0 && (
-              <ul data-role="deliverables">{sprint.deliverables.map(d => <li key={d}>{d}</li>)}</ul>
-            )}
           </section>
         );
       })}
@@ -507,7 +505,7 @@ function barPercent(bar: { passed: number; entered: number }): number {
 /** The drawn bar of a progress row or of a sprint's whole (PM12): its width is the engine's percent as it is (0 when null), its title the engine's sentence. */
 function ProgressBar({ counts }: { counts: ProgressWhole }) {
   return (
-    <span data-role="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counts.total} aria-valuenow={counts.passed} title={counts.said}>
+    <span data-role="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counts.total} aria-valuenow={counts.passed} title={`${counts.passed} of ${counts.total} steps passed`}>
       <span data-role="progress-track" style={{ display: 'inline-block', width: '6em', height: '0.6em', border: '1px solid currentColor', verticalAlign: 'middle' }}>
         <span data-role="progress-fill" style={{ display: 'block', height: '100%', background: 'currentColor', width: `${counts.percent ?? 0}%` }} />
       </span>

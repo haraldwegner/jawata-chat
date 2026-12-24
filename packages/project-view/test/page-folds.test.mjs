@@ -1,5 +1,5 @@
 // The page's sprint shapes and folds: a sprint with phases draws one element per phase with its stages under it, a sprint with one
-// plan draws its stages directly, a sprint with deliverables only draws them with no run and no box; a fold button hides what it
+// plan draws its stages directly, a sprint with deliverables only draws no stage row, no run and no box; a fold button hides what it
 // folds; a box on a phase and on the sprint sends one command for that phase or sprint and changes nothing it draws.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
@@ -94,7 +94,7 @@ test('a sprint with one plan and no phases draws its stages directly under the s
   } finally { m.unmount(); }
 });
 
-test('a sprint with deliverables and no stages draws the deliverables, no stage row, no box and no run button', async () => {
+test('a sprint with deliverables and no stages draws no plain list, no stage row, no box and no run button', async () => {
   const snap = fixture('marked-two.json');
   const sprint = snap.sprints[0];
   sprint.stages = [];
@@ -102,7 +102,7 @@ test('a sprint with deliverables and no stages draws the deliverables, no stage 
   sprint.deliverables = ['first', 'second'];
   const m = await mount(stubSource(snap).source);
   try {
-    assert.deepEqual(m.$$('[data-role="deliverables"] li').map(li => li.textContent), ['first', 'second']);
+    assert.ok(m.$('[data-role="deliverables"]') === null, 'no plain deliverables list is drawn (C52)');
     assert.equal(m.$$('[data-sprint="28j"] [data-role="stage-row"]').length, 0);
     assert.equal(m.$$('[data-sprint="28j"] [data-role="run-marked"]').length, 0);
     assert.equal(m.$$('[data-sprint="28j"] [data-role="row-run-marked"]').length, 0);

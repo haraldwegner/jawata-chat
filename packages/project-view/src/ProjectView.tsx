@@ -317,8 +317,14 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
                   const rowOpen = openRows.has(rowKey);
                   const rowStages = stagesSorted.filter(s => firstRow.get(s.id) === i);
+                  // the release row's menu: Release… and No release here for the stage the release word binds to, the plan (M21)
+                  const relKey = `release-row/${sprint.name}/${row.name}`;
+                  const relBinds = binds !== null && binds.sprint === sprint.name && row.stages.includes(binds.stage) ? binds : null;
+                  const relPlan = sprint.documentSteps.find(p => p.documentStep === 'PLAN');
+                  const relPath = relPlan !== undefined && relPlan.document !== '' ? relPlan.document : null;
                   return (
-                  <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}>
+                  <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}
+                    onContextMenu={row.row === 'release' ? (e => { e.preventDefault(); setOpenMenu(relKey); }) : undefined}>
                     <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)}>{rowOpen ? '▾' : '▸'}</button>{' '}
                     <span data-role="progress-name">{row.name}</span>{' '}
                     <ProgressBar counts={row} />
@@ -326,6 +332,28 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     {' '}<span data-role="progress-count">{`${row.passed} of ${row.total}`}</span>
                     {row.row === 'release' && sprint.stages.some(s => s.mark) && (
                       <>{' '}<span data-role="run-stops-here" title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
+                    )}
+                    {row.row === 'release' && (
+                      <>
+                        {' '}
+                        <RowMenu menuKey={relKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="release-more" moreTitle="The release's menu: your release word, no release here, the plan." menuRole="release-menu">
+                          {relBinds !== null && (
+                            <button type="button" data-role="release-row-release-entry"
+                              title={`Your release word for R${relBinds.stage}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
+                              onClick={() => { asks.ask(relKey, releaseQuestion(relBinds)); setOpenMenu(null); }}>Release…</button>
+                          )}{' '}
+                          {relBinds !== null && (
+                            <button type="button" data-role="release-row-no-entry"
+                              title={`${relBinds.stage} gets no release of its own: R${relBinds.stage} goes, and the work ships with the next release in the plan.`}
+                              onClick={() => { onCommand({ name: 'release_no', arguments: { sprint: relBinds.sprint, stage: relBinds.stage } }); setOpenMenu(null); }}>No release here</button>
+                          )}{' '}
+                          {relPath !== null && (
+                            <button type="button" data-role="release-row-open-entry" title="Opens the plan at this release."
+                              onClick={() => { onOpen(relPath); setOpenMenu(null); }}>Open the release in the plan</button>
+                          )}
+                        </RowMenu>
+                        <Ask where={relKey} asks={asks} />
+                      </>
                     )}
                     <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
                   </li>
@@ -570,7 +598,7 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
   return (
     <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
       style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
-      onContextMenu={(e) => { e.preventDefault(); setOpenMenu(menuKey); }}>
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setOpenMenu(menuKey); }}>
       <span data-role="stage-id" title={stage.title}>{stage.id}</span>{' '}
       {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{`${warned ? '◇' : '◆'} ${stage.checkpoint}`}</span>}{' '}
       {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}{' '}

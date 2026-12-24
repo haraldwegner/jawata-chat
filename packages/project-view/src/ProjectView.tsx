@@ -248,6 +248,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         </div>
       )}
 
+      {byName(snapshot.sprints).some(s => (s.standing ?? 'open') !== 'closed') && <h3 data-role="sprints-heading">Sprints</h3>}
       {byName(snapshot.sprints).filter(s => (s.standing ?? 'open') !== 'closed').map(sprint => {
         const standing = sprint.standing ?? 'open';
         const closed = standing === 'closed';
@@ -258,6 +259,15 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const sprintFolded = folded.has(sprintKey);
         const hasShape = sprint.stages.length > 0 || sprint.phases.length > 0 || sprint.deliverables.length > 0;
         const stagesSorted = [...sprint.stages].sort((a, b) => a.order - b.order);
+        // the state words of the head: the stage that runs, the count of marked stages, a release that waits (T6e)
+        const runningStage = stagesSorted.find(s => s.running);
+        const markedCount = sprint.stages.filter(s => s.mark).length;
+        const waitRelease = snapshot.waitingForYou.flatMap(w => ((w.kind === undefined || w.kind === 'release') && w.sprint === sprint.name ? [w] : []))[0];
+        const stateWords = [
+          runningStage ? `${runningStage.id} running` : null,
+          markedCount > 0 ? `${markedCount} marked` : null,
+          waitRelease ? `release R${waitRelease.stage} waits` : null,
+        ].filter(Boolean).join(' · ');
         // the stages no progress row names: drawn in the loose list, never hidden (T4b)
         const namedStages = new Set((sprint.progress ?? []).flatMap(r => r.stages));
         // a stage named by several rows is drawn under the first of them only, so its row and its menu appear once (T4b)
@@ -274,6 +284,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}>
             <div data-role="sprint-head" onContextMenu={e => { e.preventDefault(); setOpenMenu(inHead); }}>
               <h2>{sprint.name}</h2>
+              {stateWords !== '' && (
+                <span data-role="sprint-state" title="What the sprint is doing now: its marked stages, the stage that runs, a release that waits for you.">{stateWords}</span>
+              )}
               {sprint.whole && (
                 <span data-role="sprint-whole">
                   <ProgressBar counts={sprint.whole} />

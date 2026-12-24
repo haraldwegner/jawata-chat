@@ -81,7 +81,7 @@ test('(1) frame 5 from the release row: the question reads "Release 28i 2a?" and
   try {
     askFromReleaseRow(v);
     assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question text is unchanged');
-    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 checks passed', 'the sub-line is the frame sentence');
+    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 steps passed', 'the sub-line is the frame sentence');
   } finally { v.dispose(); }
 });
 
@@ -90,7 +90,7 @@ test('(2) frame 5 from the stage menu: the same sub-line', async () => {
   try {
     askFromStageMenu(v);
     assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question text is unchanged');
-    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 checks passed', 'the sub-line is the frame sentence');
+    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 steps passed', 'the sub-line is the frame sentence');
   } finally { v.dispose(); }
 });
 
@@ -105,14 +105,14 @@ test('(3) one of two checkpoints passed gives "1 of 2 checkpoints passed"', asyn
   } finally { v.dispose(); }
 });
 
-test('(4) one ship and one passed checkpoint with five checks gives "ships 2c · its checkpoint passed · 5 of 5 checks passed"', async () => {
+test('(4) one ship and one passed checkpoint with five checks gives "ships 2c · its checkpoint passed · 5 of 5 steps passed"', async () => {
   const v = await drawWith(snap({
     sprint: '28i', stage: '2a', ships: ['2c'],
     checkpoints: [{ stage: '2c', checkpoint: 'checkpoint 1', passed: true }], checksPassed: 5, checksEntered: 5,
   }));
   try {
     askFromReleaseRow(v);
-    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2c · its checkpoint passed · 5 of 5 checks passed', 'the sub-line reads as frame 5 reads for one ship');
+    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2c · its checkpoint passed · 5 of 5 steps passed', 'the sub-line reads as frame 5 reads for one ship');
   } finally { v.dispose(); }
 });
 
@@ -123,7 +123,7 @@ test('(5) three ships and three passed checkpoints give "ships 2a, 2b and 2c · 
   }));
   try {
     askFromReleaseRow(v);
-    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2a, 2b and 2c · all 3 checkpoints passed · 9 of 10 checks passed', 'the sub-line lists three ships and all three checkpoints');
+    assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2a, 2b and 2c · all 3 checkpoints passed · 9 of 10 steps passed', 'the sub-line lists three ships and all three checkpoints');
   } finally { v.dispose(); }
 });
 
@@ -169,4 +169,15 @@ test('(9) the guard accepts a binding with all four fields and one with none; re
   assert.equal(isProjectSnapshot(snap({ ...FRAME5, ships: '2b_1' })), false, 'ships as the text "2b_1" is refused');
   assert.equal(isProjectSnapshot(snap({ ...FRAME5, checkpoints: [{ stage: '2b_1', checkpoint: 'checkpoint 1', passed: 'true' }] })), false, 'a checkpoint whose passed is the text "true" is refused');
   assert.equal(isProjectSnapshot(snap({ ...FRAME5, checksEntered: -1 })), false, 'checksEntered -1 is refused');
+});
+
+test('(10) the release question text holds neither "checks passed" nor "findings closed"', async () => {
+  const v = await drawWith(snap(FRAME5));
+  try {
+    askFromReleaseRow(v);
+    const box = v.$('[data-role="question-text"]').parentElement;
+    assert.ok(!/checks passed/.test(box.textContent), 'the question says no "checks passed"');
+    assert.ok(!/findings closed/.test(box.textContent), 'the question says no "findings closed"');
+    assert.ok(/30 of 34 steps passed/.test(box.textContent), 'the question says "30 of 34 steps passed"');
+  } finally { v.dispose(); }
 });

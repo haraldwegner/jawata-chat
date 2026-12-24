@@ -586,7 +586,7 @@ function releaseDetail(binds: ReleaseBinding): string | undefined {
     }
   }
   if (binds.checksEntered !== undefined && binds.checksEntered > 0 && binds.checksPassed !== undefined) {
-    parts.push(`${binds.checksPassed} of ${binds.checksEntered} checks passed`);
+    parts.push(`${binds.checksPassed} of ${binds.checksEntered} steps passed`);
   }
   return parts.join(' · ');
 }

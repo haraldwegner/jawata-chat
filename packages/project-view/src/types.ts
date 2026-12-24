@@ -111,6 +111,8 @@ export interface Sprint {
   cutFrom?: string;
   /** The document names the principal could not parse ("never skipped"). */
   unread?: string[];
+  /** The count of the plan's headings that are no stage, counted by the engine; absent reads as 0. */
+  otherHeadings?: number;
   /** The audits of an open or imported sprint; a closed sprint carries none. */
   audits?: AuditRow[];
   /** The progress rows of the sprint in the engine's order (deliverables, fixes, not placed, release); absent reads as none. */
@@ -178,6 +180,8 @@ export interface FoundSprint {
   stageCount: number;
   progress: { passed: number; entered: number };
   unread: string[];
+  /** The count of the plan's headings that are no stage, counted by the engine; absent reads as 0. */
+  otherHeadings?: number;
   unplaced: string[];
   phases: HisPhaseRow[];
   deliverables: string[];

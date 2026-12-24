@@ -17,6 +17,7 @@ import type { ProjectSnapshot } from './types.js';
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isWholeCount = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 const isTextList = (v: unknown): boolean => Array.isArray(v) && v.every(isText);
 const oneOf = (values: readonly string[]) => (v: unknown): boolean => isText(v) && values.includes(v);
 
@@ -121,6 +122,7 @@ function isSprint(v: unknown): boolean {
   if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }
   if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
   if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
+  if (v.otherHeadings !== undefined && !isWholeCount(v.otherHeadings)) { return false; }
   if (v.audits !== undefined && !(Array.isArray(v.audits) && v.audits.every(isAudit))) { return false; }
   if (v.progress !== undefined && !(Array.isArray(v.progress) && v.progress.every(isProgressRow))) { return false; }
   if (v.whole !== undefined && !isProgressWhole(v.whole)) { return false; }

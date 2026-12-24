@@ -9,6 +9,13 @@ const RELEASE_SENTENCE = 'Asks main to release the stage that is ready; you are 
 const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 
+/** The words of a count of headings that are no stage: the text drawn, and the mouseover. */
+function otherHeadingsWords(count: number): { text: string; title: string } {
+  return count === 1
+    ? { text: '1 other heading', title: '1 heading of the plan is no stage. It is not a step, so no bar counts it.' }
+    : { text: `${count} other headings`, title: `${count} headings of the plan are no stage. They are not steps, so no bar counts them.` };
+}
+
 /** True when a refusal of the plans-folder move waits for jawata's next start: a run exists, or an order is in work. */
 function waitsForNextStart(refusal: string): boolean {
   return refusal.includes('a run exists') || refusal.includes('an order is in work');
@@ -284,6 +291,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               </RowMenu>
               <Ask where={inHead} asks={asks} />
             </div>
+            {!sprintFolded && (sprint.otherHeadings ?? 0) > 0 && (
+              <p data-role="other-headings" title={otherHeadingsWords(sprint.otherHeadings ?? 0).title}>{otherHeadingsWords(sprint.otherHeadings ?? 0).text}</p>
+            )}
             {!sprintFolded && sprint.progress !== undefined && sprint.progress.length > 0 && (
               <ul data-role="progress">
                 {sprint.progress.map((row, i) => {
@@ -369,6 +379,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               <span>{`${found.stageCount} stages`}</span>{' '}
               <span>{`${found.progress.passed} of ${found.progress.entered} steps`}</span>{' '}
               {found.unread.length > 0 && <span data-role="unread">{`Could not read: ${found.unread.join(', ')}`}</span>}{' '}
+              {(found.otherHeadings ?? 0) > 0 && <span data-role="found-other-headings" title={otherHeadingsWords(found.otherHeadings ?? 0).title}>{otherHeadingsWords(found.otherHeadings ?? 0).text}</span>}{' '}
               <RowMenu menuKey={`found/${found.name}`} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="found-more" moreTitle="The found sprint's menu: taking it into the record." menuRole="found-menu">
                 <button type="button" data-role="import-sprint" title="Brings this sprint into the record from its files. You are asked first." onClick={() => asks.ask(`found/${found.name}`, { text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Take into the record → chat</button>
               </RowMenu>

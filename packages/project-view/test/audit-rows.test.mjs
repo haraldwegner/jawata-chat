@@ -131,7 +131,7 @@ test('the seven state words: missing, refused, otherVersion and importedUnsigned
   }
 });
 
-test('a stage row with an audit draws its audit state beside the checkpoint mark, not in its menu (P17, D19)', async () => {
+test('a stage row with an audit puts its audit words in the checkpoint mark mouseover, not in its menu (P17, D19)', async () => {
   const stages = stagesOf(snap());
   stages[2] = { ...stages[2], checkpoint: stages[2].checkpoint || 'checkpoint 1', audit: audit({ state: 'missing', text: 'not audited', against: 'plan.md at 0123456789ab', hireId: null, round: null, file: 'R1-audit.md' }) };
   const { source } = stubSource(snap({ stages }));
@@ -142,9 +142,8 @@ test('a stage row with an audit draws its audit state beside the checkpoint mark
     assert.ok(row.querySelector('[data-role="stage-audit-against"]') === null, 'no stage-audit-against element');
     assert.ok(row.querySelector('[data-role="stage-audit-file"]') === null, 'no stage-audit-file element');
     assert.equal(row.querySelector('[data-role="row-menu"]')?.textContent.includes('not audited') ?? false, false, 'the audit words are not in the stage menu');
-    const drawn = row.querySelector('[data-role="checkpoint-audit"]');
-    assert.ok(drawn, 'the checkpoint row draws its audit beside the mark');
-    assert.equal(drawn.textContent, 'not audited');
+    assert.ok(row.querySelector('[data-role="checkpoint-audit"]') === null, 'the checkpoint row draws no checkpoint-audit element');
+    assert.ok(row.querySelector('[data-role="checkpoint-mark"]').getAttribute('title').endsWith('not audited'), 'the audit words are in the checkpoint mark mouseover');
   } finally { v.unmount(); }
 });
 
@@ -294,7 +293,7 @@ test('an old snapshot (the marked-two fixture without its audit and lock keys) d
 
 const WARN = 'color: var(--jc-warn, #b58900)';
 
-test('a checkpoint row draws its audit state beside the checkpoint mark, in the warning colour only for the four warning states (D19)', async () => {
+test('a checkpoint row turns its mark hollow for the four warning states, and puts the audit text in its mouseover (D19)', async () => {
   const warn = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
   const plain = ['signed', 'imported', 'overridden'];
   for (const word of [...warn, ...plain]) {
@@ -305,16 +304,12 @@ test('a checkpoint row draws its audit state beside the checkpoint mark, in the 
     try {
       const row = v.row('3');
       const mark = row.querySelector('[data-role="checkpoint-mark"]');
-      assert.equal(mark.textContent, '◆ checkpoint 1', 'the mark text is unchanged');
-      const drawn = mark.nextElementSibling;
+      assert.equal(mark.textContent, `${warn.includes(word) ? '◇' : '◆'} checkpoint 1`, `${word}: the mark is hollow for a warning state only`);
+      assert.equal(row.querySelector('[data-role="checkpoint-audit"]'), null, `${word} draws no checkpoint-audit element`);
       if (warn.includes(word)) {
-        assert.ok(drawn && drawn.getAttribute('data-role') === 'checkpoint-audit', `${word} draws the audit beside the mark`);
-        assert.equal(drawn.textContent, 'not audited');
-        assert.equal(drawn.getAttribute('data-audit-state'), word);
-        assert.equal(drawn.getAttribute('data-warning'), 'true', `${word} carries data-warning`);
-        assert.ok((drawn.getAttribute('style') ?? '').includes(WARN), `${word} carries the warning colour`);
+        assert.ok(mark.getAttribute('title').endsWith('not audited'), `${word} puts the audit text in the mark's mouseover`);
       } else {
-        assert.equal(row.querySelector('[data-role="checkpoint-audit"]'), null, `${word} draws no audit word beside the mark`);
+        assert.equal(mark.getAttribute('title'), 'Ends in checkpoint checkpoint 1: audited before its release.', `${word} keeps the plain title`);
       }
     } finally { v.unmount(); }
   }

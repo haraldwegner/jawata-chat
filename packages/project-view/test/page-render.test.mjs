@@ -123,7 +123,7 @@ test('the change entry of the header menu is drawn with a chooser (null folder o
   assert.equal(await drawn(nullFolder, undefined), false, 'no chooser given: not drawn');
 });
 
-test('with a waiting release the Waiting for you list holds its row, and the stage row shows release: yes', async () => {
+test('with a waiting release the Waiting for you list holds its row, and the stage row is drawn with no release-mark element', async () => {
   const snapshot = fixture('release-waiting.json');
   assert.ok(snapshot.waitingForYou.length >= 1, 'the fixture holds a waiting row');
   const waiting = snapshot.waitingForYou[0];
@@ -133,7 +133,8 @@ test('with a waiting release the Waiting for you list holds its row, and the sta
     assert.equal(items.length, snapshot.waitingForYou.length);
     assert.match(items[0].textContent, new RegExp(`${waiting.sprint}.*${waiting.stage}.*ready to release`));
     const row = v.$(`[data-role="stage-row"][data-stage-id="${waiting.stage}"]`);
-    assert.ok(row.querySelector('[data-role="release-mark"]'), 'the stage row shows a release mark');
+    assert.ok(row, 'the stage row is drawn');
+    assert.ok(row.querySelector('[data-role="release-mark"]') === null, 'the stage row draws no release-mark element; its release is in the menu');
   } finally { v.dispose(); }
 });
 

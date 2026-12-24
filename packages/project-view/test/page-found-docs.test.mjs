@@ -80,7 +80,7 @@ test('with a release word bound the header still draws no menu (P3)', async () =
   } finally { v.dispose(); }
 });
 
-test('a done stage of an imported sprint reads imported, not seen run; a stage not done, or of an open sprint, does not', async () => {
+test('a done stage of an imported sprint has its bar say jawata did not see the checks run; a stage not done, or of an open sprint, does not', async () => {
   const snapshot = importedState();
   const imported = snapshot.sprints.find(s => s.name === '28h');
   const open = snapshot.sprints.find(s => s.name === '28i');
@@ -97,9 +97,10 @@ test('a done stage of an imported sprint reads imported, not seen run; a stage n
   const v = await shown(snapshot);
   try {
     const row = (sprint, id) => v.$(`[data-role="sprint"][data-sprint="${sprint}"] [data-role="stage-row"][data-stage-id="${id}"]`);
-    const reads = (sprint, id) => row(sprint, id).querySelector('[data-role="imported-not-seen-run"]') !== null;
+    // The reading now sits in the bar's mouseover; the row draws no imported-not-seen-run element.
+    const reads = (sprint, id) => row(sprint, id).querySelector('[data-role="bar"]').getAttribute('title').includes('jawata did not see these checks run.');
     assert.equal(reads('28h', '1'), true, 'imported, done by passed === entered');
-    assert.equal(row('28h', '1').querySelector('[data-role="imported-not-seen-run"]').textContent, 'imported, not seen run');
+    assert.ok(row('28h', '1').querySelector('[data-role="imported-not-seen-run"]') === null, 'the row draws no imported-not-seen-run element');
     assert.equal(reads('28h', '2'), false, 'imported, not done (1 of 2) and not closed');
     assert.equal(reads('28h', '3'), true, 'imported, listed in closed with a 0 of 0 bar');
     assert.equal(reads('28h', '4'), false, 'imported, 0 of 0 and not listed in closed: not done');

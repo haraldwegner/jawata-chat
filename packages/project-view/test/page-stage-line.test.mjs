@@ -51,6 +51,11 @@ async function mount(source) {
 }
 
 const STATES = ['empty.json', 'marked-two.json', 'marked-three.json', 'stages-28h-bugfixes.json', 'release-waiting.json', 'single-paused.json'];
+// The ids of the stages of a snapshot that have a release of their own: the release mark is gone from the row, the menu words stay.
+function releaseIds(snapshot) {
+  return new Set((snapshot.sprints ?? []).flatMap(s => s.stages ?? []).filter(st => st.release?.row).map(st => st.id));
+}
+
 // The element children a stage line may hold: the mark box (a label), and the roles the line draws; the row menu and an open question are left out.
 const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu-wrap', 'mark-state', 'question']);
 
@@ -70,7 +75,7 @@ test('in every stage row of every fixture the line holds only the mark box and t
   }
 });
 
-test('a stage row holds the engine sentence noPlan exactly when the stage has one, and no page text of its own', async () => {
+test('a stage row draws no no-plan element, and its text does not hold the engine sentence', async () => {
   let withSentence = 0;
   for (const name of STATES) {
     const snapshot = fixture(name);
@@ -88,8 +93,8 @@ test('a stage row holds the engine sentence noPlan exactly when the stage has on
         const holders = row.querySelectorAll('[data-role="no-plan"]');
         if (typeof stage?.noPlan === 'string' && stage.noPlan !== '') {
           withSentence += 1;
-          assert.equal(holders.length, 1, `${name}: stage ${stage.id} holds one no-plan element`);
-          assert.equal(holders[0].textContent, stage.noPlan, `${name}: stage ${stage.id} shows the engine sentence exactly`);
+          assert.equal(holders.length, 0, `${name}: stage ${stage.id} draws no no-plan element`);
+          assert.ok(!row.textContent.includes(stage.noPlan), `${name}: stage ${stage.id} row text does not hold the sentence`);
         } else {
           assert.equal(holders.length, 0, `${name}: stage ${stage?.id} with no sentence holds no no-plan element`);
         }
@@ -109,11 +114,12 @@ test('the page text contains neither release: yes nor release: no', async () => 
   }
 });
 
-test('a stage with a release of its own has a release mark and its menu holds No release and no Gets a release', async () => {
+test('a stage with a release of its own has its menu holding No release and no Gets a release', async () => {
   const { source } = stubSource(fixture('marked-two.json'));
   const view = await mount(source);
   try {
-    const marked = view.$$('[data-role="stage-row"]').filter(row => row.querySelector('[data-role="release-mark"]'));
+    const withRelease = releaseIds(fixture('marked-two.json'));
+    const marked = view.$$('[data-role="stage-row"]').filter(row => withRelease.has(row.getAttribute('data-stage-id')));
     assert.ok(marked.length > 0, 'marked-two holds a stage with a release of its own');
     for (const row of marked) {
       await view.click(row.querySelector('[data-role="stage-more"]'));
@@ -124,11 +130,12 @@ test('a stage with a release of its own has a release mark and its menu holds No
   } finally { view.unmount(); }
 });
 
-test('a stage without a release of its own has no release mark and its menu holds Gets a release', async () => {
+test('a stage without a release of its own has its menu holding Gets a release', async () => {
   const { source } = stubSource(fixture('marked-two.json'));
   const view = await mount(source);
   try {
-    const plain = view.$$('[data-role="stage-row"]').filter(row => !row.querySelector('[data-role="release-mark"]'));
+    const withRelease = releaseIds(fixture('marked-two.json'));
+    const plain = view.$$('[data-role="stage-row"]').filter(row => !withRelease.has(row.getAttribute('data-stage-id')));
     assert.ok(plain.length > 0, 'marked-two holds a stage without a release of its own');
     for (const row of plain) {
       await view.click(row.querySelector('[data-role="stage-more"]'));
@@ -144,7 +151,8 @@ test('a click on Gets a release in the menu sends release_yes once with the spri
   const { source, state } = stubSource(snapshot);
   const view = await mount(source);
   try {
-    const row = view.$$('[data-role="stage-row"]').find(r => !r.querySelector('[data-role="release-mark"]'));
+    const withRelease = releaseIds(snapshot);
+    const row = view.$$('[data-role="stage-row"]').find(r => !withRelease.has(r.getAttribute('data-stage-id')));
     const id = row.getAttribute('data-stage-id');
     await view.click(row.querySelector('[data-role="stage-more"]'));
     await view.click(row.querySelector('[data-role="release-yes"]'));
@@ -154,7 +162,7 @@ test('a click on Gets a release in the menu sends release_yes once with the spri
   } finally { view.unmount(); }
 });
 
-test('the mark box, the bar, the checkpoint mark, running and imported-not-seen-run carry their mouseovers', async () => {
+test('the mark box, the bar, the checkpoint mark and running carry their mouseovers; no imported-not-seen-run element is drawn', async () => {
   let checkpoints = 0;
   let bars = 0;
   for (const name of STATES) {
@@ -166,18 +174,16 @@ test('the mark box, the bar, the checkpoint mark, running and imported-not-seen-
       }
       for (const bar of view.$$('[data-role="bar"]')) {
         bars += 1;
-        assert.match(bar.getAttribute('title'), /^\d+ of \d+ checks passed$/, `${name}: the bar reads checks passed`);
+        assert.match(bar.getAttribute('title'), /^\d+ of \d+ checks passed(\. Read from the plan's files at import\. jawata did not see these checks run\.)?$/, `${name}: the bar reads checks passed`);
       }
       for (const mark of view.$$('[data-role="checkpoint-mark"]')) {
         checkpoints += 1;
-        assert.equal(mark.getAttribute('title'), `Ends in checkpoint ${mark.textContent.replace('◆ ', '')}: audited before its release.`, `${name}: the checkpoint mark`);
+        assert.ok(mark.getAttribute('title').startsWith(`Ends in checkpoint ${mark.textContent.slice(2)}: audited before its release.`), `${name}: the checkpoint mark`);
       }
       for (const running of view.$$('[data-role="running"]')) {
         assert.equal(running.getAttribute('title'), 'An agent is working on this stage now.', `${name}: running`);
       }
-      for (const imported of view.$$('[data-role="imported-not-seen-run"]')) {
-        assert.equal(imported.getAttribute('title'), "Read from the plan's files at import. jawata did not see these checks run.", `${name}: imported, not seen run`);
-      }
+      assert.equal(view.$$('[data-role="imported-not-seen-run"]').length, 0, `${name}: no imported-not-seen-run element`);
     } finally { view.unmount(); }
   }
   assert.ok(checkpoints > 0, 'a fixture shows a checkpoint mark');

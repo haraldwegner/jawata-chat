@@ -91,8 +91,10 @@ test('a stage with checkpoint "checkpoint 1" draws one diamond mark with its tex
     const row = v.$(`[data-role="stage-row"][data-stage-id="${withMark.id}"]`);
     const marks = row.querySelectorAll('[data-role="checkpoint-mark"]');
     assert.equal(marks.length, 1, 'one checkpoint mark');
-    assert.equal(marks[0].textContent, '◆ checkpoint 1');
-    assert.equal(marks[0].getAttribute('title'), 'Ends in checkpoint checkpoint 1: audited before its release.');
+    // A warning audit reads as the hollow mark ◇; its text is added to the mouseover, after the old title.
+    const hollow = ['missing', 'refused', 'otherVersion', 'importedUnsigned'].includes(withMark.audit?.state);
+    assert.equal(marks[0].textContent, `${hollow ? '◇' : '◆'} checkpoint 1`);
+    assert.ok(marks[0].getAttribute('title').startsWith('Ends in checkpoint checkpoint 1: audited before its release.'), 'the mark keeps the old title first');
     const plain = v.$(`[data-role="stage-row"][data-stage-id="${withoutMark.id}"]`);
     assert.equal(plain.querySelectorAll('[data-role="checkpoint-mark"]').length, 0, 'an empty checkpoint draws no mark');
   } finally { v.dispose(); }

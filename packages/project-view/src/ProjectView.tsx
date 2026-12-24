@@ -513,25 +513,24 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
 }) {
   const args = { sprint, stage: stage.id };
   const menuKey = `stage/${sprint}/${stage.id}`;
+  // A checkpoint whose audit is in a warning state reads hollow; its audit text is added to the mark's mouseover.
+  const warned = stage.checkpoint !== '' && !!stage.audit && WARNING_STATES.includes(stage.audit.state);
+  const checkpointTitle = `Ends in checkpoint ${stage.checkpoint}: audited before its release.` + (warned && stage.audit ? ` ${stage.audit.text}` : '');
+  const barTitle = `${stage.bar.passed} of ${stage.bar.entered} checks passed` + (importedDone ? `. Read from the plan's files at import. jawata did not see these checks run.` : '');
   return (
     <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
       style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
       onContextMenu={(e) => { e.preventDefault(); setOpenMenu(menuKey); }}>
-      <span data-role="stage-id">{stage.id}</span>{' '}
-      <span data-role="stage-title">{stage.title}</span>{' '}
-      {typeof stage.noPlan === 'string' && stage.noPlan !== '' && <><span data-role="no-plan">{stage.noPlan}</span>{' '}</>}
-      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={`Ends in checkpoint ${stage.checkpoint}: audited before its release.`}>{`◆ ${stage.checkpoint}`}</span>}
-      {stage.checkpoint !== '' && stage.audit && WARNING_STATES.includes(stage.audit.state) && <span data-role="checkpoint-audit" data-audit-state={stage.audit.state} data-warning="true" style={WARNING_STYLE}>{stage.audit.text}</span>}{' '}
+      <span data-role="stage-id" title={stage.title}>{stage.id}</span>{' '}
+      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{`${warned ? '◇' : '◆'} ${stage.checkpoint}`}</span>}{' '}
       {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}{' '}
       <span data-role="bar" role="progressbar" aria-valuemin={0} aria-valuemax={stage.bar.entered} aria-valuenow={stage.bar.passed}
-        title={`${stage.bar.passed} of ${stage.bar.entered} checks passed`}>
+        title={barTitle}>
         <span data-role="bar-track" style={{ display: 'inline-block', width: '6em', height: '0.6em', border: '1px solid currentColor', verticalAlign: 'middle' }}>
           <span data-role="bar-fill" style={{ display: 'block', height: '100%', background: 'currentColor', width: `${barPercent(stage.bar)}%` }} />
         </span>
       </span>{' '}
-      {importedDone && <span data-role="imported-not-seen-run" title="Read from the plan's files at import. jawata did not see these checks run.">imported, not seen run</span>}{' '}
       {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}{' '}
-      {stage.release.row && <span data-role="release-mark" title="Ends in a release of its own.">⚑</span>}{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
         {stage.mark ? (
           <button type="button" data-role="unmark-entry" title={`Takes the mark off ${stage.id}.`} onClick={() => onCommand({ name: 'unmark', arguments: args })}>Unmark</button>

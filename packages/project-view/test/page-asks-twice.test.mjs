@@ -113,16 +113,24 @@ test('Sign off in the SPEC row menu asks Sign off the spec of 28j?, and Confirm 
   } finally { v.unmount(); }
 });
 
-test('Approve plan in the Waiting-for-you row asks Approve the plan of 28j?, and Confirm sends approve_plan once; the sprint head draws none (P10)', async () => {
+test('Approve plan in the PLAN row menu asks Approve the plan of 28j?, and Confirm sends approve_plan once; the sprint head draws none (P10)', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
     assert.ok(v.$('[data-role="approve-plan"]') === null, 'the sprint head draws no Approve plan');
-    await assertAsksTwice(v,
-      state,
-      () => v.$('[data-role="waiting-approve-plan"]'),
-      'Approve the plan of 28j?',
-      { name: 'approve_plan', arguments: { sprint: '28j' } });
+    const plan = () => v.$('[data-role="phase"][data-phase="PLAN"]');
+    await v.click(plan().querySelector('[data-role="document-more"]'));
+    await v.click(plan().querySelector('[data-role="doc-approve-plan-entry"]'));
+    assert.deepEqual(state.commands, [], 'one click sends nothing');
+    assert.equal(questionOf(v), 'Approve the plan of 28j?');
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, [], 'Cancel sends nothing');
+    assert.equal(questionOf(v), null, 'Cancel ends the question');
+    await v.click(plan().querySelector('[data-role="document-more"]'));
+    await v.click(plan().querySelector('[data-role="doc-approve-plan-entry"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j' } }], 'Confirm sends approve_plan once');
+    assert.equal(questionOf(v), null, 'Confirm ends the question');
   } finally { v.unmount(); }
 });
 

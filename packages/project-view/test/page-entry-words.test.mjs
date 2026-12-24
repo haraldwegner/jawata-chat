@@ -50,7 +50,12 @@ function withReleaseWaiting() {
 }
 
 // The four mouseover sentences of the work entries, as the page holds them.
-const ENTRY_RELEASE = 'Asks main to release the stage that is ready; you are asked first.';
+const ENTRY_RELEASE = 'Your release word for R3. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.';
+const STAGE3_RELEASE_ENTRY = '[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="3"] [data-role="release-entry"]';
+/** Opens the ⋯ menu of stage 3 of 28j (the release entry lives in the stage row's menu). */
+async function openStage3Menu(v) {
+  await act(async () => { v.$('[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="3"] [data-role="stage-more"]').click(); });
+}
 const ENTRY_IMPORT = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const ENTRY_STARTUP = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 const ENTRY_PHASES = 'Asks main to cut this sprint into phases with you, entering only the phases you agree to and placing the stages in them; you are asked first.';
@@ -86,11 +91,10 @@ test("every work entry's mouseover is one plain sentence that says what happens 
   const waiting = withReleaseWaiting();
   const waitingView = await shown(waiting);
   try {
-    const row = waitingView.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assertPlainSentence(button.getAttribute('title'), ENTRY_RELEASE, waiting);
+    await openStage3Menu(waitingView);
+    const entry = waitingView.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE, 'the release entry carries the release title (two sentences by the census, frame 5, so not the one-sentence rule)');
   } finally { waitingView.dispose(); }
 
 });
@@ -127,12 +131,11 @@ test('the Release… button of the waiting row of 28j stage 3 carries the page\'
   const snapshot = withReleaseWaiting();
   const v = await shown(snapshot);
   try {
-    const row = v.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assert.equal(button.getAttribute('title'), ENTRY_RELEASE);
-    assert.notEqual(button.getAttribute('title'), snapshot.orderWords.RELEASE);
+    await openStage3Menu(v);
+    const entry = v.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE);
+    assert.notEqual(entry.getAttribute('title'), snapshot.orderWords.RELEASE);
   } finally { v.dispose(); }
 });
 
@@ -155,11 +158,10 @@ test('with no orderWords key the page still accepts the snapshot and the four en
   try {
     assert.ok(v.$('[data-role="menu-import-existing"]') === null, 'no menu-import-existing');
     assert.ok(v.$('[data-role="menu-release"]') === null, 'no menu-release');
-    const row = v.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assert.equal(button.getAttribute('title'), ENTRY_RELEASE);
+    await openStage3Menu(v);
+    const entry = v.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE);
   } finally { v.dispose(); }
 });
 
@@ -236,14 +238,6 @@ function withPhases() {
   return snapshot;
 }
 
-const CONTROLS = [
-  ['P9 the waiting Sign off', () => withSpecToSign(null), {}, '[data-role="waiting-sign-off"]', SIGN_OFF_WORDS],
-  ['P9 the waiting Approve plan', () => {
-    const s = structuredClone(fixture('marked-two.json'));
-    s.waitingForYou = [{ kind: 'approvePlan', sprint: s.sprints[0].name }];
-    return s;
-  }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
-];
 
 test('P9 the document row menu holds Sign off… with its mouseover, when no lock holds it', async () => {
   const v = await shown(withSpecToSign(null));
@@ -276,15 +270,3 @@ test('the document row menu holds Open the document with its mouseover', async (
   } finally { v.dispose(); }
 });
 
-for (const [name, build, props, selector, words] of CONTROLS) {
-  test(`${name} has a non-empty mouseover and it reads: ${words}`, async () => {
-    const v = await shown(build(), props);
-    try {
-      const control = v.$(selector);
-      assert.ok(control !== null, `the control ${selector} is drawn`);
-      const title = control.getAttribute('title');
-      assert.ok(title !== null && title !== '', `${name} has a mouseover`);
-      assert.equal(title, words);
-    } finally { v.dispose(); }
-  });
-}

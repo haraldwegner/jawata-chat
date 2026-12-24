@@ -136,15 +136,15 @@ test('(4b) a click on a release waiting row for stage 2a opens its folded progre
   }
 });
 
-test('(4c) a click on the Sign off button inside a waiting row does not call scrollIntoView', async () => {
+test('(4c) a click on a showstopper choice button inside a waiting row does not call scrollIntoView', async () => {
   const calls = [];
   const proto = window.Element.prototype;
   const original = proto.scrollIntoView;
   proto.scrollIntoView = function () { calls.push(this); };
-  const v = await drawWith(withWaiting([signOffRow]));
+  const v = await drawWith(withWaiting([stopperRow]));
   try {
-    await v.click(v.$('[data-role="waiting-sign-off"]'));
-    assert.equal(calls.length, 0, 'the button click calls nothing');
+    await v.click(v.$('[data-role="showstopper-choice"]'));
+    assert.equal(calls.length, 0, 'the choice button click calls nothing');
   } finally {
     v.dispose();
     if (original === undefined) { delete proto.scrollIntoView; } else { proto.scrollIntoView = original; }

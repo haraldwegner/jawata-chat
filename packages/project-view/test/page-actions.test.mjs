@@ -105,6 +105,12 @@ const withReleaseWord = (binds) => {
   return snapshot;
 };
 const questionText = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
+// Opens the menu of stage row <stage>, clicks its Release… entry, which asks the release question inside that row.
+const clickReleaseEntry = async (v, stage = '1') => {
+  const row = v.$(`[data-role="stage-row"][data-stage-id="${stage}"]`);
+  await v.click(row.querySelector('[data-role="stage-more"]'));
+  await v.click(row.querySelector('[data-role="release-entry"]'));
+};
 
 test('Release… on a waiting row asks Release 28j 1? and sends nothing until Confirm', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
@@ -112,7 +118,10 @@ test('Release… on a waiting row asks Release 28j 1? and sends nothing until Co
   try {
     const waiting = v.$('[data-role="waiting-row"]');
     assert.ok(waiting, 'the fixture has one waiting row');
-    const release = waiting.querySelector('button');
+    const stageRow = v.$('[data-role="stage-row"][data-stage-id="1"]');
+    assert.ok(stageRow, 'the fixture has stage row 1');
+    await v.click(stageRow.querySelector('[data-role="stage-more"]'));
+    const release = stageRow.querySelector('[data-role="release-entry"]');
     assert.equal(release.textContent, 'Release…');
     await v.click(release);
     assert.deepEqual(state.commands, [], 'the click sends no command');
@@ -127,7 +136,7 @@ test('Confirm sends give_order RELEASE once, no prompt, and the question disappe
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="waiting-row"] button'));
+    await clickReleaseEntry(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.prompts, []);
     assert.deepEqual(state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '1' } }]);
@@ -139,29 +148,11 @@ test('Cancel sends nothing and the question disappears', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="waiting-row"] button'));
+    await clickReleaseEntry(v);
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, []);
     assert.deepEqual(state.prompts, []);
     assert.equal(questionText(v), null);
-  } finally { v.unmount(); }
-});
-
-test('the header draws no menu (P3); the Waiting-for-you row holds Release… for the bound stage, asks Release 28j 1?, and Confirm sends the word', async () => {
-  const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
-  const v = await mount(source);
-  try {
-    assert.ok(v.$('[data-role="header"] details[data-role="header-menu"]') === null, 'the header draws no menu');
-    assert.ok(v.$('[data-role="menu-release"]') === null, 'no Release… entry in a header menu');
-    const release = [...v.$('[data-role="waiting-row"]').querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(release, 'the waiting row holds Release…');
-    await v.click(release);
-    assert.deepEqual(state.commands, []);
-    assert.deepEqual(state.prompts, []);
-    assert.equal(questionText(v).includes('Release 28j 1?'), true);
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.prompts, []);
-    assert.deepEqual(state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '1' } }]);
   } finally { v.unmount(); }
 });
 
@@ -193,7 +184,7 @@ test('a new snapshot ends an open release question', async () => {
   const { source, state, notify } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="waiting-row"] button'));
+    await clickReleaseEntry(v);
     assert.notEqual(questionText(v), null);
     state.snapshot = withReleaseWord({ sprint: '28j', stage: '1' });
     await act(async () => { notify(); });

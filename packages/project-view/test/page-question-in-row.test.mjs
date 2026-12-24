@@ -99,9 +99,8 @@ const QUESTIONS = '[data-role="question"], [data-role="release-question"]';
 const ASKED = [
   ['Sign off on a document step', async v => { await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]')); return v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'); }, 'Sign off the spec of 28j?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
-  ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off the spec of 28j?'],
-  ['Approve plan in a waiting row', v => v.$('[data-role="waiting-approve-plan"]'), 'Approve the plan of 28j?'],
-  ['Release… in a waiting row', v => v.waiting('ready to release').querySelector('button'), 'Release 28j 1?'],
+  ['Approve plan in the PLAN row menu', async v => { await v.click(v.phase('28j', 'PLAN').querySelector('[data-role="document-more"]')); return v.phase('28j', 'PLAN').querySelector('[data-role="doc-approve-plan-entry"]'); }, 'Approve the plan of 28j?'],
+  ['Release… in the stage row menu', async v => { await v.click(v.stage('28j', '1').querySelector('[data-role="stage-more"]')); return v.stage('28j', '1').querySelector('[data-role="release-entry"]'); }, 'Release 28j 1?'],
 ];
 
 for (const [name, opener, words] of ASKED) {

@@ -120,12 +120,29 @@ test('Release from the Waiting-for-you row opens the release question and Confir
   try {
     assert.ok(gone.$('[data-role="menu-release"]') === null, 'no menu-release');
   } finally { gone.unmount(); }
-  await checkEntry({
-    snapshot: snap,
-    open: m => m.$$('[data-role="waiting-row"] button').find(b => b.textContent === 'Release…'),
-    question: `Release ${binds.sprint} ${binds.stage}?`,
-    command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } },
-  });
+  // the release entry lives in the bound stage's row menu (census: the release row menu); its question is drawn inside that row
+  const stage = `[data-role="sprint"][data-sprint="${binds.sprint}"] [data-role="stage-row"][data-stage-id="${binds.stage}"]`;
+  const first = stubSource(snap);
+  const m = await mount(first.source);
+  try {
+    await m.click(m.$(`${stage} [data-role="stage-more"]`));
+    await m.click(m.$(`${stage} [data-role="release-entry"]`));
+    assert.deepEqual(first.state.commands, []);
+    assert.deepEqual(first.state.prompts, []);
+    assert.equal(m.$('[data-role="question-text"]').textContent, `Release ${binds.sprint} ${binds.stage}?`);
+    await m.click(m.$('[data-role="confirm-question"]'));
+    assert.deepEqual(first.state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } }]);
+    assert.deepEqual(first.state.prompts, []);
+  } finally { m.unmount(); }
+  const second = stubSource(snap);
+  const n = await mount(second.source);
+  try {
+    await n.click(n.$(`${stage} [data-role="stage-more"]`));
+    await n.click(n.$(`${stage} [data-role="release-entry"]`));
+    await n.click(n.$('[data-role="cancel-question"]'));
+    assert.deepEqual(second.state.commands, []);
+    assert.deepEqual(second.state.prompts, []);
+  } finally { n.unmount(); }
 });
 
 test('the empty page draws no Start a sprint and no Set up this project button', async () => {

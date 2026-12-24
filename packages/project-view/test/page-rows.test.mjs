@@ -133,9 +133,11 @@ test('each prompt-sending control has a title equal to the prompt it sends, and 
 
   const withBinds = await shown(fixture('release-waiting.json'));
   try {
-    // the release question: the Release… of the Waiting-for-you row opens it, Confirm sends the release word
-    const releaseButton = [...withBinds.$('[data-role="waiting-row"]').querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(releaseButton, 'the waiting row holds Release…');
+    // the release question: the Release… entry of the bound stage's row menu opens it, Confirm sends the release word
+    const stage1 = '[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="1"]';
+    act(() => { withBinds.$(`${stage1} [data-role="stage-more"]`).click(); });
+    const releaseButton = withBinds.$(`${stage1} [data-role="release-entry"]`);
+    assert.ok(releaseButton !== null, 'the menu of stage 1 holds the release entry');
     act(() => { releaseButton.click(); });
     const confirm = withBinds.$('[data-role="confirm-question"]');
     act(() => { confirm.click(); });

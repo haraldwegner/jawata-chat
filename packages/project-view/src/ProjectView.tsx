@@ -2,13 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { RowMenu } from './RowMenu.js';
 import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Stage } from './types.js';
 
-const SIGN_OFF_WORDS = 'Signs this document off as yours. You are asked first.';
 // The entry of a document row's menu: the sentence it shows as its mouseover (T6b).
 const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
 // The document steps a sprint draws as rows, in the engine's order; the audit and sign-off steps are states of these rows, not rows (T6b).
 const DOCUMENT_ROWS: readonly string[] = ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN'];
-// A work entry's mouseover: one plain sentence of what happens and that you are asked first. It is never the prompt the agent is given (the engine's orderWords).
-const RELEASE_SENTENCE = 'Asks main to release the stage that is ready; you are asked first.';
 const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 
@@ -182,27 +179,20 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           <ul hidden={waitingHidden}>
             {snapshot.waitingForYou.map(w => {
               if (w.kind === 'signOff') {
-                const inRow = `waiting/signOff/${w.sprint}/${w.documentStep}`;
                 return (
                   <li key={`signOff/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
                     onClick={(e) => goToWaitingRow(w, e.target)}>
                     {`Sign off the ${phaseWord(w.documentStep)} of ${w.sprint} `}
-                    <button type="button" data-role="waiting-sign-off" title={SIGN_OFF_WORDS} onClick={() => asks.ask(inRow, signPhaseQuestion(w.sprint, w.documentStep))}>Sign off</button>
-                    <Ask where={inRow} asks={asks} />
                   </li>
                 );
               }
               if (w.kind === 'approvePlan') {
                 const rowId = w.phase === undefined ? `approvePlan/${w.sprint}` : `approvePlan/${w.sprint}/${w.phase}`;
-                const inRow = `waiting/${rowId}`;
                 const rowWords = w.phase === undefined ? `Approve the plan of ${w.sprint} ` : `Approve the plan of phase ${w.phase} of ${w.sprint} `;
-                const rowTitle = w.phase === undefined ? 'Approves this plan as yours. You are asked first.' : w.reason;
                 return (
                   <li key={rowId} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
                     onClick={(e) => goToWaitingRow(w, e.target)}>
                     {rowWords}
-                    <button type="button" data-role="waiting-approve-plan" title={rowTitle} onClick={() => asks.ask(inRow, approvePlanQuestion(w.sprint, w.phase))}>Approve plan</button>
-                    <Ask where={inRow} asks={asks} />
                   </li>
                 );
               }
@@ -224,15 +214,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   </li>
                 );
               }
-              const inRow = `waiting/release/${w.sprint}/${w.stage}`;
               return (
                 <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
                   onClick={(e) => goToWaitingRow({ kind: 'release', sprint: w.sprint, stage: w.stage }, e.target)}>
                   {`${w.sprint} ${w.stage} ready to release `}
-                  {binds && binds.sprint === w.sprint && binds.stage === w.stage && (
-                    <button type="button" title={RELEASE_SENTENCE} onClick={() => asks.ask(inRow, releaseQuestion(binds))}>Release…</button>
-                  )}
-                  <Ask where={inRow} asks={asks} />
                 </li>
               );
             })}
@@ -283,7 +268,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
             openMenu={openMenu} setOpenMenu={setOpenMenu} marked={marked}
-            onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} />
+            onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} binds={binds} asks={asks} />
         );
         return (
           <section key={sprint.name} data-role="sprint" data-sprint={sprint.name} data-standing={standing}>
@@ -341,6 +326,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
                 const menuKey = `document/${sprint.name}/${p.documentStep.toLowerCase()}`;
                 const signOffWaits = snapshot.waitingForYou.some(w => w.kind === 'signOff' && w.sprint === sprint.name && w.documentStep === p.documentStep);
+                // The Approve plan entries of the PLAN row: one per waiting approvePlan row of this sprint.
+                const approvals = p.documentStep === 'PLAN'
+                  ? snapshot.waitingForYou.flatMap(w => (w.kind === 'approvePlan' && w.sprint === sprint.name ? [w] : []))
+                  : [];
                 const warning = p.audit ? WARNING_STATES.includes(p.audit.state) : false;
                 const openTitle = p.documentStep === 'BRAINSTORM' ? 'Opens the brainstorm document of this sprint in the editor.' : 'Opens the sprint document in the editor.';
                 return (
@@ -365,6 +354,13 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                       <button type="button" data-role="doc-sign-off-entry" disabled={!!p.lock} title={p.lock || SIGN_OFF_TITLE}
                         onClick={() => { if (!p.lock) { asks.ask(inPhase, signPhaseQuestion(sprint.name, p.documentStep)); setOpenMenu(null); } }}>Sign off…</button>
                     )}
+                    {approvals.map(w => (
+                      <button key={w.phase ?? ''} type="button" data-role="doc-approve-plan-entry"
+                        title={w.phase === undefined ? 'Approves this plan as yours. You are asked first.' : w.reason}
+                        onClick={() => { asks.ask(inPhase, approvePlanQuestion(sprint.name, w.phase)); setOpenMenu(null); }}>
+                        {w.phase === undefined ? 'Approve plan…' : `Approve plan of phase ${w.phase}…`}
+                      </button>
+                    ))}
                     {p.document !== '' && (
                       <button type="button" data-role="doc-open-entry" title={openTitle} onClick={() => { onOpen(p.document); setOpenMenu(null); }}>Open the document</button>
                     )}
@@ -535,7 +531,7 @@ function cutAt60(line: string): string {
 const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
 const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
 
-function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMenu, marked, onRunMarked }: {
+function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
   stage: Stage;
   sprint: string;
   onCommand: (command: PersonCommand) => void;
@@ -548,6 +544,9 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
   marked: number;
   /** What the top button does: asks, then sends run. */
   onRunMarked: () => void;
+  /** The release word the page is bound to, when it names this sprint and stage: its menu holds the Release… entry. */
+  binds: { sprint: string; stage: string } | null;
+  asks: Asking;
 }) {
   const args = { sprint, stage: stage.id };
   const menuKey = `stage/${sprint}/${stage.id}`;
@@ -572,6 +571,11 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
       <span data-role="bar-count">{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
       {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
+        {binds !== null && binds.sprint === sprint && binds.stage === stage.id && (
+          <button type="button" data-role="release-entry"
+            title={`Your release word for R${stage.id}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
+            onClick={() => { asks.ask(menuKey, releaseQuestion(binds)); setOpenMenu(null); }}>Release…</button>
+        )}{' '}
         {stage.mark ? (
           <button type="button" data-role="unmark-entry" title={`Takes the mark off ${stage.id}.`} onClick={() => onCommand({ name: 'unmark', arguments: args })}>Unmark</button>
         ) : (
@@ -586,6 +590,7 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
           <button type="button" data-role="release-yes" title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
         )}
       </RowMenu>
+      <Ask where={menuKey} asks={asks} />
     </li>
   );
 }

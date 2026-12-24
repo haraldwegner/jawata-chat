@@ -61,23 +61,6 @@ async function mount(source) {
   };
 }
 
-test('Approve plan of a sprint sends approve_plan with that sprint, from the Waiting-for-you row (the sprint head has none)', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  const sprint = snapshot.sprints[0].name;
-  for (const p of snapshot.sprints[0].documentSteps) { delete p.lock; } // the engine locks Approve plan in this fixture; the lock is pinned in audit-rows.test.mjs
-  snapshot.waitingForYou = [{ kind: 'approvePlan', sprint, documentStep: 'PLAN' }];
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const button = v.buttons('Approve plan');
-    assert.equal(button.length, 1, 'the page has one Approve plan button, the waiting row\'s');
-    assert.ok(button[0].closest('[data-role="waiting-row"]') !== null, 'it is in the Waiting-for-you row');
-    await v.click(button[0]);
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint } }]);
-  } finally { v.unmount(); }
-});
-
 test('a phase with a document shows Sign off and Open, a phase with none shows neither; Sign off sends sign_off with that phase, Open opens the path and sends nothing', async () => {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0].name;

@@ -250,7 +250,7 @@ test('a SPEC menu with a lock draws Sign off… disabled with the lock as its ti
   } finally { v2.unmount(); }
 });
 
-test('the sprint head draws no Approve plan whatever the PLAN lock is (P10); the waiting row sends approve_plan', async () => {
+test('the sprint head draws no Approve plan whatever the PLAN lock is (P10); the PLAN row menu sends approve_plan', async () => {
   const locked = stubSource(snap({ phases: [phase('SPEC'), phase('PLAN', { lock: 'the plan audit refused it' })] }));
   const v1 = await mount(locked.source);
   try {
@@ -267,7 +267,8 @@ test('the sprint head draws no Approve plan whatever the PLAN lock is (P10); the
   const v2 = await mount(open.source);
   try {
     assert.ok(v2.$('[data-role="approve-plan"]') === null, 'no Approve plan in the head when the plan waits either');
-    await v2.click(v2.$('[data-role="waiting-approve-plan"]'));
+    await v2.click(v2.$('[data-role="phase"][data-phase="PLAN"] [data-role="document-more"]'));
+    await v2.click(v2.$('[data-role="phase"][data-phase="PLAN"] [data-role="doc-approve-plan-entry"]'));
     await v2.click(v2.$('[data-role="confirm-question"]'));
     assert.deepEqual(open.state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j' } }]);
   } finally { v2.unmount(); }

@@ -132,6 +132,8 @@ export interface Sprint {
   stagesDone?: number;
   /** The stages the plan names, as the engine counts them; absent reads as no count. */
   stagesTotal?: number;
+  /** The count of additions made to the raw document after the spec's sign-off, as the engine counts them; absent reads as 0. */
+  additions?: number;
   /** The audits of an open or imported sprint; a closed sprint carries none. */
   audits?: AuditRow[];
   /** The progress rows of the sprint in the engine's order (deliverables, fixes, not placed, release); absent reads as none. */

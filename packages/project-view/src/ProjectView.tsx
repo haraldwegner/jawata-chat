@@ -10,6 +10,16 @@ const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 const SETUP_WORDS = 'Asks jawata in the chat to establish what this project is: its stack, its build, its source folders and the command that says it is green. It writes jawata-project.md at the project\'s root. Sends the /setup command to the chat; nothing here changes until that is done.';
 
+/** The words of the spec's additions: the text drawn on the Spec row. */
+function additionsWord(n: number): string {
+  return n === 1 ? '1 addition' : `${n} additions`;
+}
+
+/** The mouseover of the spec's additions: the sentence that says what the count is. */
+function additionsTitle(n: number): string {
+  return n === 1 ? '1 addition was made to the raw document after the spec was signed off.' : `${n} additions were made to the raw document after the spec was signed off.`;
+}
+
 /** The words of a count of headings that are no stage: the text drawn, and the mouseover. */
 function otherHeadingsWords(count: number): { text: string; title: string } {
   return count === 1
@@ -413,7 +423,14 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 return (
                 <li key={p.documentStep} data-role="phase" data-phase={p.documentStep} data-state={p.state}
                   onContextMenu={e => { e.preventDefault(); setOpenMenu(menuKey); }}>
-                  {`${phaseWord(p.documentStep)} · ${stateWord(p.state)}${p.document !== '' ? ` · ${lastSegment(p.document)}` : ''}`}
+                  {`${phaseWord(p.documentStep)} · ${stateWord(p.state)}`}
+                  {p.documentStep === 'SPEC' && (sprint.additions ?? 0) > 0 && (
+                    <>
+                      {' · '}
+                      <span data-role="spec-additions" title={additionsTitle(sprint.additions ?? 0)}>{additionsWord(sprint.additions ?? 0)}</span>
+                    </>
+                  )}
+                  {p.document !== '' ? ` · ${lastSegment(p.document)}` : ''}
                   {p.documentMissing === true && (
                     <>
                       {' '}

@@ -30,12 +30,15 @@ export function handOnEveryFolderChange(
 }
 
 /** One watch of one project marker: its create events, and the disposal that stops it. */
-export interface ProjectMarkerWatch {
+interface ProjectMarkerWatch {
   readonly onDidCreate: vscode.Event<vscode.Uri>;
   dispose(): void;
 }
 
-/** One watch of one project-marker glob, made by the factory (the editor's file-system watcher by default), creates only. */
+/**
+ * One watch of one project-marker glob, made by the factory (the editor's file-system watcher by default), creates only.
+ * @internal read by the editor tests only (src/test/projectMarker.test.ts); the production check of unused exports does not read tests
+ */
 export function createMarkerWatch(
   marker: string,
   factory: (glob: string, ignoreCreateEvents: boolean, ignoreChangeEvents: boolean, ignoreDeleteEvents: boolean) => ProjectMarkerWatch =
@@ -45,19 +48,19 @@ export function createMarkerWatch(
 }
 
 /** The longest a look waits after the first create of a burst, however long the creates keep coming. */
-export const MARKER_CEILING_MS = 10000;
+const MARKER_CEILING_MS = 10000;
 
 /** The most directory entries one marker search looks at before it answers that a look is safe. */
-export const MARKER_ENTRY_BUDGET = 5000;
+const MARKER_ENTRY_BUDGET = 5000;
 
 /** The file-system reads a marker search makes; the editor's own file system by default. */
-export interface MarkerIo {
+interface MarkerIo {
   stat(path: string): Promise<{ isDirectory(): boolean }>;
   readdir(path: string): Promise<{ name: string; isDirectory(): boolean }[]>;
 }
 
 /** What a marker search may be given: its reads, its entry budget and the paths the watcher excludes. */
-export interface MarkerSearch {
+interface MarkerSearch {
   io?: MarkerIo;
   budget?: number;
   excluded?: (fullPath: string) => boolean;
@@ -70,7 +73,7 @@ const realIo: MarkerIo = {
 };
 
 /** The deepest folder a marker search enters, counted from the folder it was given as 1. */
-export const MARKER_DEPTH = 8;
+const MARKER_DEPTH = 8;
 
 /** The editor's watcher exclusions, the keys whose value is true; none when the setting is absent. */
 function editorWatcherExcludes(): Record<string, boolean> {
@@ -106,6 +109,7 @@ function globRegExp(glob: string): RegExp {
 /**
  * Whether the editor's watcher excludes a full path. Given patterns, those are the globs (only the ones whose value is true count); with none
  * given, the editor's `files.watcherExclude` setting is read now. The check is on the full path with `/` separators.
+ * @internal read by the editor tests only (src/test/projectMarker.test.ts); the production check of unused exports does not read tests
  */
 export function watcherExcluded(patterns?: Record<string, boolean>): (fullPath: string) => boolean {
   const globs = Object.entries(patterns ?? editorWatcherExcludes()).filter(([, on]) => on === true).map(([glob]) => globRegExp(glob));
@@ -122,6 +126,7 @@ export function watcherExcluded(patterns?: Record<string, boolean>): (fullPath: 
  * is listed with one read and its entries are checked as markers before any of its sub-folders is queued; the entries looked at are counted,
  * and when the count reaches the budget the answer is true, since a look is then safe. Paths the editor's files.watcherExclude setting excludes
  * are neither checked, entered nor counted. An error on the folder answers false, an error on a sub-folder skips that sub-folder.
+ * @internal read by the editor tests only (src/test/projectMarker.test.ts); the production check of unused exports does not read tests
  */
 export async function folderHoldsMarker(folder: string, markers: readonly string[], options: MarkerSearch = {}): Promise<boolean> {
   const matches = (full: string): boolean => {
@@ -169,6 +174,7 @@ export async function folderHoldsMarker(folder: string, markers: readonly string
  * ignored, and the others are kept as pending paths, the top-most only. The decision is taken from the disk when the quiet period runs out
  * (holdsMarker asked of each pending path until one holds a marker), and a burst of creates gives one look at most MARKER_CEILING_MS after its
  * first create, however long the creates keep coming. The exclusion is read when the watch is installed and again at every fire, and the same reading filters the arrivals and the search. At most one decision is in flight, and it ends when its look has settled; a burst that arrives meanwhile is decided when it ends. A burst of more than MARKER_ENTRY_BUDGET separate paths is not searched, it gives a look. The disposable stops the watch, the timer and any look still deciding.
+ * @internal read by the editor tests only (src/test/projectMarker.test.ts); the production check of unused exports does not read tests
  */
 export function handOnEveryProjectMarker(
   studio: StudioStart,
@@ -256,7 +262,10 @@ export function handOnEveryProjectMarker(
 /** The listeners of every outcome a look gives back, in the order they were registered. */
 const outcomeListeners = new Set<(outcome: StudioOutcome) => void>();
 
-/** Listens to every outcome a look gives back; the disposable stops it. */
+/**
+ * Listens to every outcome a look gives back; the disposable stops it.
+ * @internal read by the editor tests only (src/test/projectMarker.test.ts); the production check of unused exports does not read tests
+ */
 export function onEveryOutcome(listener: (outcome: StudioOutcome) => void): vscode.Disposable {
   outcomeListeners.add(listener);
   return new vscode.Disposable(() => { outcomeListeners.delete(listener); });

@@ -22,6 +22,7 @@
           "spec" : ""
         },
         "name" : "28k",
+        "otherHeadings" : 0,
         "phases" : [
           {
             "name" : "2e",
@@ -36,6 +37,44 @@
           "entered" : 0,
           "passed" : 0
         },
+        "rows" : [
+          {
+            "changedAt" : null,
+            "changedBy" : null,
+            "name" : "A. One",
+            "passed" : 0,
+            "percent" : null,
+            "row" : "deliverable",
+            "said" : "no steps yet",
+            "stages" : [ ],
+            "total" : 0
+          },
+          {
+            "changedAt" : null,
+            "changedBy" : null,
+            "name" : "B. Two",
+            "passed" : 0,
+            "percent" : null,
+            "row" : "deliverable",
+            "said" : "no steps yet",
+            "stages" : [ ],
+            "total" : 0
+          },
+          {
+            "changedAt" : null,
+            "changedBy" : null,
+            "name" : "Not placed",
+            "passed" : 0,
+            "percent" : null,
+            "row" : "unplaced",
+            "said" : "no steps yet",
+            "stages" : [
+              "W1",
+              "W2"
+            ],
+            "total" : 0
+          }
+        ],
         "stageCount" : 2,
         "unplaced" : [
           "Traceability",
@@ -43,12 +82,20 @@
         ],
         "unread" : [
           "odd.txt"
-        ]
+        ],
+        "whole" : {
+          "changedAt" : null,
+          "changedBy" : null,
+          "passed" : 0,
+          "percent" : null,
+          "said" : "no steps yet",
+          "total" : 0
+        }
       }
     ]
   },
   "orderWords" : {
-    "IMPORT" : "Import the existing sprints of this project: list every sprint folder in the plans folder that holds a working document, and call the project tool (action sprint_found) once for each sprint. Pass a sprint's stages, audits and sign-offs when its plan lists them, else its documents only. Name every document you could not read.",
+    "IMPORT" : "Import the existing sprints of this project: list every sprint not marked finished in the plans folder that holds a working document (a sprint whose plan or spec has a status line that says finished, closed or complete is marked finished: leave it out), and call the project tool (action sprint_found) once for each sprint, giving its plan as documents.plan so that its stage table is read from it. Pass a sprint's audits and sign-offs when its plan lists them, else its documents only. Name every document you could not read.",
     "PHASES" : [
       {
         "sprint" : "28k",

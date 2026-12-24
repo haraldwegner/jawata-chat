@@ -74,7 +74,10 @@ test('(1) a sprint with stagesDone 3 and stagesTotal 8 draws one stages-count "S
 });
 
 test('(2) a sprint with neither field draws no stages-count', async () => {
-  const v = await drawWith(snapshotWith([sprintOf('28a', [stageOf('1', 1)])]));
+  const sprint = sprintOf('28a', [stageOf('1', 1)]);
+  delete sprint.stagesDone;
+  delete sprint.stagesTotal;
+  const v = await drawWith(snapshotWith([sprint]));
   try {
     assert.equal(v.$$('[data-role="stages-count"]').length, 0, 'no stages-count is drawn');
   } finally { v.dispose(); }
@@ -88,11 +91,15 @@ test('(3) a sprint with stagesTotal 0 and stagesDone 0 draws no stages-count', a
 });
 
 test('(4) a sprint with only stagesDone, or only stagesTotal, draws no stages-count', async () => {
-  const onlyDone = await drawWith(snapshotWith([sprintOf('28a', [stageOf('1', 1)], { stagesDone: 3 })]));
+  const sprintOnlyDone = sprintOf('28a', [stageOf('1', 1)], { stagesDone: 3 });
+  delete sprintOnlyDone.stagesTotal;
+  const onlyDone = await drawWith(snapshotWith([sprintOnlyDone]));
   try {
     assert.equal(onlyDone.$$('[data-role="stages-count"]').length, 0, 'no stages-count is drawn with only stagesDone');
   } finally { onlyDone.dispose(); }
-  const onlyTotal = await drawWith(snapshotWith([sprintOf('28a', [stageOf('1', 1)], { stagesTotal: 8 })]));
+  const sprintOnlyTotal = sprintOf('28a', [stageOf('1', 1)], { stagesTotal: 8 });
+  delete sprintOnlyTotal.stagesDone;
+  const onlyTotal = await drawWith(snapshotWith([sprintOnlyTotal]));
   try {
     assert.equal(onlyTotal.$$('[data-role="stages-count"]').length, 0, 'no stages-count is drawn with only stagesTotal');
   } finally { onlyTotal.dispose(); }

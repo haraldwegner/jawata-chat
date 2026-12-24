@@ -259,7 +259,7 @@
     "sprints" : [ ]
   },
   "orderWords" : {
-    "IMPORT" : "Import the existing sprints of this project: list every sprint folder in the plans folder that holds a working document, and call the project tool (action sprint_found) once for each sprint. Pass a sprint's stages, audits and sign-offs when its plan lists them, else its documents only. Name every document you could not read.",
+    "IMPORT" : "Import the existing sprints of this project: list every sprint not marked finished in the plans folder that holds a working document (a sprint whose plan or spec has a status line that says finished, closed or complete is marked finished: leave it out), and call the project tool (action sprint_found) once for each sprint, giving its plan as documents.plan so that its stage table is read from it. Pass a sprint's audits and sign-offs when its plan lists them, else its documents only. Name every document you could not read.",
     "PHASES" : [
       {
         "sprint" : "28h-bugfixes",
@@ -280,6 +280,21 @@
   },
   "refresh" : null,
   "releaseWordBindsTo" : {
+    "checkpoints" : [
+      {
+        "checkpoint" : "checkpoint 1",
+        "passed" : false,
+        "stage" : "1b"
+      }
+    ],
+    "checksEntered" : 13,
+    "checksPassed" : 10,
+    "ships" : [
+      "1",
+      "1a",
+      "1b",
+      "2a"
+    ],
     "sprint" : "28h-bugfixes",
     "stage" : "2a"
   },
@@ -386,6 +401,7 @@
         }
       ],
       "name" : "28h-bugfixes",
+      "otherHeadings" : 0,
       "phases" : [ ],
       "progress" : [
         {
@@ -892,6 +908,8 @@
           "title" : "The release of the sprint"
         }
       ],
+      "stagesDone" : 2,
+      "stagesTotal" : 14,
       "standing" : "open",
       "unplaced" : [ ],
       "unread" : [ ],

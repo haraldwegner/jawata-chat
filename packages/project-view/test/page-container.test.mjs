@@ -122,15 +122,16 @@ test('unmounting removes the listener, and an answer that arrives after it chang
 
 const nullFolderSnapshot = () => ({ ...structuredClone(snapshot), plansFolder: null });
 
-test('a source with the chooser draws Choose plans folder… on a null plans folder, and a click reaches choosePlansFolder once', async () => {
+test('a source with the chooser draws the change entry of the header menu on a null plans folder, and a click reaches choosePlansFolder once', async () => {
   const { source, state } = stubSource();
   let asked = 0;
   source.choosePlansFolder = async () => { asked++; return null; };
   const v = await mount(source);
   try {
     await answer(state.pending[0], nullFolderSnapshot());
-    const button = v.$('[data-role="choose-plans-folder"]');
-    assert.ok(button, 'the button is drawn');
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    const button = v.$('[data-role="change-plans-folder"]');
+    assert.ok(button, 'the change entry is drawn in the header menu');
     await act(async () => { button.click(); });
     await act(async () => { v.$('[data-role="confirm-question"]').click(); });
     assert.equal(asked, 1, 'the source chooser is called once, after Confirm');
@@ -138,14 +139,14 @@ test('a source with the chooser draws Choose plans folder… on a null plans fol
   } finally { v.unmount(); }
 });
 
-test('a source without the chooser member draws no Choose plans folder… button', async () => {
+test('a source without the chooser member draws no header menu on a null plans folder', async () => {
   const { source, state } = stubSource();
   delete source.choosePlansFolder;
   delete source.chooseFile;
   const v = await mount(source);
   try {
     await answer(state.pending[0], nullFolderSnapshot());
-    assert.equal(v.$('[data-role="choose-plans-folder"]'), null);
+    assert.equal(v.$('[data-role="header-more"]'), null, 'no chooser and no folder: no header menu');
   } finally { v.unmount(); }
 });
 
@@ -155,7 +156,8 @@ test('a rejected choosePlansFolder shows The plans folder could not be chosen wi
   const v = await mount(source);
   try {
     await answer(state.pending[0], nullFolderSnapshot());
-    await act(async () => { v.$('[data-role="choose-plans-folder"]').click(); });
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    await act(async () => { v.$('[data-role="change-plans-folder"]').click(); });
     await act(async () => { v.$('[data-role="confirm-question"]').click(); });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     assert.match(v.text(), /The plans folder could not be chosen: the dialog failed/);

@@ -54,17 +54,19 @@ test('H1: a null plans folder reads exactly "⚠ No plans folder is named." and 
   } finally { v.dispose(); }
 });
 
-test('H2: a null plans folder with a chooser draws Choose plans folder…, and without a chooser draws none', async () => {
+test('H2: a null plans folder with a chooser holds the one menu entry Change the plans folder…, and without a chooser draws no menu', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = null;
   snapshot.pushState = { state: 'not published', reason: '', commit: '' };
   const withChooser = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.equal(withChooser.$('[data-role="choose-plans-folder"]').textContent, 'Choose plans folder…');
+    assert.equal(withChooser.$('[data-role="choose-plans-folder"]'), null, 'the Choose plans folder… button is gone');
+    await act(async () => { withChooser.$('[data-role="header-more"]').click(); });
+    assert.equal(withChooser.$('[data-role="change-plans-folder"]').textContent, 'Change the plans folder…');
   } finally { withChooser.dispose(); }
   const without = await drawWith(structuredClone(snapshot));
   try {
-    assert.ok(without.$('[data-role="choose-plans-folder"]') === null, 'no chooser is given, so no button');
+    assert.ok(without.$('[data-role="header-more"]') === null, 'no chooser is given and no folder is named, so no menu button');
   } finally { without.dispose(); }
 });
 

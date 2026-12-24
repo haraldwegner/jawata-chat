@@ -240,13 +240,16 @@ test('New start-up document on the empty page opens its question and sends no pr
 
 const withoutPlansFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = null; return s; };
 
+// the choose entry is read from the header menu: the more button opens it, then the change entry is clicked
+const openChange = async (v) => { await v.click(v.$('[data-role="header-more"]')); await v.click(v.$('[data-role="change-plans-folder"]')); };
+
 test('Choose plans folder… sends nothing; resolved with a path it shows the chosen line with the last segment', async () => {
   const { source, state } = stubSource(withoutPlansFolder());
   let asked = 0;
   source.choosePlansFolder = async () => { asked++; return '/home/me/plans/jawata-plans'; };
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     assert.equal(asked, 0, 'the chooser is not called before Confirm');
     assert.deepEqual(state.commands, []);
     await v.click(v.$('[data-role="confirm-question"]'));
@@ -263,7 +266,7 @@ test('the chosen line takes the last segment of a path ending in "/" or of a bac
     source.choosePlansFolder = async () => path;
     const v = await mount(source);
     try {
-      await v.click(v.$('[data-role="choose-plans-folder"]'));
+      await openChange(v);
       await v.click(v.$('[data-role="confirm-question"]'));
       assert.equal(v.$('[data-role="plans-folder-chosen"]'), null, `an applied choice of ${name} says no used-from-next-start line`);
     } finally { v.unmount(); }
@@ -275,7 +278,7 @@ test('a chooser resolved with null changes nothing: no chosen line', async () =>
   source.choosePlansFolder = async () => null;
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.equal(v.$('[data-role="plans-folder-chosen"]'), null);
   } finally { v.unmount(); }

@@ -103,7 +103,7 @@ test('the empty page draws Import existing sprints… and New start-up document'
   } finally { v.dispose(); }
 });
 
-test('Choose plans folder… is drawn with a null plans folder and a chooser, not with a path, and not without a chooser', async () => {
+test('the change entry of the header menu is drawn with a chooser (null folder or path), and not without a chooser', async () => {
   const nullFolder = structuredClone(fixture('empty.json'));
   nullFolder.plansFolder = null;
   const chooser = async () => null;
@@ -112,12 +112,14 @@ test('Choose plans folder… is drawn with a null plans folder and a chooser, no
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => { root.render(createElement(ProjectView, { snapshot, onChoosePlansFolder, onCommand() {}, onOpen() {} })); });
-    const found = container.querySelector('[data-role="choose-plans-folder"]');
+    const more = container.querySelector('[data-role="header-more"]');
+    if (more) { await act(async () => { more.click(); }); }
+    const found = container.querySelector('[data-role="change-plans-folder"]');
     act(() => root.unmount()); container.remove();
     return found !== null;
   };
   assert.equal(await drawn(nullFolder, chooser), true, 'null plans folder and a chooser: drawn');
-  assert.equal(await drawn(fixture('empty.json'), chooser), false, 'a plans folder path: not drawn');
+  assert.equal(await drawn(fixture('empty.json'), chooser), true, 'a plans folder path and a chooser: the change entry is drawn');
   assert.equal(await drawn(nullFolder, undefined), false, 'no chooser given: not drawn');
 });
 

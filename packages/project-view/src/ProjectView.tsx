@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RowMenu } from './RowMenu.js';
 import type { AuditGate, AuditRow, AuditState, DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
 
 /** The five document kinds of a found sprint, in the order the page draws them. */
@@ -67,6 +68,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   if (chosenFolder !== null && snapshot.plansFolder !== null && samePlace(snapshot.plansFolder, chosenFolder.path)) { setChosenFolder(null); }
   // The stage whose Remove stage was pressed and waits for its confirm, as `sprint/stage`; a new snapshot ends the question.
   const [asking, setAsking] = useState<string | null>(null);
+  // The key of the open pop-up menu of the page (the header's is `header`); a new snapshot closes it.
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   // The one open question of the page (one at a time) and its row: Confirm sends its command once, Cancel sends nothing; a new snapshot ends it.
   const [question, setQuestion] = useState<Asked | null>(null);
   // the folds: the keys of the rows folded; held here, not in the snapshot, so a new snapshot keeps them
@@ -82,6 +85,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
     setDrawn(snapshot);
     setAsking(null);
     setQuestion(null);
+    setOpenMenu(null);
   }
   const binds = snapshot.releaseWordBindsTo ?? null;
   // The orders the page draws: those waiting and those in work, in the engine's order.
@@ -103,18 +107,25 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
 
   return (
     <div className="project-view" style={{ height: '100vh', overflowY: 'auto', boxSizing: 'border-box' }}>
-      <div data-role="header">
+      <div data-role="header" onContextMenu={(e) => { e.preventDefault(); setOpenMenu('header'); }}>
         <span data-role="header-line">{headerLine(snapshot)}</span>
         {snapshot.fileNote === 'unreadable' && <span data-role="header-sentence">{snapshot.fileState}</span>}
-        {snapshot.fileNote === 'unreadable' && snapshot.plansFolder !== null && (
-          <button type="button" data-role="header-button" title="Opens the record file so you can read what is wrong." onClick={() => onOpen(`${snapshot.plansFolder!.replace(/[\\/]+$/, '')}/project-control.json`)}>Open the file</button>
-        )}
         {snapshot.fileNote !== 'unreadable' && snapshot.plansFolder !== null && snapshot.pushState.retry === true && (
           <button type="button" data-role="header-button" title="Pushes the saved record again. It changes nothing else." onClick={() => onCommand({ name: 'retry_push' })}>Try again</button>
         )}
         <Ask where={IN_HEADER} asks={asks} />
-        {snapshot.plansFolder === null && chooseFolder && (
-          <button type="button" data-role="choose-plans-folder" title="Names the folder where your plans are kept; your record of sprints moves there." onClick={() => asks.ask(IN_HEADER, choosePlansQuestion(chooseFolder, setChosenFolder))}>Choose plans folder…</button>
+        {(snapshot.plansFolder !== null || chooseFolder) && (
+          <RowMenu menuKey="header" openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="header-more" moreTitle="Open the plans folder · Change the plans folder… · Open the workflow file" menuRole="header-menu">
+            {snapshot.plansFolder !== null && (
+              <button type="button" data-role="open-plans-folder" title="Opens the plans folder." onClick={() => { setOpenMenu(null); onOpen(snapshot.plansFolder!.replace(/[\\/]+$/, '')); }}>Open the plans folder</button>
+            )}
+            {chooseFolder && (
+              <button type="button" data-role="change-plans-folder" title="Choose another folder for the plans. Documents already written stay where they are." onClick={() => { setOpenMenu(null); asks.ask(IN_HEADER, choosePlansQuestion(chooseFolder, setChosenFolder)); }}>Change the plans folder…</button>
+            )}
+            {snapshot.plansFolder !== null && (
+              <button type="button" data-role="open-workflow-file" title="Opens the record file so you can read what is wrong." onClick={() => { setOpenMenu(null); onOpen(`${snapshot.plansFolder!.replace(/[\\/]+$/, '')}/project-control.json`); }}>Open the workflow file</button>
+            )}
+          </RowMenu>
         )}
         {chosenFolder?.refusal && waitsForNextStart(chosenFolder.refusal) && (
           <span data-role="plans-folder-chosen" title={chosenFolder.refusal}>{`Plans folder chosen: ${lastSegment(chosenFolder.path)} · used from jawata's next start`}</span>

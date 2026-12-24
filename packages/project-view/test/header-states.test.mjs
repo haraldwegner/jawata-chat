@@ -74,11 +74,12 @@ test('header: fileNote none with an unknown push state draws an empty header lin
   } finally { v.dispose(); }
 });
 
-test('header: a null plans folder reads No plans folder yet and draws Choose plans folder… when a chooser is given', async () => {
+test('header: a null plans folder reads No plans folder yet and its menu holds Change the plans folder… when a chooser is given', async () => {
   const v = await drawWith(withHeader(null, { state: 'not published', reason: '', commit: '' }), { onChoosePlansFolder: chooser });
   try {
     assert.equal(v.$('[data-role="header-line"]').textContent, '⚠ No plans folder yet');
-    assert.equal(v.$('[data-role="choose-plans-folder"]').textContent, 'Choose plans folder…');
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    assert.equal(v.$('[data-role="change-plans-folder"]').textContent, 'Change the plans folder…');
   } finally { v.dispose(); }
 });
 
@@ -133,15 +134,15 @@ test('header: Try again sends retry_push once and nothing else', async () => {
   } finally { v.dispose(); }
 });
 
-test('header: unreadable draws the third line with the engine sentence beside it and an Open the file button (changed while running)', async () => {
+test('header: unreadable draws the third line with the engine sentence beside it and the header menu entry Open the workflow file (changed while running)', async () => {
   await checkUnreadable('S-changed');
 });
 
-test('header: unreadable draws the third line with the engine sentence beside it and an Open the file button (not readable at start)', async () => {
+test('header: unreadable draws the third line with the engine sentence beside it and the header menu entry Open the workflow file (not readable at start)', async () => {
   await checkUnreadable('S-start');
 });
 
-test('header: unreadable draws the third line with the engine sentence beside it and an Open the file button (written by a newer jawata)', async () => {
+test('header: unreadable draws the third line with the engine sentence beside it and the header menu entry Open the workflow file (written by a newer jawata)', async () => {
   await checkUnreadable('S-newer');
 });
 
@@ -153,8 +154,9 @@ async function checkUnreadable(sentence) {
   try {
     assert.equal(v.$('[data-role="header-line"]').textContent, '⚠ The record file was changed outside jawata and cannot be read');
     assert.equal(v.$('[data-role="header-sentence"]').textContent, sentence);
-    await act(async () => { v.$('[data-role="header-button"]').click(); });
-    assert.equal(v.$('[data-role="header-button"]').textContent, 'Open the file');
+    assert.equal(v.$('[data-role="header-button"]'), null, 'the header draws no Open the file button');
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    await act(async () => { v.$('[data-role="open-workflow-file"]').click(); });
     assert.deepEqual(opened, [`${FOLDER}/project-control.json`]);
     assert.deepEqual(commands, []);
   } finally { v.dispose(); }
@@ -176,10 +178,11 @@ test('header: unreadable with no plans folder draws the unreadable line first an
   } finally { v.dispose(); }
 });
 
-test('header: the choose-plans-folder button carries its mouseover', async () => {
+test('header: the change-plans-folder menu entry carries its mouseover', async () => {
   const v = await drawWith(withHeader(null, { state: 'not published', reason: '', commit: '' }), { onChoosePlansFolder: chooser });
   try {
-    assert.equal(v.$('[data-role="choose-plans-folder"]').getAttribute('title'), 'Names the folder where your plans are kept; your record of sprints moves there.');
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    assert.equal(v.$('[data-role="change-plans-folder"]').getAttribute('title'), 'Choose another folder for the plans. Documents already written stay where they are.');
   } finally { v.dispose(); }
 });
 
@@ -190,10 +193,11 @@ test('header: the Try again button carries its mouseover', async () => {
   } finally { v.dispose(); }
 });
 
-test('header: the Open the file button carries its mouseover', async () => {
+test('header: the open-workflow-file menu entry carries its mouseover', async () => {
   const v = await drawWith(withHeader(FOLDER, { state: 'not published', reason: '', commit: '' }, 'unreadable', 'S-start'));
   try {
-    assert.equal(v.$('[data-role="header-button"]').getAttribute('title'), 'Opens the record file so you can read what is wrong.');
+    await act(async () => { v.$('[data-role="header-more"]').click(); });
+    assert.equal(v.$('[data-role="open-workflow-file"]').getAttribute('title'), 'Opens the record file so you can read what is wrong.');
   } finally { v.dispose(); }
 });
 

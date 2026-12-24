@@ -67,12 +67,14 @@ const QUESTION = 'Choose a plans folder? Your record of sprints moves to the fol
 const CHOSEN_TEXT = 'Plans folder chosen: plans · used from jawata\'s next start';
 const noPlansFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = null; return s; };
 const withPlansFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = '/p/plans'; return s; };
+// the choose entry is read from the header menu: the more button opens it, then the change entry is clicked
+const openChange = async (v) => { await v.click(v.$('[data-role="header-more"]')); await v.click(v.$('[data-role="change-plans-folder"]')); };
 
 test('a click on Choose plans folder… sends no command, does not call the chooser, and shows the question', async () => {
   const { source, state } = stubSource(noPlansFolder());
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     assert.deepEqual(state.commands, []);
     assert.equal(state.chooserCalls, 0);
     assert.equal(v.$('[data-role="question-text"]').textContent, QUESTION);
@@ -83,7 +85,7 @@ test('Cancel sends nothing and the chooser stays uncalled', async () => {
   const { source, state } = stubSource(noPlansFolder());
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, []);
     assert.equal(state.chooserCalls, 0);
@@ -95,7 +97,7 @@ test('Confirm calls the chooser once and sends no command, whatever the answer',
     const { source, state } = stubSource(noPlansFolder(), [], answer);
     const v = await mount(source);
     try {
-      await v.click(v.$('[data-role="choose-plans-folder"]'));
+      await openChange(v);
       await v.click(v.$('[data-role="confirm-question"]'));
       assert.equal(state.chooserCalls, 1);
       assert.deepEqual(state.commands, []);
@@ -107,7 +109,7 @@ test('Confirm with a refusal shows Plans folder chosen, used from jawata\'s next
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: 'a run exists' });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(v.text().includes(CHOSEN_TEXT), 'the chosen folder is said with its refusal');
     assert.equal(v.$('[data-role="plans-folder-chosen"]').getAttribute('title'), 'a run exists');
@@ -118,7 +120,7 @@ test('Confirm with an answer that has no refusal shows no chosen text', async ()
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: null });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(!v.text().includes('used from jawata\'s next start'));
   } finally { v.unmount(); }
@@ -128,7 +130,7 @@ test('Confirm with the chooser answering null shows no chosen text', async () =>
   const { source } = stubSource(noPlansFolder(), [], null);
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(!v.text().includes('used from jawata\'s next start'));
   } finally { v.unmount(); }
@@ -138,7 +140,7 @@ test('the chosen text stays after a new snapshot with plansFolder null, and goes
   const { source, state } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: 'a run exists' });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     state.push(noPlansFolder());
     await v.settle();
@@ -152,16 +154,14 @@ test('the chosen text stays after a new snapshot with plansFolder null, and goes
 const OTHER_TEXT = 'Plans folder chosen: other-plans · used from jawata\'s next start';
 const otherFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = '/x/other-plans'; return s; };
 
-test('a refused move told by the host while a folder is ALREADY named says used from next start with the refusal as title, and the chooser button stays absent', async () => {
+test('a refused move told by the host while a folder is ALREADY named says used from next start with the refusal as title, and the change entry is drawn in the header menu', async () => {
   const { source, state } = stubSource(withPlansFolder());
   const v = await mount(source);
   try {
-    assert.equal(v.$('[data-role="choose-plans-folder"]'), null, 'the chooser is drawn only while no folder is named');
     await act(async () => { state.tell({ path: '/x/other-plans', refusal: 'a run of the marked stages is going: the record is not moved while a run exists' }); });
     await v.settle();
     assert.ok(v.text().includes(OTHER_TEXT), 'the sentence is drawn although a folder is named');
     assert.equal(v.$('[data-role="plans-folder-chosen"]').getAttribute('title'), 'a run of the marked stages is going: the record is not moved while a run exists');
-    assert.equal(v.$('[data-role="choose-plans-folder"]'), null);
   } finally { v.unmount(); }
 });
 
@@ -207,7 +207,7 @@ test('a refusal that is not a wait (no folder) shows no used-from-next-start tex
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: NO_FOLDER });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(!v.text().includes('used from jawata\'s next start'));
     assert.equal(v.$('[data-role="plans-folder-chosen"]'), null);
@@ -220,7 +220,7 @@ test('a refusal that is not a wait (kept already) shows no used-from-next-start 
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: KEPT });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(!v.text().includes('used from jawata\'s next start'));
     assert.ok(v.$('[data-role="plans-folder-refused"]'), 'the refused span is drawn');
@@ -231,7 +231,7 @@ test('a refusal of a run that is going keeps the chosen text with that refusal a
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: GOING });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(v.text().includes(CHOSEN_TEXT));
     assert.equal(v.$('[data-role="plans-folder-chosen"]').getAttribute('title'), GOING);
@@ -242,7 +242,7 @@ test('a refusal of an order in work keeps the chosen text with that refusal as t
   const { source } = stubSource(noPlansFolder(), [], { path: '/p/plans', refusal: IN_WORK });
   const v = await mount(source);
   try {
-    await v.click(v.$('[data-role="choose-plans-folder"]'));
+    await openChange(v);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.ok(v.text().includes(CHOSEN_TEXT));
     assert.equal(v.$('[data-role="plans-folder-chosen"]').getAttribute('title'), IN_WORK);

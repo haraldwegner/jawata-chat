@@ -64,6 +64,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
 }) {
   const marked = snapshot.sprints.flatMap(s => s.stages).filter(s => s.mark).length;
   const empty = snapshot.sprints.length === 0;
+  // The closed sprints, in name order: they draw under one folded line after the open sprints, never as sprint sections.
+  const closedSprints = byName(snapshot.sprints).filter(s => s.standing === 'closed');
   // The answer of the last plans-folder move (the chooser's, or the host's through `toldPlansFolder`): its refusal is said, whether or not a
   // folder is already named, until a snapshot names the folder the answer chose.
   const [chosenFolder, setChosenFolder] = useState<PlansFolderAnswer | null>(null);
@@ -82,6 +84,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const toggleRow = (key: string) => setOpenRows(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
   // The Waiting for you list starts folded; it is also drawn open while the page's open question sits in one of its rows.
   const [waitingFolded, setWaitingFolded] = useState(true);
+  // The Closed sprints line starts folded; the page keeps it as the person left it across snapshots.
+  const [closedFolded, setClosedFolded] = useState(true);
   const waitingHidden = waitingFolded && !(question !== null && (question.where ?? '').startsWith('waiting/'));
   // The place a waiting row's click went to: the page scrolls to its element once that is drawn.
   const [gotoTarget, setGotoTarget] = useState<{ sprint: string; phase: string | null; stage: string | null } | null>(null);
@@ -416,6 +420,33 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         );
       })}
 
+      {closedSprints.length > 0 && (
+        <>
+          <button type="button" data-role="fold-closed" aria-expanded={!closedFolded}
+            title="Sprints that are closed. Unfold to open their documents."
+            onClick={() => setClosedFolded(f => !f)}>{`${closedFolded ? '▸' : '▾'} Closed (${closedSprints.length})`}</button>
+          <ul data-role="closed-sprints" hidden={closedFolded}>
+            {closedSprints.map(sprint => (
+              <li key={sprint.name} data-role="closed-sprint" data-sprint={sprint.name}>
+                <span data-role="closed-sprint-name">{sprint.name}</span>
+                {sprint.documentSteps.filter(p => ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN'].includes(p.documentStep) && p.document !== '').map(p => {
+                  const menuKey = `closed-document/${sprint.name}/${p.documentStep.toLowerCase()}`;
+                  const openTitle = p.documentStep === 'BRAINSTORM' ? 'Opens the brainstorm document of this sprint in the editor.' : 'Opens the sprint document in the editor.';
+                  return (
+                    <span key={p.documentStep} data-role="closed-document" data-phase={p.documentStep}>
+                      {`${phaseWord(p.documentStep)} · ${lastSegment(p.document)}`}
+                      {' '}
+                      <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="closed-document-more" moreTitle="The document's menu: opening it." menuRole="closed-document-menu">
+                        <button type="button" data-role="closed-doc-open-entry" title={openTitle} onClick={() => { onOpen(p.document); setOpenMenu(null); }}>Open the document</button>
+                      </RowMenu>
+                    </span>
+                  );
+                })}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {snapshot.notInTheRecordYet.count >= 1 && (
         <details data-role="not-in-record">
           <summary>{`Not in the record yet (${snapshot.notInTheRecordYet.count})`}</summary>

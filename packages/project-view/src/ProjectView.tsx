@@ -291,6 +291,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
                     {' '}<span data-role="progress-count">{`${row.passed} of ${row.total}`}</span>
+                    {row.row === 'release' && sprint.stages.some(s => s.mark) && (
+                      <>{' '}<span data-role="run-stops-here" title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
+                    )}
                     <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
                   </li>
                   );
@@ -525,11 +528,13 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
       {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{`${warned ? '◇' : '◆'} ${stage.checkpoint}`}</span>}{' '}
       {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}{' '}
       <span data-role="bar" role="progressbar" aria-valuemin={0} aria-valuemax={stage.bar.entered} aria-valuenow={stage.bar.passed}
-        title={barTitle}>
+        data-running={stage.running ? 'true' : undefined} title={barTitle}>
         <span data-role="bar-track" style={{ display: 'inline-block', width: '6em', height: '0.6em', border: '1px solid currentColor', verticalAlign: 'middle' }}>
-          <span data-role="bar-fill" style={{ display: 'block', height: '100%', background: 'currentColor', width: `${barPercent(stage.bar)}%` }} />
+          <span data-role="bar-fill" style={{ display: 'block', height: '100%', background: 'currentColor', width: `${barPercent(stage.bar)}%`,
+            ...(stage.running ? { backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.35) 0 6px, transparent 6px 12px)', backgroundSize: '17px 17px' } : {}) }} />
         </span>
       </span>{' '}
+      <span data-role="bar-count">{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
       {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
         {stage.mark ? (

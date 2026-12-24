@@ -57,7 +57,7 @@ function releaseIds(snapshot) {
 }
 
 // The element children a stage line may hold: the mark box (a label), and the roles the line draws; the row menu and an open question are left out.
-const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu-wrap', 'mark-state', 'question']);
+const LINE_ROLES = new Set(['stage-id', 'stage-title', 'no-plan', 'checkpoint-mark', 'checkpoint-audit', 'bar', 'bar-count', 'imported-not-seen-run', 'running', 'release-mark', 'row-menu-wrap', 'mark-state', 'question']);
 
 test('in every stage row of every fixture the line holds only the mark box and the line roles', async () => {
   for (const name of STATES) {

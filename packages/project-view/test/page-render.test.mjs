@@ -174,7 +174,7 @@ test('a not-in-the-record count of 0 has no such line', async () => {
   } finally { none.dispose(); }
 });
 
-test('the import-found sprints: the closed 28g is not drawn, 28h has Add audit from file… and no Sign off import, 28i has Add audit from file… and no Sign off import', async () => {
+test('the import-found sprints: the closed 28g is not drawn, and 28h and 28i draw no Sign off import', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -183,21 +183,9 @@ test('the import-found sprints: the closed 28g is not drawn, 28h has Add audit f
   try {
     assert.ok(v.$('[data-role="sprint"][data-sprint="28g"]') === null, 'the closed 28g is not drawn');
     const imported = v.$('[data-role="sprint"][data-sprint="28h"]');
-    assert.ok(imported.querySelector('[data-role="add-audit-from-file"]'), '28h has add-audit-from-file');
     assert.ok(imported.querySelector('[data-role="sign-import-sprint"]') === null, '28h has no Sign off import');
     const open = v.$('[data-role="sprint"][data-sprint="28i"]');
-    assert.ok(open.querySelector('[data-role="add-audit-from-file"]'));
     assert.equal(open.querySelector('[data-role="sign-import-sprint"]'), null);
-  } finally { v.dispose(); }
-});
-
-test('the audit rows show the imported file, the unsigned state and the hire audit', async () => {
-  const v = await shown(importedState());
-  try {
-    const text = v.container.textContent;
-    assert.match(text, /imported from R1-spec-audit\.md, not run by the engine/);
-    assert.match(text, /, not yet signed/);
-    assert.ok(!text.includes('audited by a hire'), 'the hire audit is not labelled');
   } finally { v.dispose(); }
 });
 

@@ -91,15 +91,19 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
   try {
     const spec = v.phase('SPEC');
     const brainstorm = v.phase('BRAINSTORM');
-    assert.equal(v.within(spec, 'Sign off').length, 1, 'the phase with a document has Sign off');
-    assert.equal(v.within(spec, 'Open').length, 1, 'the phase with a document has Open');
-    assert.equal(v.within(brainstorm, 'Sign off').length, 0, 'a phase with no document has no Sign off');
-    assert.equal(v.within(brainstorm, 'Open').length, 0, 'a phase with no document has no Open');
-    assert.equal(v.$$('[data-role="phase"]').filter(li => li.textContent.includes('Sign off')).length, 1, 'one phase in all has Sign off');
-    await v.click(v.within(spec, 'Sign off')[0]);
+    await v.click(spec.querySelector('[data-role="document-more"]'));
+    assert.ok(spec.querySelector('[data-role="doc-sign-off-entry"]'), 'the phase with a document has Sign off in its menu');
+    assert.ok(spec.querySelector('[data-role="doc-open-entry"]'), 'the phase with a document has Open in its menu');
+    await v.click(brainstorm.querySelector('[data-role="document-more"]'));
+    assert.ok(brainstorm.querySelector('[data-role="doc-sign-off-entry"]') === null, 'a phase with no document has no Sign off');
+    assert.ok(brainstorm.querySelector('[data-role="doc-open-entry"]') === null, 'a phase with no document has no Open');
+    await v.click(spec.querySelector('[data-role="document-more"]'));
+    assert.equal(document.querySelectorAll('[data-role="doc-sign-off-entry"]').length, 1, 'one phase in all has Sign off');
+    await v.click(spec.querySelector('[data-role="doc-sign-off-entry"]'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint, documentStep: 'SPEC' } }]);
-    await v.click(v.within(spec, 'Open')[0]);
+    await v.click(spec.querySelector('[data-role="document-more"]'));
+    await v.click(spec.querySelector('[data-role="doc-open-entry"]'));
     assert.deepEqual(state.opened, ['docs/SPEC.md'], 'Open calls open with the path');
     assert.equal(state.commands.length, 1, 'Open sends no command');
   } finally { v.unmount(); }

@@ -208,8 +208,13 @@ import { importedState } from './imported-state.mjs';
 
 const MARKS = 'Marked stages are worked, in order, when you press Run.';
 const SIGN_OFF_WORDS = 'Signs this document off as yours. You are asked first.';
-const ADD_AUDIT_WORDS = 'Takes in an audit that was written elsewhere: you choose its file, and you are asked before it is added.';
-const chooseAFile = async () => '/x/audit.md';
+const SIGN_OFF_ENTRY_WORDS = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
+const OPEN_ENTRY_WORDS = 'Opens the sprint document in the editor.';
+
+/** Opens the ⋯ menu of the document row of the step given (T6b: the document rows' entries live in that menu). */
+async function openDocumentMenu(v, step) {
+  await act(async () => { v.$(`[data-role="phase"][data-phase="${step}"] [data-role="document-more"]`).click(); });
+}
 
 /** marked-two.json with its SPEC document row drawn with a document and a waiting sign-off row for it; lock is the engine's lock text or none. */
 function withSpecToSign(lock) {
@@ -232,16 +237,44 @@ function withPhases() {
 }
 
 const CONTROLS = [
-  ['P9 the document row Sign off, no lock', () => withSpecToSign(null), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', SIGN_OFF_WORDS],
-  ['P9 the document row Sign off, with a lock', () => withSpecToSign('the spec cannot be signed yet'), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', 'the spec cannot be signed yet'],
   ['P9 the waiting Sign off', () => withSpecToSign(null), {}, '[data-role="waiting-sign-off"]', SIGN_OFF_WORDS],
   ['P9 the waiting Approve plan', () => {
     const s = structuredClone(fixture('marked-two.json'));
     s.waitingForYou = [{ kind: 'approvePlan', sprint: s.sprints[0].name }];
     return s;
   }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
-  ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
 ];
+
+test('P9 the document row menu holds Sign off… with its mouseover, when no lock holds it', async () => {
+  const v = await shown(withSpecToSign(null));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-sign-off-entry"]');
+    assert.ok(entry !== null, 'the sign-off entry is drawn in the menu');
+    assert.equal(entry.getAttribute('title'), SIGN_OFF_ENTRY_WORDS);
+  } finally { v.dispose(); }
+});
+
+test('P9 the document row menu Sign off… with a lock is disabled and its mouseover is the lock', async () => {
+  const v = await shown(withSpecToSign('the spec cannot be signed yet'));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-sign-off-entry"]');
+    assert.ok(entry !== null, 'the sign-off entry is drawn in the menu');
+    assert.equal(entry.disabled, true);
+    assert.equal(entry.getAttribute('title'), 'the spec cannot be signed yet');
+  } finally { v.dispose(); }
+});
+
+test('the document row menu holds Open the document with its mouseover', async () => {
+  const v = await shown(withSpecToSign(null));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-open-entry"]');
+    assert.ok(entry !== null, 'the open entry is drawn in the menu');
+    assert.equal(entry.getAttribute('title'), OPEN_ENTRY_WORDS);
+  } finally { v.dispose(); }
+});
 
 for (const [name, build, props, selector, words] of CONTROLS) {
   test(`${name} has a non-empty mouseover and it reads: ${words}`, async () => {

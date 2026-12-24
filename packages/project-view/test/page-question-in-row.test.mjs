@@ -97,9 +97,8 @@ const QUESTIONS = '[data-role="question"], [data-role="release-question"]';
 
 /** Each question the page asks: its name, the button that opens it, and the words it asks with. */
 const ASKED = [
-  ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off the spec of 28j?'],
+  ['Sign off on a document step', async v => { await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]')); return v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'); }, 'Sign off the spec of 28j?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
-  ['Add audit from file… on the SPEC step', v => v.phase('28j', 'SPEC').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
   ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off the spec of 28j?'],
   ['Approve plan in a waiting row', v => v.$('[data-role="waiting-approve-plan"]'), 'Approve the plan of 28j?'],
   ['Release… in a waiting row', v => v.waiting('ready to release').querySelector('button'), 'Release 28j 1?'],
@@ -109,7 +108,7 @@ for (const [name, opener, words] of ASKED) {
   test(`${name}: the question opens in the row that was clicked, and the click sends nothing`, async () => {
     const v = await shown(everythingAsks());
     try {
-      const button = opener(v);
+      const button = await opener(v);
       assert.ok(button, `${name}: the page draws its button`);
       const row = button.closest(ROWS);
       assert.ok(row, `${name}: its button is in a row`);
@@ -139,7 +138,8 @@ test('one question is open at a time: asking in another row moves it there', asy
   const v = await shown(everythingAsks());
   try {
     await v.click(v.$('[data-role="run-marked"]'));
-    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
     const open = v.$$('[data-role="question"]');
     assert.equal(open.length, 1, 'one question');
     assert.ok(open[0].closest(ROWS) === v.phase('28j', 'SPEC'), 'it is in the row clicked last');
@@ -150,12 +150,14 @@ test('one question is open at a time: asking in another row moves it there', asy
 test('Confirm in the row sends the row\'s command once and ends the question; Cancel sends nothing and ends it', async () => {
   const v = await shown(everythingAsks());
   try {
-    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
     await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="cancel-question"]'));
     assert.deepEqual(v.sent.commands, [], 'Cancel sends nothing');
     assert.equal(v.$('[data-role="question"]'), null, 'Cancel ends the question');
 
-    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
     await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="confirm-question"]'));
     assert.deepEqual(v.sent.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } }]);
     assert.equal(v.$('[data-role="question"]'), null, 'Confirm ends the question');

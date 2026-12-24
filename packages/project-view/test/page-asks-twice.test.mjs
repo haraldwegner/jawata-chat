@@ -92,15 +92,24 @@ function unlockedSnapshot() {
   return snap;
 }
 
-test('Sign off on the SPEC row asks Sign off the spec of 28j?, and Confirm sends sign_off for SPEC once', async () => {
+test('Sign off in the SPEC row menu asks Sign off the spec of 28j?, and Confirm sends sign_off for SPEC once', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
-    await assertAsksTwice(v,
-      state,
-      () => v.phase('SPEC').querySelector('[data-role="sign-off"]'),
-      'Sign off the spec of 28j?',
-      { name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } });
+    const more = () => v.phase('SPEC').querySelector('[data-role="document-more"]');
+    const entry = () => v.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]');
+    await v.click(more());
+    await v.click(entry());
+    assert.deepEqual(state.commands, [], 'one click sends nothing');
+    assert.equal(questionOf(v), 'Sign off the spec of 28j?');
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, [], 'Cancel sends nothing');
+    assert.equal(questionOf(v), null, 'Cancel ends the question');
+    await v.click(more());
+    await v.click(entry());
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } }], 'Confirm sends the command once');
+    assert.equal(questionOf(v), null, 'Confirm ends the question');
   } finally { v.unmount(); }
 });
 
@@ -139,8 +148,9 @@ test('a locked Sign off sends nothing and opens no question; no Approve plan is 
   const { source, state } = stubSource(snap);
   const v = await mount(source);
   try {
-    const signOff = v.phase('SPEC').querySelector('[data-role="sign-off"]');
-    assert.equal(signOff.disabled, true, 'a locked Sign off is disabled');
+    await v.click(v.phase('SPEC').querySelector('[data-role="document-more"]'));
+    const signOff = v.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]');
+    assert.equal(signOff.disabled, true, 'a locked Sign off entry is disabled');
     await v.click(signOff);
     assert.equal(questionOf(v), null, 'a locked Sign off opens no question');
 

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { RowMenu } from './RowMenu.js';
-import type { AuditGate, AuditRow, AuditState, DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
+import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Stage } from './types.js';
 
 const SIGN_OFF_WORDS = 'Signs this document off as yours. You are asked first.';
-const ADD_AUDIT_WORDS = 'Takes in an audit that was written elsewhere: you choose its file, and you are asked before it is added.';
+// The entry of a document row's menu: the sentence it shows as its mouseover (T6b).
+const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
+// The document steps a sprint draws as rows, in the engine's order; the audit and sign-off steps are states of these rows, not rows (T6b).
+const DOCUMENT_ROWS: readonly string[] = ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN'];
 // A work entry's mouseover: one plain sentence of what happens and that you are asked first. It is never the prompt the agent is given (the engine's orderWords).
 const RELEASE_SENTENCE = 'Asks main to release the stage that is ready; you are asked first.';
 const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
@@ -53,7 +56,7 @@ const AT_EMPTY = 'empty';
  * The page has no style of its own: its look comes from the stylesheet its host puts into the page (the chat's), which reaches it by the
  * class of its root, `project-view`, and gives every button there a look; a Confirm is marked `primary`, the button that sends a decision.
  */
-export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, onChooseFile, toldPlansFolder }: {
+export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, toldPlansFolder }: {
   snapshot: ProjectSnapshot;
   onCommand: (command: PersonCommand) => void;
   onOpen: (path: string) => void;
@@ -77,12 +80,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   // the folds: the keys of the rows folded; held here, not in the snapshot, so a new snapshot keeps them
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const toggleFold = (key: string) => setFolded(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
-  // the sprints whose documents are open: a sprint's documents start folded, so the set holds the ones the person opened
-  const [openDocs, setOpenDocs] = useState<Set<string>>(() => new Set());
   // the progress rows open: a row's stages start folded (T4b), so the set holds the ones the person opened
   const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
   const toggleRow = (key: string) => setOpenRows(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
-  const toggleDocs = (key: string) => setOpenDocs(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
   // A new snapshot ends every open question, and it ends them while it is drawn. An effect that ran after the draw ended them too late:
   // it also ended a question the person opened between the draw and the effect, so a click straight after a draw seemed to do nothing.
   const [drawn, setDrawn] = useState(snapshot);
@@ -95,7 +95,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   // The orders the page draws: those waiting and those in work, in the engine's order.
   const orderRows = snapshot.orders.filter(o => o.state === 'WAITING' || o.state === 'OPEN');
   const chooseFolder = onChoosePlansFolder;
-  const chooseFile = onChooseFile;
   const asks: Asking = {
     asked: question,
     ask: (where, asked) => setQuestion({ ...asked, where }),
@@ -233,17 +232,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const standing = sprint.standing ?? 'open';
         const closed = standing === 'closed';
         const unread = sprint.unread ?? [];
-        const audits = sprint.audits ?? [];
-        // the add-audit button of a row: it chooses the file, then asks the question with that row's gate and checkpoint
-        const canAddAudit = !closed && chooseFile !== undefined && (standing === 'imported' || standing === 'open');
-        // the row an audit is added in is the row its button is in: the question comes back there once the file is chosen
-        const addAudit = (where: string, gate: AuditGate, checkpoint: string) => {
-          if (chooseFile) { void chooseFile('Choose the audit file').then(path => { if (path !== null) { asks.ask(where, addAuditQuestion(sprint, gate, checkpoint, path)); } }); }
-        };
         const inHead = `sprint/${sprint.name}`;
-        // the documents of this sprint: folded until the person opens them, and shown while the open question belongs to one of its rows
-        const docsKey = `documents/${sprint.name}`;
-        const docsShown = openDocs.has(docsKey) || (asks.asked?.where ?? '').startsWith(`phase/${sprint.name}/`);
         // the folds of this sprint: the sprint, its phases and its stages; the stages no phase of the sprint names sit under the sprint
         const sprintKey = `fold/${sprint.name}`;
         const sprintFolded = folded.has(sprintKey);
@@ -309,18 +298,16 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               </ul>
             )}
             {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
-            <button type="button" data-role="fold-documents" aria-expanded={docsShown} onClick={() => toggleDocs(docsKey)}>
-              {`${docsShown ? '▾' : '▸'} Documents (${sprint.documentSteps.length})`}
-            </button>
-            {(() => {
-              const unaudited = sprint.documentSteps.filter(p => p.audit && WARNING_STATES.includes(p.audit.state)).length;
-              return unaudited > 0 ? <span data-role="documents-unaudited" style={WARNING_STYLE} title="Audits that are missing, refused, of an older version, or imported and not yet signed. Open the documents to see which.">{`${unaudited} without an accepted audit`}</span> : null;
-            })()}
-            <ul data-role="phases" hidden={!docsShown}>
-              {sprint.documentSteps.map(p => {
+            <ul data-role="phases">
+              {sprint.documentSteps.filter(p => DOCUMENT_ROWS.includes(p.documentStep)).map(p => {
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
+                const menuKey = `document/${sprint.name}/${p.documentStep.toLowerCase()}`;
+                const signOffWaits = snapshot.waitingForYou.some(w => w.kind === 'signOff' && w.sprint === sprint.name && w.documentStep === p.documentStep);
+                const warning = p.audit ? WARNING_STATES.includes(p.audit.state) : false;
+                const openTitle = p.documentStep === 'BRAINSTORM' ? 'Opens the brainstorm document of this sprint in the editor.' : 'Opens the sprint document in the editor.';
                 return (
-                <li key={p.documentStep} data-role="phase" data-phase={p.documentStep} data-state={p.state}>
+                <li key={p.documentStep} data-role="phase" data-phase={p.documentStep} data-state={p.state}
+                  onContextMenu={e => { e.preventDefault(); setOpenMenu(menuKey); }}>
                   {`${phaseWord(p.documentStep)} · ${stateWord(p.state)}${p.document !== '' ? ` · ${lastSegment(p.document)}` : ''}`}
                   {p.documentMissing === true && (
                     <>
@@ -328,38 +315,27 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                       <span data-role="document-missing" style={WARNING_STYLE}>document missing</span>
                     </>
                   )}
-                  {!closed && p.document !== '' && (
-                    <>
-                      {snapshot.waitingForYou.some(w => w.kind === 'signOff' && w.sprint === sprint.name && w.documentStep === p.documentStep) && (
-                        <>
-                          {' '}
-                          <button type="button" data-role="sign-off" disabled={!!p.lock} title={p.lock || SIGN_OFF_WORDS}
-                            onClick={() => { if (!p.lock) { asks.ask(inPhase, signPhaseQuestion(sprint.name, p.documentStep)); } }}>Sign off</button>
-                        </>
-                      )}
-                      {' '}
-                      <button type="button" data-role="open-doc" onClick={() => onOpen(p.document)}>Open</button>
-                    </>
-                  )}
-                  {canAddAudit && (p.documentStep === 'SPEC' || p.documentStep === 'PLAN') && (
-                    <>
-                      {' '}
-                      <button type="button" data-role="add-audit-from-file" title={ADD_AUDIT_WORDS} onClick={() => addAudit(inPhase, p.documentStep === 'SPEC' ? 'RAW_SPEC' : 'SPEC_PLAN', '')}>Add audit from file…</button>
-                    </>
-                  )}
                   {p.audit && (
-                    <AuditParts audit={p.audit} roles={{ audit: 'phase-audit', against: 'phase-audit-against', file: 'audit-file' }} onOpen={onOpen} />
+                    <>
+                      {' '}
+                      <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={warning ? WARNING_STYLE : undefined}>{p.audit.text}</span>
+                    </>
                   )}
+                  {' '}
+                  <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="document-more" moreTitle="The document's menu: signing it off and opening it." menuRole="document-menu">
+                    {!closed && p.document !== '' && signOffWaits && (
+                      <button type="button" data-role="doc-sign-off-entry" disabled={!!p.lock} title={p.lock || SIGN_OFF_TITLE}
+                        onClick={() => { if (!p.lock) { asks.ask(inPhase, signPhaseQuestion(sprint.name, p.documentStep)); setOpenMenu(null); } }}>Sign off…</button>
+                    )}
+                    {p.document !== '' && (
+                      <button type="button" data-role="doc-open-entry" title={openTitle} onClick={() => { onOpen(p.document); setOpenMenu(null); }}>Open the document</button>
+                    )}
+                  </RowMenu>
                   <Ask where={inPhase} asks={asks} />
                 </li>
                 );
               })}
             </ul>
-            {audits.length > 0 && (
-              <ul data-role="audits" hidden={!docsShown}>
-                {audits.map(a => <AuditLine key={a.id} audit={a} />)}
-              </ul>
-            )}
             {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages">{looseStages.map(stageRow)}</ol>}
           </section>
         );
@@ -443,36 +419,6 @@ function runMarkedQuestion(marked: number): Question {
   return { text: `Run the marked stages (${marked})?`, command: { name: 'run' } };
 }
 
-/**
- * The question of an audit added from a file, for the row that asked: the round is one more than the highest round the sprint holds of that
- * gate, and for CHECKPOINT of that checkpoint too.
- */
-function addAuditQuestion(sprint: Sprint, gate: AuditGate, checkpoint: string, path: string): Question {
-  const rounds = (sprint.audits ?? [])
-    .filter(a => a.gate === gate && (gate !== 'CHECKPOINT' || a.checkpoint === checkpoint))
-    .map(a => a.round);
-  const round = 1 + (rounds.length > 0 ? Math.max(...rounds) : 0);
-  const name = lastSegment(path);
-  return {
-    text: `Add ${name} as the audit of ${sprint.name}, round ${round}? It counts after you sign off the import.`,
-    command: { name: 'add_audit_from_file', arguments: { sprint: sprint.name, gate, checkpoint, file: path, round } },
-  };
-}
-
-/** One audit of a sprint: its gate, round and verdict, and where it came from. */
-function AuditLine({ audit }: { audit: AuditRow }) {
-  return (
-    <li data-role="audit-row">
-      {`${gateWord(audit.gate)} round ${audit.round} ${verdictWord(audit.verdict)}`}
-      {audit.kind === 'imported' && (
-        <>
-          <span>{`, imported from ${lastSegment(audit.file ?? '')}, not run by the engine`}</span>
-          {audit.awaitsSignature && <span>{', not yet signed'}</span>}
-        </>
-      )}
-    </li>
-  );
-}
 
 /** The phase in words as a waiting row reads it: lower case, and SIGN_OFF reads sign-off. */
 function phaseWord(phase: string): string {
@@ -482,19 +428,6 @@ function phaseWord(phase: string): string {
 /** The state in words: lower case, each underscore read as a space (NOT_STARTED reads not started). */
 function stateWord(state: string): string {
   return state.toLowerCase().replace(/_/g, ' ');
-}
-
-/** The audit gate in words: the spec's audit, the plan's audit, the checkpoint's audit; other gates read lower case. */
-function gateWord(gate: string): string {
-  const words: Record<string, string> = { RAW_SPEC: "the spec's audit", SPEC_PLAN: "the plan's audit", CHECKPOINT: "the checkpoint's audit" };
-  return words[gate] ?? stateWord(gate);
-}
-
-/** The verdict in words: SIGN_OFF reads signed off, REFUSE reads refused, any other is lower case with underscores read as spaces. */
-function verdictWord(verdict: string): string {
-  if (verdict === 'SIGN_OFF') { return 'signed off'; }
-  if (verdict === 'REFUSE') { return 'refused'; }
-  return stateWord(verdict);
 }
 
 /** A copy of the items sorted by name, numbers read as numbers (2x before 10x); ties keep their order. The snapshot is not changed. */
@@ -563,28 +496,6 @@ function cutAt60(line: string): string {
 
 const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
 const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
-
-/**
- * The audit of one row: its words (in the warning colour for the states that are not audited), what it was audited against, the file it came
- * from. An audit with a null file draws no file button.
- */
-function AuditParts({ audit, roles, onOpen }: {
-  audit: AuditState;
-  roles: { audit: string; against: string; file: string };
-  onOpen: (path: string) => void;
-}) {
-  const warning = WARNING_STATES.includes(audit.state);
-  return (
-    <>
-      {' '}
-      <span data-role={roles.audit} data-audit-state={audit.state} data-warning={warning ? 'true' : undefined} style={warning ? WARNING_STYLE : undefined}>{audit.text}</span>
-      {audit.against !== '' && <>{' '}<span data-role={roles.against}>{audit.against}</span></>}
-      {audit.file !== null && (
-        <>{' '}<button type="button" data-role={roles.file} onClick={() => onOpen(audit.file as string)}>{lastSegment(audit.file)}</button></>
-      )}
-    </>
-  );
-}
 
 function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMenu, marked, onRunMarked }: {
   stage: Stage;

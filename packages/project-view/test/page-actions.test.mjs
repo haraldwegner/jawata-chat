@@ -338,35 +338,6 @@ test('a new snapshot ends an open found-sprint question', async () => {
   } finally { v.unmount(); }
 });
 
-test('Add audit from file on 28h opens the question, the click sends nothing, Confirm sends round 3 once', async () => {
-  const snapshot = importedState();
-  const { source, state } = stubSource(snapshot);
-  const asked = [];
-  source.chooseFile = async (title) => { asked.push(title); return '/x/R3-audit.md'; };
-  const v = await mount(source);
-  try {
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="add-audit-from-file"]'));
-    assert.deepEqual(asked, ['Choose the audit file']);
-    assert.deepEqual(state.commands, [], 'the click sends nothing');
-    assert.equal(questionOf(v), 'Add R3-audit.md as the audit of 28h, round 3? It counts after you sign off the import.');
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'add_audit_from_file', arguments: { sprint: '28h', gate: 'RAW_SPEC', checkpoint: '', file: '/x/R3-audit.md', round: 3 } }]);
-  } finally { v.unmount(); }
-});
-
-test('Add audit from file with a chooser that resolves null leaves the page as it was', async () => {
-  const { source, state } = stubSource(importedState());
-  source.chooseFile = async () => null;
-  const v = await mount(source);
-  try {
-    const before = v.container.textContent;
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="add-audit-from-file"]'));
-    assert.equal(questionOf(v), null);
-    assert.deepEqual(state.commands, []);
-    assert.equal(v.container.textContent, before);
-  } finally { v.unmount(); }
-});
-
 test('a refused answer shows Refused with the reason, and a later accepted answer removes it', async () => {
   const { source } = stubSource(fixture('marked-two.json'), [{ ok: false, refused: 'only he may' }, { ok: true }]);
   const v = await mount(source);

@@ -97,7 +97,7 @@ function snap({ phases, stages, standing } = {}) {
 
 const stagesOf = (s) => s.sprints[0].stages;
 
-test('a SPEC phase row with a signed audit draws its text and its against, with data-audit-state signed and no warning', async () => {
+test('a SPEC phase row with a signed audit draws its text, with data-audit-state signed and no warning', async () => {
   const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit() }), phase('PLAN')] }));
   const v = await mount(source);
   try {
@@ -108,7 +108,6 @@ test('a SPEC phase row with a signed audit draws its text and its against, with 
     assert.equal(a.textContent, 'audited, SIGN-OFF, round 2');
     assert.equal(a.hasAttribute('data-warning'), false, 'no warning attribute');
     assert.equal((a.getAttribute('style') ?? '').includes('--jc-warn'), false, 'no warning colour');
-    assert.equal(row.querySelector('[data-role="phase-audit-against"]').textContent, 'spec.md at 3fa9c1d20b7e');
   } finally { v.unmount(); }
 });
 
@@ -130,24 +129,6 @@ test('the seven state words: missing, refused, otherVersion and importedUnsigned
       }
     } finally { v.unmount(); }
   }
-});
-
-test('an audit with a file draws the audit-file button with the last segment, and a click opens the full path; file null draws none', async () => {
-  const full = '/home/me/plans/28j/R1-audit.md';
-  const { source, state } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'imported', file: full }) }), phase('PLAN')] }));
-  const v = await mount(source);
-  try {
-    const button = v.phase('SPEC').querySelector('[data-role="audit-file"]');
-    assert.ok(button, 'the file button is drawn');
-    assert.equal(button.textContent, 'R1-audit.md');
-    await v.click(button);
-    assert.deepEqual(state.opened, [full]);
-  } finally { v.unmount(); }
-  const none = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ file: null }) }), phase('PLAN')] }));
-  const w = await mount(none.source);
-  try {
-    assert.equal(w.phase('SPEC').querySelector('[data-role="audit-file"]'), null);
-  } finally { w.unmount(); }
 });
 
 test('a stage row with an audit draws its audit state beside the checkpoint mark, not in its menu (P17, D19)', async () => {
@@ -185,11 +166,12 @@ test('an audit not overridable, and a missing or null audit, draw no Override…
   } finally { v3.unmount(); }
 });
 
-test('an overridable audit on a phase that is neither SPEC nor PLAN draws no Override…', async () => {
+test('an overridable audit on a phase that is neither SPEC nor PLAN draws no Override…, and the AUDIT step draws no row (T6b)', async () => {
   const { source } = stubSource(snap({ phases: [phase('AUDIT', { audit: audit({ state: 'refused', overridable: true }) }), phase('PLAN')] }));
   const v = await mount(source);
   try {
-    assert.equal(v.phase('AUDIT').querySelector('[data-role="override"]') === null, true, 'an AUDIT row draws no Override…');
+    assert.ok(v.phase('AUDIT') === null, 'no AUDIT row is drawn');
+    assert.ok(v.$('[data-role="override"]') === null, 'no Override… is drawn');
   } finally { v.unmount(); }
 });
 
@@ -227,27 +209,33 @@ test('an overridable audit draws no Override… on a stage row', async () => {
 /** A snapshot whose waiting list holds a signOff row of the sprint's SPEC step. */
 const waitingSpec = (over) => { const s = snap(over); s.waitingForYou = [{ kind: 'signOff', sprint: '28j', documentStep: 'SPEC' }]; return s; };
 
-test('a document row draws Sign off only when a signOff waiting row names that sprint and document step (P14); every other document row draws none, Open stays', async () => {
+test('a document row menu holds Sign off… only when a signOff waiting row names that sprint and document step (P14); every document menu holds Open the document (T6b)', async () => {
   const none = stubSource(snap({ phases: [phase('SPEC', { lock: null }), phase('PLAN', { lock: null })] }));
   const v1 = await mount(none.source);
   try {
-    assert.ok(v1.$('[data-role="phase"] [data-role="sign-off"]') === null, 'no document row draws Sign off when nothing waits');
-    assert.ok(v1.phase('SPEC').querySelector('[data-role="open-doc"]'), 'Open stays on the SPEC row');
-    assert.ok(v1.phase('PLAN').querySelector('[data-role="open-doc"]'), 'Open stays on the PLAN row');
+    assert.ok(v1.$('[data-role="sign-off"]') === null, 'no plain Sign off button is drawn');
+    await v1.click(v1.phase('SPEC').querySelector('[data-role="document-more"]'));
+    assert.ok(v1.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]') === null, 'the SPEC menu holds no Sign off… when nothing waits');
+    assert.ok(v1.phase('SPEC').querySelector('[data-role="doc-open-entry"]'), 'the SPEC menu holds Open the document');
+    await v1.click(v1.phase('PLAN').querySelector('[data-role="document-more"]'));
+    assert.ok(v1.phase('PLAN').querySelector('[data-role="doc-open-entry"]'), 'the PLAN menu holds Open the document');
   } finally { v1.unmount(); }
   const waits = stubSource(waitingSpec({ phases: [phase('SPEC', { lock: null }), phase('PLAN', { lock: null })] }));
   const v2 = await mount(waits.source);
   try {
-    assert.ok(v2.phase('SPEC').querySelector('[data-role="sign-off"]'), 'the waiting document draws Sign off');
-    assert.ok(v2.phase('PLAN').querySelector('[data-role="sign-off"]') === null, 'the other document draws none');
+    await v2.click(v2.phase('SPEC').querySelector('[data-role="document-more"]'));
+    assert.ok(v2.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]'), 'the waiting document menu holds Sign off…');
+    await v2.click(v2.phase('PLAN').querySelector('[data-role="document-more"]'));
+    assert.ok(v2.phase('PLAN').querySelector('[data-role="doc-sign-off-entry"]') === null, 'the other document menu holds none');
   } finally { v2.unmount(); }
 });
 
-test('a SPEC row that waits with a lock draws Sign off disabled with the lock as its title, and a click sends nothing; without a lock it sends sign_off', async () => {
+test('a SPEC menu with a lock draws Sign off… disabled with the lock as its title, and a click sends nothing; without a lock it asks and Confirm sends sign_off (T6b)', async () => {
   const locked = stubSource(waitingSpec({ phases: [phase('SPEC', { lock: 'the spec audit refused it' }), phase('PLAN')] }));
   const v1 = await mount(locked.source);
   try {
-    const b = v1.phase('SPEC').querySelector('[data-role="sign-off"]');
+    await v1.click(v1.phase('SPEC').querySelector('[data-role="document-more"]'));
+    const b = v1.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]');
     assert.equal(b.disabled, true);
     assert.equal(b.getAttribute('title'), 'the spec audit refused it');
     await v1.click(b);
@@ -256,7 +244,8 @@ test('a SPEC row that waits with a lock draws Sign off disabled with the lock as
   const open = stubSource(waitingSpec({ phases: [phase('SPEC', { lock: null }), phase('PLAN')] }));
   const v2 = await mount(open.source);
   try {
-    await v2.click(v2.phase('SPEC').querySelector('[data-role="sign-off"]'));
+    await v2.click(v2.phase('SPEC').querySelector('[data-role="document-more"]'));
+    await v2.click(v2.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
     await v2.click(v2.$('[data-role="confirm-question"]'));
     assert.deepEqual(open.state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } }]);
   } finally { v2.unmount(); }
@@ -304,44 +293,6 @@ test('an old snapshot (the marked-two fixture without its audit and lock keys) d
 });
 
 const WARN = 'color: var(--jc-warn, #b58900)';
-const UNAUDITED_TITLE = 'Audits that are missing, refused, of an older version, or imported and not yet signed. Open the documents to see which.';
-
-test('the folded Documents line counts its missing, refused and older audits right after the fold button, in the warning colour, outside the hidden list (D19)', async () => {
-  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'missing' }) }), phase('PLAN', { audit: audit({ state: 'refused' }) }), phase('AUDIT', { audit: audit({ state: 'signed' }) })] }));
-  const v = await mount(source);
-  try {
-    const fold = v.$('[data-role="fold-documents"]');
-    assert.equal(fold.textContent, '▸ Documents (3)', 'the fold button text is unchanged');
-    const count = fold.nextElementSibling;
-    assert.ok(count && count.getAttribute('data-role') === 'documents-unaudited', 'the count sits right after the fold button');
-    assert.equal(count.textContent, '2 without an accepted audit');
-    assert.ok((count.getAttribute('style') ?? '').includes(WARN), 'the count is in the warning colour');
-    assert.equal(count.getAttribute('title'), UNAUDITED_TITLE);
-    assert.equal(count.closest('ul[data-role="phases"]'), null, 'the count is not inside the hidden list');
-  } finally { v.unmount(); }
-});
-
-test('the Documents count counts a row that is imported and not yet signed (D19, R2-6)', async () => {
-  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'importedUnsigned' }) }), phase('PLAN', { audit: audit({ state: 'signed' }) })] }));
-  const v = await mount(source);
-  try {
-    const fold = v.$('[data-role="fold-documents"]');
-    const count = fold.nextElementSibling;
-    assert.ok(count && count.getAttribute('data-role') === 'documents-unaudited', 'the count sits right after the fold button');
-    assert.equal(count.textContent, '1 without an accepted audit');
-    assert.ok((count.getAttribute('style') ?? '').includes(WARN), 'the count is in the warning colour');
-    assert.equal(count.getAttribute('title'), UNAUDITED_TITLE);
-  } finally { v.unmount(); }
-});
-
-test('no document in a warning state draws no count beside the Documents fold button (a count of 0 draws nothing)', async () => {
-  const { source } = stubSource(snap({ phases: [phase('SPEC', { audit: audit({ state: 'signed' }) }), phase('PLAN', { audit: null })] }));
-  const v = await mount(source);
-  try {
-    assert.equal(v.$('[data-role="documents-unaudited"]'), null, 'no count element');
-    assert.equal(v.$('[data-role="fold-documents"]').textContent, '▸ Documents (2)', 'the fold button text is unchanged');
-  } finally { v.unmount(); }
-});
 
 test('a checkpoint row draws its audit state beside the checkpoint mark, in the warning colour only for the four warning states (D19)', async () => {
   const warn = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];

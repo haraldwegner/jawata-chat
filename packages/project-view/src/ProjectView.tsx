@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { RowMenu } from './RowMenu.js';
 import type { AuditGate, AuditRow, AuditState, DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, Sprint, Stage } from './types.js';
 
@@ -72,6 +72,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
   const toggleFold = (key: string) => setFolded(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
   // the sprints whose documents are open: a sprint's documents start folded, so the set holds the ones the person opened
   const [openDocs, setOpenDocs] = useState<Set<string>>(() => new Set());
+  // the progress rows open: a row's stages start folded (T4b), so the set holds the ones the person opened
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
+  const toggleRow = (key: string) => setOpenRows(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
   const toggleDocs = (key: string) => setOpenDocs(prev => { const next = new Set(prev); if (next.has(key)) { next.delete(key); } else { next.add(key); } return next; });
   // A new snapshot ends every open question, and it ends them while it is drawn. An effect that ran after the draw ended them too late:
   // it also ended a question the person opened between the draw and the effect, so a click straight after a draw seemed to do nothing.
@@ -244,8 +247,12 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const sprintFolded = folded.has(sprintKey);
         const hasShape = sprint.stages.length > 0 || sprint.phases.length > 0 || sprint.deliverables.length > 0;
         const stagesSorted = [...sprint.stages].sort((a, b) => a.order - b.order);
-        const phaseNames = sprint.phases.map(p => p.name);
-        const looseStages = stagesSorted.filter(s => !phaseNames.includes(s.phase));
+        // the stages no progress row names: drawn in the loose list, never hidden (T4b)
+        const namedStages = new Set((sprint.progress ?? []).flatMap(r => r.stages));
+        // a stage named by several rows is drawn under the first of them only, so its row and its menu appear once (T4b)
+        const firstRow = new Map<string, number>();
+        (sprint.progress ?? []).forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
+        const looseStages = stagesSorted.filter(s => !namedStages.has(s.id));
         const stageRow = (stage: Stage) => (
           <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
@@ -279,14 +286,21 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             </div>
             {!sprintFolded && sprint.progress !== undefined && sprint.progress.length > 0 && (
               <ul data-role="progress">
-                {sprint.progress.map((row, i) => (
+                {sprint.progress.map((row, i) => {
+                  const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
+                  const rowOpen = openRows.has(rowKey);
+                  const rowStages = stagesSorted.filter(s => firstRow.get(s.id) === i);
+                  return (
                   <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}>
+                    <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)}>{rowOpen ? '▾' : '▸'}</button>{' '}
                     <span data-role="progress-name">{row.name}</span>{' '}
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
                     {' '}<span data-role="progress-count">{`${row.passed} of ${row.total}`}</span>
+                    <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
             {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
@@ -341,22 +355,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 {audits.map(a => <AuditLine key={a.id} audit={a} />)}
               </ul>
             )}
-            {!closed && !sprintFolded && sprint.phases.map(phase => {
-              const phaseStages = stagesSorted.filter(s => s.phase === phase.name);
-              const phaseKey = `fold/${sprint.name}/${phase.name}`;
-              const phaseFolded = folded.has(phaseKey);
-              return (
-                <div key={phase.name} data-role="his-phase" data-his-phase={phase.name}>
-                  <button type="button" data-role="fold-phase" aria-expanded={!phaseFolded} onClick={() => toggleFold(phaseKey)}>{phaseFolded ? '▸' : '▾'}</button>{' '}
-                  <span>{phase.name}</span>{' '}
-                  {phaseStages.length > 0 && (
-                    <MarkBox role="mark-phase" stages={phaseStages} sprint={sprint.name} phase={phase.name} onCommand={onCommand} />
-                  )}
-                  {!phaseFolded && phaseStages.length > 0 && <ol>{phaseStages.map(stageRow)}</ol>}
-                </div>
-              );
-            })}
-            {!closed && !sprintFolded && looseStages.length > 0 && <ol>{looseStages.map(stageRow)}</ol>}
+            {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages">{looseStages.map(stageRow)}</ol>}
           </section>
         );
       })}
@@ -578,26 +577,6 @@ function AuditParts({ audit, roles, onOpen }: {
         <>{' '}<button type="button" data-role={roles.file} onClick={() => onOpen(audit.file as string)}>{lastSegment(audit.file)}</button></>
       )}
     </>
-  );
-}
-
-/** A box over a set of stages: checked when every one is marked, indeterminate when some are; a click sends one command and draws nothing new. */
-function MarkBox({ role, stages, sprint, phase, onCommand }: {
-  role: string;
-  stages: Stage[];
-  sprint: string;
-  phase?: string;
-  onCommand: (command: PersonCommand) => void;
-}) {
-  const ref = useRef<HTMLInputElement>(null);
-  const checked = stages.every(s => s.mark);
-  const indeterminate = !checked && stages.some(s => s.mark);
-  useEffect(() => { if (ref.current) { ref.current.indeterminate = indeterminate; } });
-  const args = phase === undefined ? { sprint } : { sprint, phase };
-  return (
-    <input ref={ref} type="checkbox" data-role={role} checked={checked}
-      title={`Marks every stage of this ${phase === undefined ? 'sprint' : 'phase'}, or takes the marks off. Marked stages are worked, in order, when you press Run.`}
-      onChange={() => onCommand({ name: checked ? 'unmark' : 'mark', arguments: args })} />
   );
 }
 

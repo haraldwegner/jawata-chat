@@ -245,7 +245,6 @@ const CONTROLS = [
     s.waitingForYou = [{ kind: 'approvePlan', sprint: s.sprints[0].name }];
     return s;
   }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
-  ['P12 the phase mark box', withPhases, {}, '[data-role="mark-phase"]', `Marks every stage of this phase, or takes the marks off. ${MARKS}`],
   ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
 ];
 

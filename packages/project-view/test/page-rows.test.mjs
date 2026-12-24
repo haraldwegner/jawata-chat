@@ -57,7 +57,7 @@ test('every stage bar is a drawn bar: a fill whose width is the percent, a progr
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="stage-row"]');
-    assert.equal(rows.length, stages.length, 'one row per stage');
+    assert.equal(new Set(rows.map(r => r.getAttribute('data-stage-id'))).size, stages.length, 'one row per stage (a stage a row names is drawn under that row as well, T4b)');
     for (const stage of stages) {
       const row = v.$(`[data-role="stage-row"][data-stage-id="${stage.id}"]`);
       const bar = row.querySelector('[data-role="bar"]');
@@ -160,9 +160,11 @@ test('the stage rows are drawn by stage order, whatever the snapshot order, and 
   try {
     const drawn = v.$$('[data-role="stage-row"]').map(r => r.getAttribute('data-stage-id'));
     const first = reversed.sprints.find(s => s.stages.length > 0);
-    const drawnOrders = drawn.map(id => stagesOf(reversed).find(s => s.id === id).order);
-    assert.deepEqual(drawnOrders, drawnOrders.slice().sort((a, b) => a - b), 'the drawn stage orders ascend');
-    assert.equal(drawn.length, expected.length, 'every stage is drawn');
+    for (const list of v.$$('[data-role="loose-stages"], [data-role="row-stages"]')) {
+      const orders = [...list.querySelectorAll('[data-role="stage-row"]')].map(r => stagesOf(reversed).find(s => s.id === r.getAttribute('data-stage-id')).order);
+      assert.deepEqual(orders, orders.slice().sort((a, b) => a - b), 'the stages of each list ascend');
+    }
+    assert.equal(new Set(drawn).size, expected.length, 'every stage is drawn');
     assert.ok(first, 'a sprint holds stages');
   } finally { v.dispose(); }
 

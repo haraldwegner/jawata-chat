@@ -165,7 +165,8 @@ test('the stage rows still hold their own bar, one per stage row, and none sits 
     const stageBars = sprint.querySelectorAll('[data-role="bar"]');
     assert.ok(stageBars.length > 0);
     assert.equal(stageBars.length, snapshot.sprints[0].stages.length);
-    assert.equal(sprint.querySelectorAll('[data-role="progress-row"] [data-role="bar"]').length, 0);
+    const barsInRows = [...sprint.querySelectorAll('[data-role="progress-row"] [data-role="bar"]')];
+    assert.ok(barsInRows.every(b => b.closest('[data-role="row-stages"]') !== null), 'a stage bar inside a progress row sits in its row-stages list (T4b)');
     assert.equal(sprint.querySelectorAll('[data-role="sprint-whole"] [data-role="bar"]').length, 0);
   } finally { v.dispose(); }
 });

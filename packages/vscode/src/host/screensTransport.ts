@@ -61,15 +61,39 @@ export function sseFrames(buffer: string): { frames: SseFrame[]; rest: string } 
   return { frames, rest };
 }
 
+/**
+ * Calls fetch and, when it rejects with an Error that has a cause, rethrows an Error whose message names the cause: the cause's code
+ * when it is a non-empty string, otherwise the cause's message. With no usable cause the original error is rethrown unchanged.
+ * @param url the full address
+ * @param init the request init (method, headers and body or signal)
+ * @returns the response of fetch
+ */
+async function fetchNamingCause(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    const cause = (error as { cause?: { code?: unknown; message?: unknown } | null }).cause;
+    if (!(error instanceof Error) || !cause) throw error;
+    const detail =
+      typeof cause.code === 'string' && cause.code !== ''
+        ? cause.code
+        : typeof cause.message === 'string' && cause.message !== ''
+          ? cause.message
+          : '';
+    if (detail === '') throw error;
+    throw new Error(`${error.message}: ${detail}`, { cause: error });
+  }
+}
+
 /** The transport over the global fetch: posts and event streams with the headers the caller gives. */
 export const fetchTransport: ScreensTransport = {
   async post(url, headers, body) {
-    const res = await fetch(url, { method: 'POST', headers, body });
+    const res = await fetchNamingCause(url, { method: 'POST', headers, body });
     return { status: res.status, text: await res.text() };
   },
   async stream(url, headers, onFrame, onEnd) {
     const controller = new AbortController();
-    const res = await fetch(url, { method: 'GET', headers, signal: controller.signal });
+    const res = await fetchNamingCause(url, { method: 'GET', headers, signal: controller.signal });
     if (res.status !== 200) {
       throw new Error(`the stream answered status ${res.status}`);
     }

@@ -22,9 +22,12 @@ import { log, logError, disposeChannels, setRecordingDir } from './utils/Logger'
 import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
 import { ChosenModeState } from './host/ChosenModeState';
-import { nodePorts, StudioStart } from '@jawata/studio-start';
+import { nodePorts, StudioStart, type StudioSetting } from '@jawata/studio-start';
 import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
+import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvider';
+import { createScreensOwners } from './host/screensOwners';
+import { fetchTransport } from './host/screensTransport';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -71,7 +74,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   // the engine's service must answer before an agent that talks to it is started: if it does not, the studio is started and waited for here,
   // in the background, and the first agent start waits for it (28h S21 (d))
   const studioStart = new StudioStart(nodePorts((text, job) => host.notifier.progress(text, job), undefined, text => { void vscode.window.showInformationMessage(`jawata chat: ${text}`); }));
-  host.agents.holdUntil(lookAfterStudio(studioStart));
+  const studioOutcome = lookAfterStudio(studioStart);
+  host.agents.holdUntil(studioOutcome);
   // a folder the window opens or closes later is handed too, so access follows the window without a restart (his word 2026-11-20)
   context.subscriptions.push(handOnEveryFolderChange(studioStart));
   // and when the window closes (the extension's disposables go with it), its folders are forgotten, so its agents stop reaching them
@@ -129,6 +133,15 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     open: file => { void openInEditor(file); },
   });
 
+  // the screens view's owners: the engine's /screens route and the studio's door, each found when its first call needs it (28l S7 piece e)
+  const screensOwners = createScreensOwners({
+    studioOutcome,
+    handoffDir: () => vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio')?.handoffDir,
+    readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
+    transport: fetchTransport,
+    connectionId: vscode.env.sessionId,
+  });
+
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
   void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
 
@@ -156,6 +169,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       chat.attachPanel(new WebviewViewPort(host));
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
+    registerScreensView(vscode.window, new ScreensViewProvider(context.extensionUri, screensOwners)),
+    { dispose: () => { screensOwners.dispose(); } },
     new StatusBar(sessionManager),
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),

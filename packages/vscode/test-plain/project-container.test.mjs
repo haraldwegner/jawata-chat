@@ -48,6 +48,7 @@ test('the flat list of view ids keeps its manifest order', () => {
   const ids = Object.values(views).flat().map((v) => v.id);
   assert.deepEqual(ids, [
     'jawataChat.project',
+    'jawataChat.screens',
     'jawata-chat-view',
     'jawata-chat-view-right',
     'jawata-chat-view-bottom',
@@ -55,6 +56,18 @@ test('the flat list of view ids keeps its manifest order', () => {
     'jawata-btw-view',
     'jawata-consult-view',
   ]);
+});
+
+test('the screens view is one category of the Explorer, directly after the project view, and contributed nowhere else', () => {
+  const list = views.explorer ?? [];
+  const screens = list.filter((v) => v.id === 'jawataChat.screens');
+  assert.equal(screens.length, 1, 'jawataChat.screens is not under views explorer exactly once');
+  assert.equal(screens[0].type, 'webview');
+  assert.equal(screens[0].name, 'Jawata Screens');
+  const after = list.findIndex((v) => v.id === 'jawataChat.project');
+  assert.equal(list[after + 1]?.id, 'jawataChat.screens', 'jawataChat.screens does not come directly after jawataChat.project');
+  const elsewhere = Object.entries(views).filter(([place, group]) => place !== 'explorer' && group.some((v) => v.id === 'jawataChat.screens')).map(([place]) => place);
+  assert.deepEqual(elsewhere, [], 'jawataChat.screens is also contributed outside the Explorer');
 });
 
 test('every views group key is a place of the editor itself or the id of a container contributed in some group', () => {

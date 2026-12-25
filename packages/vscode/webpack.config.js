@@ -37,6 +37,8 @@ const extension = bundle({
   extra: {
     output: { path: dist, filename: 'extension.js', libraryTarget: 'commonjs2' },
     externals: { vscode: 'commonjs vscode' },
+    // the host modules import each other as './x.js' so that their compiled form loads in the plain tests; webpack reads the TypeScript source behind that name
+    resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } },
   },
 });
 

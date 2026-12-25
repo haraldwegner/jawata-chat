@@ -63,6 +63,12 @@
           "type": "webview",
           "icon": "resources/project-icon.svg",
           "contextualTitle": "Jawata Project Manager"
+        },
+        {
+          "id": "jawataChat.screens",
+          "name": "Jawata Screens",
+          "type": "webview",
+          "contextualTitle": "Jawata Screens"
         }
       ],
       "jawata-chat": [

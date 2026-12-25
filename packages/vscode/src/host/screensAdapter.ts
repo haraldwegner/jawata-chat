@@ -21,7 +21,7 @@ export interface ScreensOwners {
 }
 
 /** The extension host sends no quit event, so jawata://quit-requested is left out of the adapter, not stubbed. */
-export const NOT_SERVED_EVENTS: readonly string[] = ['jawata://quit-requested'];
+const NOT_SERVED_EVENTS: readonly string[] = ['jawata://quit-requested'];
 
 /**
  * Builds the adapter: one function per call of the table, routed to its owner; the events the table names and that are served;

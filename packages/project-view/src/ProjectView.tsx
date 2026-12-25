@@ -720,6 +720,7 @@ const ORDER_KIND_WORDS: Record<OrderRow['kind'], string> = {
   DECISION: 'Carry out your decision',
   REFRESH: 'Refresh the project status',
   SETUP: 'Set up this project',
+  CUT_AGAIN: 'Cut into sprints again',
 };
 
 /** The last non-empty segment of a path, split on "/" and on "\". */

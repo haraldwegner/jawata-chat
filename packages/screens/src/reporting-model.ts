@@ -58,7 +58,7 @@ function storeCaveat(store: StoreReading): string {
 }
 
 /** One project of a workspace, as the engine's resolution reading answers it: how many dependencies it could not resolve, and whether it can be read. */
-export interface ProjectResolution {
+interface ProjectResolution {
   readonly projectKey: string;
   readonly projectPath: string;
   readonly unresolved: number;
@@ -79,7 +79,7 @@ export interface WorkspaceResolution {
 }
 
 /** A project that needs attention, with the workspace it belongs to. */
-export interface ProjectNeedingAttention extends ProjectResolution {
+interface ProjectNeedingAttention extends ProjectResolution {
   readonly workspace: string;
 }
 

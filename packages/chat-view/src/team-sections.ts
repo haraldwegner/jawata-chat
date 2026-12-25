@@ -40,12 +40,48 @@ export function splitObservers(agents: readonly HireView[]): { others: HireView[
 }
 
 /**
- * The observers whose agent is not among the shown hires, or that name no agent: each is drawn alone as `observer check`, never under a
- * blank name and never dropped (28hb-227).
+ * The WORKING observers whose agent is not among the shown hires, or that name no agent: each is drawn alone as `observer check` in the running
+ * list, never under a blank name and never dropped (28hb-227). An ended one leaves the running list (8g): see endedChecks.
  */
 export function unshownChecks(agents: readonly HireView[], shown: readonly HireView[]): HireView[] {
   const ids = new Set(shown.map(h => h.planId));
-  return agents.filter(h => h.seat === 'observer' && (h.parentPlanId === undefined || !ids.has(h.parentPlanId)));
+  return agents.filter(h => h.seat === 'observer' && isWorking(h) && (h.parentPlanId === undefined || !ids.has(h.parentPlanId)));
+}
+
+/**
+ * The ENDED observers whose agent is not among the shown hires, or that name no agent, each once (by planId), with the name of the hire it
+ * judged: the name (or seat) of the hire in `hires` (all the hires of the state, a refused one too) whose planId is the observer's parentPlanId;
+ * else the words after `checks the steps of ` up to the first ` · ` of its task; else `an agent no longer shown`. Never undefined, null or blank.
+ * These are listed once under Earlier (8f-c), not in the running list.
+ */
+export function endedChecks(agents: readonly HireView[], shown: readonly HireView[], hires: readonly HireView[]): { check: HireView; judged: string }[] {
+  const ids = new Set(shown.map(h => h.planId));
+  const seen = new Set<string>();
+  const out: { check: HireView; judged: string }[] = [];
+  for (const h of agents) {
+    if (h.seat !== 'observer' || isWorking(h)) { continue; }
+    if (h.parentPlanId !== undefined && ids.has(h.parentPlanId)) { continue; }
+    if (seen.has(h.planId)) { continue; }
+    seen.add(h.planId);
+    out.push({ check: h, judged: judgedName(h, hires) });
+  }
+  return out;
+}
+
+/** The name of the agent an observer judged, for endedChecks: the hire it names, else the words of its task, else a fixed phrase. */
+function judgedName(check: HireView, hires: readonly HireView[]): string {
+  const hire = check.parentPlanId === undefined ? undefined : hires.find(o => o.planId === check.parentPlanId);
+  const named = (hire?.name || hire?.seat || '').trim();
+  if (named !== '') { return named; }
+  const prefix = 'checks the steps of ';
+  const task = check.task || '';
+  if (task.startsWith(prefix)) {
+    const rest = task.slice(prefix.length);
+    const cut = rest.indexOf(' · ');
+    const words = (cut < 0 ? rest : rest.slice(0, cut)).trim();
+    if (words !== '') { return words; }
+  }
+  return 'an agent no longer shown';
 }
 
 /**

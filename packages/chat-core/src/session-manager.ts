@@ -562,6 +562,16 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       this.emit('load-error', id, failed.agent, failed.why);
       return;
     }
+    const hire = (notification.update as { _meta?: { 'jawata/hire'?: Record<string, unknown> } })._meta?.['jawata/hire'];
+    if (hire && typeof hire.planId === 'string') {
+      const card = {
+        planId: hire.planId,
+        seat: typeof hire.seat === 'string' ? hire.seat : '',
+        state: typeof hire.state === 'string' && hire.state !== '' ? hire.state : 'running',
+        ...(typeof hire.parentPlanId === 'string' && hire.parentPlanId !== '' ? { parentPlanId: hire.parentPlanId } : {}),
+      };
+      this.emit('hire-card', id, card);
+    }
     this.stillArriving.get(id)?.();
     const noted = this.table.note(notification);
     switch (noted?.kind) {

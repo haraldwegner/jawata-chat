@@ -69,3 +69,85 @@ suite('the status bar item (D54 (j))', () => {
     bar.dispose();
   });
 });
+
+// 28i R1.2 round 8 step 8f, ruling 42: a status-bar notice leaves with its hire, and carries a close control.
+suite('the status notice leaves with its hire and has a close control (8f)', () => {
+  /** A bar over a fake session manager that the test speaks to, a fake item and a fake close control that record their calls. */
+  const rig = () => {
+    const heard = new Map<string, ((...args: unknown[]) => void)[]>();
+    const sessions = {
+      on: (event: string, listener: (...args: unknown[]) => void) => { heard.set(event, [...(heard.get(event) ?? []), listener]); },
+      getActiveSession: () => ({ agentDisplayName: 'jawata' }),
+    };
+    const say = (event: string, ...args: unknown[]) => { for (const listener of heard.get(event) ?? []) { listener(...args); } };
+    const item = { text: '', tooltip: '' as string | undefined, command: undefined as string | undefined, backgroundColor: undefined as unknown, show: () => { }, dispose: () => { } };
+    const closeCalls: string[] = [];
+    const closeItem = {
+      text: '', tooltip: '' as string | undefined, command: undefined as string | undefined,
+      show: () => { closeCalls.push('show'); }, hide: () => { closeCalls.push('hide'); }, dispose: () => { },
+    };
+    const bar = new StatusBar(sessions as unknown as SessionManager, item as never, closeItem as never);
+    const hire = (planId: string, seat: string, state: string, parentPlanId?: string) =>
+      say('hire-card', 's1', { planId, seat, state, ...(parentPlanId ? { parentPlanId } : {}) });
+    return { say, item, closeItem, closeCalls, bar, hire };
+  };
+
+  test('a failed hire card keeps the seat notice; a running card of another planId of the seat takes it away and hides the close control', () => {
+    const { say, item, closeCalls, bar, hire } = rig();
+    say('load-error', 's1', 'developer', 'Cursor is not logged in');
+    assert.ok(item.text.startsWith('$(error)'), item.text);
+    hire('F', 'developer', 'failed');
+    assert.ok(item.text.startsWith('$(error)'), 'a failed card of the seat took its own notice away');
+    hire('R', 'developer', 'running');
+    assert.strictEqual(item.text, 'jawata chat: jawata');
+    assert.strictEqual(closeCalls.at(-1), 'hide', 'the close control stayed after the notice went');
+    bar.dispose();
+  });
+
+  test('a main notice is not taken away by a running card of seat developer', () => {
+    const { say, item, bar, hire } = rig();
+    say('load-error', 's1', 'main', 'no model');
+    hire('R', 'developer', 'running');
+    assert.ok(item.text.includes('main: no model'), item.text);
+    bar.dispose();
+  });
+
+  test('a failed hire of the seat is handled when its lead ends: the lead running keeps the notice, the lead done takes it away', () => {
+    const { say, item, bar, hire } = rig();
+    hire('F', 'developer', 'failed', 'L');
+    say('load-error', 's1', 'developer', 'Cursor is not logged in');
+    hire('L', 'lead', 'running');
+    assert.ok(item.text.startsWith('$(error)'), 'a lead still running took the notice away');
+    hire('L', 'lead', 'done');
+    assert.strictEqual(item.text, 'jawata chat: jawata');
+    bar.dispose();
+  });
+
+  test('close() takes the notice away, clears the background and hides the close control', () => {
+    const { say, item, closeCalls, bar } = rig();
+    say('load-error', 's1', 'developer', 'Cursor is not logged in');
+    bar.close();
+    assert.strictEqual(item.text, 'jawata chat: jawata');
+    assert.strictEqual(item.backgroundColor, undefined);
+    assert.strictEqual(closeCalls.at(-1), 'hide');
+    bar.dispose();
+  });
+
+  test('while a notice shows, the close control is shown with the close icon, its tooltip and its command', () => {
+    const { say, closeItem, closeCalls, bar } = rig();
+    say('load-error', 's1', 'developer', 'Cursor is not logged in');
+    assert.strictEqual(closeCalls.at(-1), 'show');
+    assert.strictEqual(closeItem.text, '$(close)');
+    assert.strictEqual(closeItem.tooltip, 'Close this notice');
+    assert.strictEqual(closeItem.command, 'jawataChat.closeStatusNotice');
+    bar.dispose();
+  });
+
+  test('a notice that arrives after a running card of its seat stays', () => {
+    const { say, item, bar, hire } = rig();
+    hire('R', 'developer', 'running');
+    say('load-error', 's1', 'developer', 'Cursor is not logged in');
+    assert.ok(item.text.startsWith('$(error)'), `the notice was taken away: ${item.text}`);
+    bar.dispose();
+  });
+});

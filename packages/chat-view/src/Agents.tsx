@@ -5,7 +5,7 @@ import { StatusMark, Tool } from './Calls.js';
 import { Diff } from './Messages.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
-import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
+import { doneGroups, endedChecks, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
 import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
@@ -671,6 +671,8 @@ function teamWithAncestors(team: ReadonlySet<string>, hires: readonly HireView[]
 export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: ViewIntent) => void }) {
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<string | null>(null);
+  // 8f-b: the notice lines the user closed, page-local: an agent's closed words stay closed while the engine says the same words again
+  const [closedNotices, setClosedNotices] = useState<Record<string, string>>({});
   const team = latestTeam(state);
   const ran = state.hires.filter(everRan);
   // Phase 1b H6: only the refusals of this run are counted; an older one is said once, apart (his words 2026-12-03: "7 releases and 10 restarts")
@@ -681,6 +683,8 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   const { agents, earlier } = agentsOf(ran);
   // 28h-bugfixes C2: the observers are checks on an agent, not rows; a failed hire of the latest team stays in Hires until it is handled
   const { others, checks } = splitObservers(agents);
+  // 8f-c: an ended check of an agent no longer shown is listed once under Earlier, with the name of the hire it judged
+  const orphanChecks = endedChecks(agents, others, state.hires);
   const rows = workingTree(others, unhandledFailed(others, ran, team));
   const shownIds = new Set(rows.map(r => r.hire.planId));
   // 28h z42: a hire refused or never started under a team lead is in the team (latestTeam grows through parents), so it is this run's attempt
@@ -694,6 +698,8 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   // 28hb-233: the ended hires of the latest team, the same set Hires and Done show, so the three figures of the line belong to one run
   const finished = rows.filter(r => !isWorking(r.hire)).length + done.reduce((n, g) => n + g.hires.length, 0);
   const attempts = neverStarted.length === 1 ? '1 hire never started' : `${neverStarted.length} hires never started`;
+  // 8f-b: a notice the user closed stays closed for the same words; other words of the same agent show again
+  const noticesShown = Object.entries(state.notLoaded).filter(([agent, why]) => closedNotices[agent] !== why);
   const fold = (planId: string) => {
     const opening = !unfolded[planId];
     setUnfolded(u => ({ ...u, [planId]: opening }));
@@ -709,11 +715,17 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       <div className="agents-title" title="The agents of this conversation. The numbers are what the agent last reported.">
         {working === 1 ? '1 agent working' : `${working} agents working`}{finished > 0 ? ` · ${finished} finished` : ''}{neverStarted.length > 0 ? ` · ${neverStarted.length} never started` : ''}
       </div>
-      {Object.keys(state.notLoaded).length > 0 ? (
+      {noticesShown.length > 0 ? (
         // 28hb-135: what keeps an agent from loading, and each seat of the working chain whose hire cannot start, in the engine's words
         <div className="agents-not-loaded" role="alert"
-          title="Agents the engine says cannot be loaded or hired, and why. A seat named here is refused when it is hired; set its program on the Seats page. A line goes when its agent can be loaded again.">
-          {Object.entries(state.notLoaded).map(([agent, why]) => <div className="agents-not-loaded-line" key={agent}>{why}</div>)}
+          title="Agents the engine says cannot be loaded or hired, and why. A seat named here is refused when it is hired; set its program on the Seats page. A line goes when its agent can be loaded again, or when you close it.">
+          {noticesShown.map(([agent, why]) => (
+            // 8f-b: the close control has no text of its own; its × is drawn by the stylesheet, so the line's text is the reason alone
+            <div className="agents-not-loaded-line" key={agent}>{why}
+              <button type="button" className="agents-not-loaded-close" aria-label="Close this notice" title="Close this notice"
+                onClick={() => setClosedNotices(c => ({ ...c, [agent]: why }))} />
+            </div>
+          ))}
         </div>
       ) : null}
       {!state.session && !state.processing && rows.length === 0 && done.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
@@ -759,9 +771,14 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
         </details>
       ) : null}
 
-      {runs.length > 0 || earlierNeverStarted.length > 0 ? (
+      {runs.length > 0 || earlierNeverStarted.length > 0 || orphanChecks.length > 0 ? (
         <div className="agents-earlier">
           <div className="agents-earlier-title" title="Runs of this conversation before the latest team, newest first. Each line gives what you asked, how many agents it used and what they cost; open one to see its team.">Earlier</div>
+          {orphanChecks.map(({ check, judged }) => (
+            <div className="agents-earlier-check" key={check.planId} title="An observer check of an agent no longer in the running list: one check an observer made, with its state and what it cost">
+              {['check on ' + judged, STATE_LABELS[check.state] ?? check.state, ...(check.costUsd !== undefined ? [costOf(check.costUsd)] : [])].join(' · ')}
+            </div>
+          ))}
           {(allRuns ? runs : runs.slice(0, EARLIER_RUNS_SHOWN)).map(run => (
             <details className="agents-earlier-run" key={run.key} open={!!openRuns[run.key]}
               onToggle={e => { const now = (e.currentTarget as HTMLDetailsElement).open; setOpenRuns(o => (!!o[run.key] === now ? o : { ...o, [run.key]: now })); }}>

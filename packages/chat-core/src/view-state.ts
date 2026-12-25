@@ -1,6 +1,7 @@
 import type { PlanEntry, ToolCallContent, ToolCallStatus, ToolKind } from '@agentclientprotocol/sdk';
 
 import { VIEW_CONTRACT_VERSION, type ViewMessage, type ViewSession } from './view.js';
+import { noticeSeatsReleasedBy } from './hire-notices.js';
 
 /**
  * The view state: what a view shows, folded from the messages the core tells it. The core folds it
@@ -674,6 +675,13 @@ function withNotLoaded(state: ViewState, meta: unknown): ViewState {
   return { ...state, notLoaded: notice.why ? { ...others, [notice.agent]: notice.why } : others };
 }
 
+/** The state with a hire card kept (`withHire`), and the notices that card releases (ruling 42) taken out of `notLoaded`: a notice leaves with its hire. */
+function withHireCard(state: ViewState, hire: HireView): ViewState {
+  const released = noticeSeatsReleasedBy(hire, state.hires);
+  const notLoaded = Object.fromEntries(Object.entries(state.notLoaded).filter(([agent]) => !released.includes(agent)));
+  return { ...state, hires: withHire(state.hires, hire), notLoaded };
+}
+
 function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'sessionUpdate' }>['update']): ViewState {
   switch (update.sessionUpdate) {
     case 'agent_message_chunk': {
@@ -725,11 +733,11 @@ function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'se
       // A card the engine makes for a hire that another hire issued names its parent: it is a hire and no call of the principal, so each call the
       // principal lists names the hire that call started (28h z92).
       const withTool = hire?.parentPlanId ? state : withParts(state, parts => appending(parts, { kind: 'tool', tool }));
-      return hire ? { ...withTool, hires: withHire(withTool.hires, hire) } : withTool;
+      return hire ? withHireCard(withTool, hire) : withTool;
     }
     case 'tool_call_update': {
       const hire = hireIn(update._meta);
-      const noted = hire ? { ...state, hires: withHire(state.hires, hire) } : state;
+      const noted = hire ? withHireCard(state, hire) : state;
       // A hire call that comes back failed with no card in the update was refused or went out empty: no hire exists for it (28h D57 (i)),
       // so the card its earlier updates made goes. A card the agent sends as failed is a hire that ran, and stays.
       const kept = !hire && update.status === 'failed' ? withoutHireOfCall(noted, update.toolCallId) : noted;
@@ -874,7 +882,7 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
         seatChoices: { ...state.seatChoices, [message.seat]: { brain: message.brain, model: message.model } },
       };
     case 'hireChanged':
-      return { ...state, hires: withHire(state.hires, message.hire) };
+      return withHireCard(state, message.hire);
     case 'teamTruth':
       return { ...state, hires: withTeam(state.hires, message.running, message.ended ?? []) };
     case 'hireTranscript':

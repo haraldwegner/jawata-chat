@@ -65,3 +65,87 @@ test('CONTROL: a name is shown as the engine sent it: Alma is Alma, and two hire
     assert.deepEqual(names, ['Alma', 'Alma'], 'the name is shown as sent, with no number added');
   } finally { v.dispose(); }
 });
+
+// 8g / 8f-c: an ended observer check whose agent is not shown leaves the running list and is listed once under Earlier.
+const earlierChecks = v => v.$$('.agents-earlier .agents-earlier-check').map(l => l.textContent);
+
+test('8f-c (a): a working observer whose agent is not shown is drawn alone as `observer check` and is no Earlier line', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('o', 'observer', 'running', { parentPlanId: 'gone', task: 'checks the steps of Alma · dev' }));
+    const alone = v.$$('.hire-observer-alone').map(l => l.textContent);
+    assert.equal(alone.length, 1, 'the working observer is drawn alone');
+    assert.ok(alone[0].startsWith('observer check'), `got '${alone[0]}'`);
+    assert.equal(v.$$('.agents-earlier-check').length, 0, 'a working check is not an Earlier line');
+  } finally { v.dispose(); }
+});
+
+test('8f-c (b): the same orphan observer ended with a cost leaves the running list and is one Earlier line `check on Alma · done · $0.03`; the Earlier block is drawn with no earlier run', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('o', 'observer', 'running', { parentPlanId: 'gone', task: 'checks the steps of Alma · dev' }));
+    await post(v, card('o', 'observer', 'done', { parentPlanId: 'gone', task: 'checks the steps of Alma · dev', costUsd: 0.03 }));
+    assert.equal(v.$$('.hire-observer-alone').length, 0, 'the ended observer left the running list');
+    assert.deepEqual(earlierChecks(v), ['check on Alma · done · $0.03']);
+    assert.equal(v.$('.agents-earlier-title')?.textContent, 'Earlier', 'the Earlier section is drawn');
+  } finally { v.dispose(); }
+});
+
+test('8f-c (c1): the name of an ended orphan observer is the name of the hire of its parentPlanId that is in the state', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('r', 'dev', 'refused', { name: 'Alma' })); // a refused hire is not shown in the panel, but it is in the state
+    await post(v, card('o', 'observer', 'done', { parentPlanId: 'r', task: 'checks the steps of Other · dev', costUsd: 0.03 }));
+    assert.deepEqual(earlierChecks(v), ['check on Alma · done · $0.03']);
+  } finally { v.dispose(); }
+});
+
+test('8f-c (c2): with no hire of its parentPlanId, the name is the words after `checks the steps of ` up to the first ` · ` of the task', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('o', 'observer', 'done', { parentPlanId: 'gone', task: 'checks the steps of Alma · dev', costUsd: 0.03 }));
+    assert.deepEqual(earlierChecks(v), ['check on Alma · done · $0.03']);
+  } finally { v.dispose(); }
+});
+
+test('8f-c (c3): with no hire and no task name, the name is `an agent no longer shown`, never undefined, null or blank', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('o', 'observer', 'done', { parentPlanId: 'gone', task: 'checks an agent not in the panel', costUsd: 0.03 }));
+    const lines = earlierChecks(v);
+    assert.deepEqual(lines, ['check on an agent no longer shown · done · $0.03']);
+    assert.ok(!/undefined|null|check on\s+·/.test(lines[0]), 'no blank or missing name');
+  } finally { v.dispose(); }
+});
+
+test('8f-c (d) CONTROL: an ended observer whose agent IS shown stays only as the check line in that agent\'s row, with no Earlier line', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('w', 'dev', 'running', { name: 'Alma' }));
+    await post(v, card('o', 'observer', 'done', { parentPlanId: 'w', task: 'checks the steps of Alma · dev', costUsd: 0.03 }));
+    const count = v.$('.hire[data-plan-id="w"] .hire-observers > summary');
+    assert.ok(count, 'the agent shows its checks');
+    await v.click(count);
+    const lines = v.$$('.hire[data-plan-id="w"] .hire-observers .hire-observer').map(l => l.textContent);
+    assert.equal(lines.length, 1, 'one check line under the agent');
+    assert.ok(lines[0].startsWith('check on Alma'), `got '${lines[0]}'`);
+    assert.equal(v.$$('.agents-earlier-check').length, 0, 'CONTROL: not also under Earlier');
+  } finally { v.dispose(); }
+});
+
+test('8f-c (e): the same ended orphan observer sent twice is one Earlier line, never two', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    const done = card('o', 'observer', 'done', { parentPlanId: 'gone', task: 'checks the steps of Alma · dev', costUsd: 0.03 });
+    await post(v, done);
+    await post(v, done);
+    assert.equal(earlierChecks(v).length, 1, 'one line for one observer');
+  } finally { v.dispose(); }
+});

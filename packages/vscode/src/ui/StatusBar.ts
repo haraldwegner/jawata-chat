@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { SessionManager } from '@jawata/chat-core';
+import { noticeSeatsReleasedBy, type HireCard, type SessionManager } from '@jawata/chat-core';
 
 const CHANGES = ['agent-connected', 'agent-disconnected', 'active-session-changed', 'agent-closed'] as const;
 
@@ -34,6 +34,9 @@ export function statusLine(failed: boolean, agentName: string | undefined, why: 
 /** The part of a status bar item this writes; a test passes its own to read the words back. */
 type Item = Pick<vscode.StatusBarItem, 'text' | 'tooltip' | 'command' | 'backgroundColor' | 'show' | 'dispose'>;
 
+/** The close control beside the item: shown only while a notice shows, and it takes every notice away. */
+type CloseItem = Pick<vscode.StatusBarItem, 'text' | 'tooltip' | 'command' | 'show' | 'hide' | 'dispose'>;
+
 /** One item in the status bar: who the chat is connected to, or that it is not, or which agent could not be loaded and why. */
 export class StatusBar implements vscode.Disposable {
   /** The agent process that failed to run, until an agent connects. */
@@ -42,9 +45,18 @@ export class StatusBar implements vscode.Disposable {
   private openFailure: string | undefined;
   /** What the engine could not load, by session and agent, until it loads again or the engine is gone. The newest is last. */
   private readonly notLoaded = new Map<string, string>();
+  /** The hire cards seen, per session and by plan, the newest of each: what the notice rule (8f) reads to decide what a card releases. */
+  private readonly hires = new Map<string, Map<string, HireCard>>();
 
-  constructor(private readonly sessions: SessionManager, private readonly item: Item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100)) {
+  constructor(
+    private readonly sessions: SessionManager,
+    private readonly item: Item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100),
+    private readonly closeItem: CloseItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99),
+  ) {
     this.item.command = 'jawataChat.connectAgent';
+    this.closeItem.text = '$(close)';
+    this.closeItem.tooltip = 'Close this notice';
+    this.closeItem.command = 'jawataChat.closeStatusNotice';
     for (const event of CHANGES) {
       sessions.on(event, () => {
         if (event === 'agent-connected') { this.processFailure = undefined; }
@@ -66,6 +78,14 @@ export class StatusBar implements vscode.Disposable {
         this.show();
       }
     });
+    sessions.on('hire-card', (sessionId, card) => {
+      // A notice leaves with its hire (ruling 42): the cards seen before this one decide what this one releases.
+      const bySession = this.hires.get(sessionId) ?? new Map<string, HireCard>();
+      for (const seat of noticeSeatsReleasedBy(card, [...bySession.values()])) { this.notLoaded.delete(`${sessionId}/${seat}`); }
+      bySession.set(card.planId, card);
+      this.hires.set(sessionId, bySession);
+      this.show();
+    });
     sessions.on('load-error', (sessionId, agent, why) => {
       const key = `${sessionId}/${agent}`;
       this.notLoaded.delete(key);
@@ -82,9 +102,17 @@ export class StatusBar implements vscode.Disposable {
     this.item.tooltip = line.tooltip;
     this.item.backgroundColor = why.length > 0 ? new vscode.ThemeColor('statusBarItem.errorBackground') : undefined;
     this.item.show();
+    if (why.length > 0) { this.closeItem.show(); } else { this.closeItem.hide(); }
+  }
+
+  /** Takes every notice away at once (the person's close control): the agents' notices clear, and the bar shows what is left. */
+  public close(): void {
+    this.notLoaded.clear();
+    this.show();
   }
 
   dispose(): void {
     this.item.dispose();
+    this.closeItem.dispose();
   }
 }

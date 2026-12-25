@@ -53,6 +53,8 @@ export type SessionEvents = {
   'prompted': [];
   /** An agent of the session could not be loaded, and why; an empty why says it loads again. */
   'load-error': [sessionId: string, agent: string, why: string];
+  /** A hire card the agent sent in an update (`_meta['jawata/hire']`), as it arrives; the notices it releases are the view's to decide (hire-notices). */
+  'hire-card': [sessionId: string, card: import('./hire-notices.js').HireCard];
   'agent-closed': [agentId: string, code: number | null];
   'active-session-changed': [sessionId: string | null];
   'clear-chat': [];

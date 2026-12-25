@@ -203,6 +203,10 @@
         "title": "Start a sprint"
       },
       {
+        "command": "jawataChat.closeStatusNotice",
+        "title": "Close this notice"
+      },
+      {
         "command": "jawataChat.usePlansFolder",
         "title": "Use as plans folder"
       },
@@ -321,6 +325,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "jawataChat.closeStatusNotice",
+          "when": "false"
+        },
         {
           "command": "jawataChat.startSprint",
           "when": "false"

@@ -159,6 +159,8 @@ const RULES: Rule[] = [
   // 28hb-135: a warning, read before the cards: what keeps an agent from loading or a seat of the working chain from being hired
   ['.agents-not-loaded', 'margin: 2px 0 4px; padding: 3px 8px; border-left: 3px solid var(--jc-warn); display: flex; flex-direction: column; gap: 2px;'],
   ['.agents-not-loaded-line', 'color: var(--jc-warn); overflow-wrap: anywhere;'],
+  ['.agents-not-loaded-close', 'font: inherit; margin-left: 6px; padding: 0 4px; border: none; background: transparent; color: var(--jc-quiet); cursor: pointer;'],
+  ['.agents-not-loaded-close::before', "content: '×';"],
   ['.brain-wrap', 'position: relative; display: inline-block;'],
   ['.brain-btn', 'font: inherit; font-size: 0.9em; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.brain-btn:hover', 'background: var(--jc-mine);'],
@@ -221,6 +223,7 @@ const RULES: Rule[] = [
   ['.hire-exception-reason', 'color: var(--jc-quiet);'],
   ['.agents-earlier', 'color: var(--jc-quiet); margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--jc-edge);'],
   ['.agents-earlier-title', 'font-weight: 600; padding-left: 18px;'],
+  ['.agents-earlier-check', 'padding-left: 18px; overflow-wrap: anywhere;'],
   ['.agents-earlier-run > summary', 'cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; list-style: none;'],
   ['.agents-earlier-run > summary::-webkit-details-marker', 'display: none;'],
   ['.agents-earlier-run > summary::before', "content: '▸'; display: inline-block; width: 18px;"],

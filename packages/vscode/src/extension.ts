@@ -85,6 +85,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   context.subscriptions.push({ dispose: () => { void forgetWindow(studioStart); } });
   const built = createChat(host);
   const sessionManager = built.sessions;
+  // The status bar and its close control: the close item sits beside the bar (the default item is made by StatusBar when none is given).
+  const statusBar = new StatusBar(sessionManager, undefined, vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99));
   const chat = built.controller;
   const readyPlaces: Place[] = [];
   // only a test asks which places said ready; production keeps no list
@@ -255,7 +257,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       chat.attachPanel(new WebviewViewPort(host));
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
-    new StatusBar(sessionManager),
+    statusBar,
+    vscode.commands.registerCommand('jawataChat.closeStatusNotice', () => statusBar.close()),
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),
     {

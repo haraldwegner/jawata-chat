@@ -5,6 +5,7 @@
 #   none           the real run: both stand-ins run; expected PASS
 #   door-refuses   the door refuses every key; expected FAIL
 #   engine-off     the answer file names a closed port and no engine runs; expected FAIL
+#   default-setting  the setting jawataChat.screens is left out; the window must find no screens view; expected PASS
 # Prints one PASS screens-reach <break> or FAIL screens-reach <break> line. Exit: 0 = PASS, 1 = FAIL (the window did not read both
 # answers), 2 = could not run (a check failed before the window ran, or the window left no result). It starts no real agent and no real
 # studio. On exit it kills the stand-in studio by the pid it wrote and the editor processes it started, and nothing else, then removes
@@ -12,7 +13,9 @@
 set -uo pipefail
 
 BREAK="${1:-}"
-case "$BREAK" in none|door-refuses|engine-off) ;; *) echo "usage: bash packages/vscode/screens-proof/screens-proof.sh none|door-refuses|engine-off (got '$BREAK'): stopped (exit 2)"; exit 2 ;; esac
+case "$BREAK" in none|door-refuses|engine-off|default-setting) ;; *) echo "usage: bash packages/vscode/screens-proof/screens-proof.sh none|door-refuses|engine-off|default-setting (got '$BREAK'): stopped (exit 2)"; exit 2 ;; esac
+# the setting is written for the other modes and left out for default-setting; the window must see the view only when it is written
+if [ "$BREAK" = "default-setting" ]; then SCREENS_SETTING="absent"; EXPECT="absent"; STAND_BREAK="none"; else SCREENS_SETTING="true"; EXPECT="shown"; STAND_BREAK="$BREAK"; fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"           # packages/vscode/screens-proof
 VSC="$(cd "$HERE/.." && pwd)"                   # packages/vscode
@@ -54,10 +57,12 @@ cleanup() {
 trap cleanup EXIT INT TERM HUP
 
 # the window's setting: the extension starts this stand-in studio as its jawataChat.studio command
-python3 -I - "$T/user-data/User/settings.json" "$NODE" "$STAND_IN" "$T/handoff" "$BREAK" <<'PY'
+python3 -I - "$T/user-data/User/settings.json" "$NODE" "$STAND_IN" "$T/handoff" "$STAND_BREAK" "$SCREENS_SETTING" <<'PY'
 import json, sys
-path, node, stand_in, handoff, brk = sys.argv[1:]
+path, node, stand_in, handoff, brk, screens = sys.argv[1:]
 settings = {"jawataChat.studio": {"command": node, "args": [stand_in, handoff, brk], "handoffDir": handoff}}
+if screens == "true":
+    settings["jawataChat.screens"] = True
 with open(path, "w") as f:
     json.dump(settings, f, indent=1)
 PY
@@ -67,9 +72,9 @@ PY
 (
     cd "$VSC" && exec xvfb-run -a bash -c '
         env -i DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" HOME="$0" PATH="$1" LANG=C.UTF-8 \
-            JAWATA_SCREENS_OUT="$2" SCREENS_USER_DATA="$3" SCREENS_EXTENSIONS="$4" SCREENS_FOLDER="$5" \
+            JAWATA_SCREENS_OUT="$2" SCREENS_USER_DATA="$3" SCREENS_EXTENSIONS="$4" SCREENS_FOLDER="$5" JAWATA_SCREENS_EXPECT="$8" \
             "$6" "$7" --config .vscode-test.screens-reach.mjs --label screens-reach
-    ' "$T/home" "$PATH" "$OUT" "$T/user-data" "$T/extensions" "$T/window" "$NODE" "$CLI"
+    ' "$T/home" "$PATH" "$OUT" "$T/user-data" "$T/extensions" "$T/window" "$NODE" "$CLI" "$EXPECT"
 ) > "$T/window.log" 2>&1 &
 WPID=$!
 
@@ -92,6 +97,21 @@ WPID=""
 
 RESULT="$OUT/screens-reach.json"
 [ -s "$RESULT" ] || { echo "the window left no result at $RESULT (exit 2); see $T/window.log before cleanup" ; exit 2; }
+
+if [ "$BREAK" = "default-setting" ]; then
+    read -r VIEW_ABSENT < <(python3 -I -c '
+import json, sys
+data = json.load(open(sys.argv[1]))
+print("true" if data.get("viewAbsent") is True else "false")
+' "$RESULT") || { echo "the result at $RESULT could not be read (exit 2)"; exit 2; }
+    echo "screens view absent: $VIEW_ABSENT"
+    if [ "$VIEW_ABSENT" = "true" ]; then
+        echo "PASS screens-reach default-setting"
+        exit 0
+    fi
+    echo "FAIL screens-reach default-setting"
+    exit 1
+fi
 
 read -r DOOR ENGINE < <(python3 -I -c '
 import json, sys

@@ -68,7 +68,8 @@
           "id": "jawataChat.screens",
           "name": "Jawata Screens",
           "type": "webview",
-          "contextualTitle": "Jawata Screens"
+          "contextualTitle": "Jawata Screens",
+          "when": "config.jawataChat.screens"
         }
       ],
       "jawata-chat": [
@@ -324,6 +325,11 @@
               "description": "An absolute folder the studio writes its answer into: for the folders this window has open, the file <handoffDir>/<id>.json says which engine (address and key) serves them. The deploy writes it. Without it the window's folders are not handed to the studio and the engine address in jawataChat.agent is used as it is."
             }
           }
+        },
+        "jawataChat.screens": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the Jawata Screens view in the explorer side bar (the studio's screens in this editor). Off as shipped: with the default there is no screens view."
         },
         "jawataChat.logTraffic": {
           "type": "boolean",

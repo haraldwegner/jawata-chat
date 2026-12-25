@@ -18,11 +18,33 @@ const CLICK_SEATS = `(() => {
 })()`;
 
 /**
+ * The absent run (JAWATA_SCREENS_EXPECT=absent): with the setting off there must be no screens page; the test still asks for the view,
+ * then looks for the page and writes viewAbsent to screens-reach.json.
+ */
+async function absentRun(out: string, port: number): Promise<void> {
+	await vscode.commands.executeCommand('workbench.view.explorer');
+	try { await vscode.commands.executeCommand('jawataChat.screens.focus'); } catch { /* the command may not exist when the setting is off */ }
+	await pause(8000);
+	const devtools = await Devtools.open(port);
+	let viewAbsent = false;
+	try {
+		try {
+			await pageWhere(devtools, `document.querySelector('.vscode-screens')`);
+			viewAbsent = false;
+		} catch (error) {
+			if (error instanceof assert.AssertionError) { viewAbsent = true; } else { throw error; }
+		}
+	} finally { devtools.close(); }
+	fs.writeFileSync(path.join(out, 'screens-reach.json'), `${JSON.stringify({ viewAbsent }, null, 1)}\n`);
+	assert.equal(viewAbsent, true, 'the window shows no screens page while the setting is off');
+}
+
+/**
  * Visual, 28l S7 e3: does the screens view, in an isolated editor window, read one answer from the page? The window is started by
  * screens-proof.sh against a stand-in studio, a stand-in door and a stand-in engine. The page's first call is the manager dashboard,
  * which the stand-in door answers with a project named standin-door-marker; the Seats tab's first call is the engine's seatsView, which
  * the stand-in engine answers with the line standin-engine-marker. Writes both booleans and the two page texts to screens-reach.json in
- * JAWATA_SCREENS_OUT; it does nothing when the run does not ask for it.
+ * JAWATA_SCREENS_OUT; it does nothing when the run does not ask for it. With JAWATA_SCREENS_EXPECT=absent (the setting off) it writes only viewAbsent, true when no screens page is found.
  */
 suite('Visual: the screens view reads its answers from the stand-ins', function () {
 	this.timeout(120000);
@@ -31,6 +53,7 @@ suite('Visual: the screens view reads its answers from the stand-ins', function 
 		const out = process.env.JAWATA_SCREENS_OUT;
 		if (!out) { this.skip(); }
 		const port = Number(process.env.JAWATA_SCREENS_PORT ?? 9336);
+		if (process.env.JAWATA_SCREENS_EXPECT === 'absent') { await absentRun(out, port); return; }
 
 		await vscode.commands.executeCommand('workbench.view.explorer');
 		await vscode.commands.executeCommand('jawataChat.screens.focus');

@@ -38,19 +38,32 @@ EDITOR_PIDS=""
 for tool in xvfb-run python3 pgrep; do command -v "$tool" >/dev/null || { echo "$tool is missing (exit 2)"; exit 2; }; done
 [ -n "$NODE" ] || { echo "node is missing (exit 2)"; exit 2; }
 
-ENGINE_PID="$(python3 -I - "$SERVE" <<'PY' 2>/dev/null
+ENGINE_URL="$(python3 -I - "$SERVE" <<'PY' 2>/dev/null
 import json, sys
 try:
     data = json.load(open(sys.argv[1]))
 except Exception:
     sys.exit(2)
-missing = [k for k in ("engineUrl", "engineToken", "doorUrl", "doorKey", "enginePid", "workspace") if k not in data]
+missing = [k for k in ("engineUrl", "engineToken", "doorUrl", "doorKey", "workspace") if k not in data]
 if missing:
     sys.exit(2)
-print(int(data["enginePid"]))
+url = str(data["engineUrl"])
+if url.endswith("/screens"):
+    url = url[:-len("/screens")]
+print(url + "/mcp")
 PY
 )" || { echo "serve.json does not parse or lacks a field: $SERVE (exit 2)"; exit 2; }
-kill -0 "$ENGINE_PID" 2>/dev/null || { echo "the engine of serve.json is not alive (pid $ENGINE_PID) (exit 2)"; exit 2; }
+# the engine is tested by its address, not by a pid: serve.json carries the pids of the studio's own pid namespace. Any HTTP status
+# (the engine answers a GET of /mcp with 405 before it looks for a token) is an answer; a refused or reset connection, or no answer in 10 s, is none.
+python3 -I - "$ENGINE_URL" <<'PY' 2>/dev/null || { echo "the engine of serve.json did not answer at $ENGINE_URL (exit 2)"; exit 2; }
+import sys, urllib.error, urllib.request
+try:
+    urllib.request.build_opener(urllib.request.ProxyHandler({})).open(sys.argv[1], timeout=10)
+except urllib.error.HTTPError:
+    pass
+except Exception:
+    sys.exit(1)
+PY
 
 mkdir -p "$T/handoff" "$T/user-data/User" "$T/extensions" "$T/home" "$T/window" "$OUT" || { echo "the scratch folder could not be made (exit 2)"; exit 2; }
 rm -f "$ANSWERS"

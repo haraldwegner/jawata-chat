@@ -1,10 +1,18 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
+/** The width of the ⋯ button in em: wide enough for the glyph and a click (r6-T2, 28i R1.2-3 round 6). */
+export const MORE_WIDTH_EM = 1.8;
+/** The height of the ⋯ button in em: no taller than one text line of its row (r6-T2, 28i R1.2-3 round 6). */
+export const MORE_HEIGHT_EM = 1.2;
+/** The room a row line reserves on its right for the ⋯: the button's width plus 0.3 em (r6-T2, 28i R1.2-3 round 6). */
+export const MORE_RESERVE_EM = Math.round((MORE_WIDTH_EM + 0.3) * 10) / 10;
+
 /**
  * The layout of a row: one line that never wraps; the name takes the room it needs and may be cut with an ellipsis; the
  * state word and the count sit in fixed right-aligned cells, and the ⋯ is last, at the row's right edge (T1, 28i R1.2-3 round 2).
+ * The line reserves MORE_RESERVE_EM on its right, so the text ends before the ⋯ and wraps there (r6-T2, round 6).
  */
-export const ROW_LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', minWidth: 0, position: 'relative', paddingRight: '1.6em' } as const;
+export const ROW_LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', minWidth: 0, position: 'relative', paddingRight: `${MORE_RESERVE_EM}em` } as const;
 export const NAME_CELL = { flex: '1 1 6em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 export const HEAD_NAME = { flex: '1 1 auto', minWidth: 0, margin: 0, overflow: 'hidden' } as const;
 export const FOLD_CELL = { flex: 'none', marginRight: '0.4em' } as const;
@@ -85,6 +93,10 @@ export function RowMenu(props: {
         data-role={props.moreRole}
         title={props.moreTitle}
         onClick={() => props.setOpenMenu(open ? null : props.menuKey)}
+        style={{
+          width: `${MORE_WIDTH_EM}em`, height: `${MORE_HEIGHT_EM}em`, padding: 0, margin: 0, lineHeight: 1,
+          boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}
       >
         ⋯
       </button>

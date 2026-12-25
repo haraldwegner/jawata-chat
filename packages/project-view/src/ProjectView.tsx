@@ -330,8 +330,13 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         drawnProgress.forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
         const looseStages = stagesSorted.filter(s => !namedStages.has(s.id));
         const sprintSpec = sprint.documentSteps.find(r => r.documentStep === 'SPEC')?.document ?? '';
-        const sprintPlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
-        const planPathOf = (stage: Stage) => sprint.phases.find(p => p.name === stage.phase)?.plan ?? '';
+        const ownPlan = sprint.documentSteps.find(r => r.documentStep === 'PLAN')?.document ?? '';
+        const firstPhasePlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
+        const sprintPlan = ownPlan !== '' ? ownPlan : firstPhasePlan;
+        const planPathOf = (stage: Stage) => {
+          const phasePlan = sprint.phases.find(p => p.name === stage.phase)?.plan ?? '';
+          return phasePlan !== '' ? phasePlan : ownPlan;
+        };
         const stageRow = (stage: Stage) => (
           <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand} onOpen={onOpen} planPath={planPathOf(stage)}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}

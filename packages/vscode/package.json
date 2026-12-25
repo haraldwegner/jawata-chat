@@ -371,6 +371,8 @@
     "@jawata/chat-core": "*",
     "@jawata/chat-view": "*",
     "@jawata/project-view": "*",
+    "@jawata/screens-port": "*",
+    "@jawata/studio-screens": "*",
     "@jawata/studio-start": "*"
   },
   "devDependencies": {
@@ -379,6 +381,8 @@
     "@types/node": "^20.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "svelte": "5.55.4",
+    "svelte-loader": "3.2.4",
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",

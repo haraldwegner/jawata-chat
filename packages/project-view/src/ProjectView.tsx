@@ -120,12 +120,15 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
       : pageRef.current.querySelector(`${sprintPart} [data-role="phase"][data-phase="${gotoTarget.phase}"]`);
     if (target !== null && typeof (target as HTMLElement).scrollIntoView === 'function') { (target as HTMLElement).scrollIntoView(); }
   }, [gotoTarget]);
+  // The words a waiting row is drawn with: `<sprint> · <gateWord>  <needWord>` (two spaces before the need word), or undefined when either word is absent, so the row keeps its present words.
+  const contractWords = (w: { sprint: string; gateWord?: string; needWord?: string }): string | undefined =>
+    (w.gateWord !== undefined && w.gateWord !== '' && w.needWord !== undefined && w.needWord !== '') ? `${w.sprint} · ${w.gateWord}  ${w.needWord}` : undefined;
   // A click on a waiting row (not on a button in it) unfolds its sprint, opens the progress row naming its stage, and goes to its element.
   const goToWaitingRow = (w: { kind: string; sprint: string; documentStep?: string | null; phase?: string; stage?: string | null }, target: EventTarget) => {
     if ((target as Element).closest('button') !== null) { return; }
     let phase: string | null = null;
     let stage: string | null = null;
-    if (w.kind === 'signOff') { phase = w.documentStep ?? null; }
+    if (w.kind === 'signOff' || w.kind === 'decisions') { phase = w.documentStep ?? null; }
     else if (w.kind === 'approvePlan') { phase = 'PLAN'; }
     else if (w.kind === 'showstopper') { stage = w.stage ?? null; phase = stage === null ? (w.documentStep ?? null) : null; }
     else { stage = w.stage ?? null; }
@@ -192,9 +195,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             {snapshot.waitingForYou.map(w => {
               if (w.kind === 'signOff') {
                 return (
-                  <li key={`signOff/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                  <li key={`signOff/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer', whiteSpace: 'pre-wrap' }} title="Goes to the row this is about."
                     onClick={(e) => goToWaitingRow(w, e.target)}>
-                    {`Sign off the ${phaseWord(w.documentStep)} of ${w.sprint} `}
+                    {contractWords(w) ?? `Sign off the ${phaseWord(w.documentStep)} of ${w.sprint} `}
                   </li>
                 );
               }
@@ -202,9 +205,17 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 const rowId = w.phase === undefined ? `approvePlan/${w.sprint}` : `approvePlan/${w.sprint}/${w.phase}`;
                 const rowWords = w.phase === undefined ? `Approve the plan of ${w.sprint} ` : `Approve the plan of phase ${w.phase} of ${w.sprint} `;
                 return (
-                  <li key={rowId} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
+                  <li key={rowId} data-role="waiting-row" style={{ cursor: 'pointer', whiteSpace: 'pre-wrap' }} title="Goes to the row this is about."
                     onClick={(e) => goToWaitingRow(w, e.target)}>
-                    {rowWords}
+                    {contractWords(w) ?? rowWords}
+                  </li>
+                );
+              }
+              if (w.kind === 'decisions') {
+                return (
+                  <li key={`decisions/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer', whiteSpace: 'pre-wrap' }} title="Goes to the row this is about."
+                    onClick={(e) => goToWaitingRow(w, e.target)}>
+                    {contractWords(w) ?? `${w.sprint} · Brainstorm  decisions`}
                   </li>
                 );
               }
@@ -314,6 +325,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const runningStage = stagesSorted.find(s => s.running);
         const markedCount = sprint.stages.filter(s => s.mark).length;
         const waitRelease = snapshot.waitingForYou.flatMap(w => ((w.kind === undefined || w.kind === 'release') && w.sprint === sprint.name ? [w] : []))[0];
+        // the engine's state phrase of this sprint (what it waits at): '' or absent draws nothing; an older snapshot lacks it
+        const phraseWords = typeof sprint.statePhrase === 'string' ? sprint.statePhrase : '';
         const stateWords = [
           runningStage ? `${runningStage.id} running` : null,
           markedCount > 0 ? `${markedCount} marked` : null,
@@ -362,6 +375,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 )}
               </span>
               <span style={STATE_CELL}>
+                {phraseWords !== '' && (
+                  <span data-role="sprint-phrase" data-tone={phraseWords === 'back at its brainstorm' ? 'you' : 'quiet'}>{phraseWords}</span>
+                )}
+                {phraseWords !== '' && stateWords !== '' && ' · '}
                 {stateWords !== '' && (
                   <span data-role="sprint-state" title="What the sprint is doing now: its marked stages, the stage that runs, a release that waits for you.">{stateWords}</span>
                 )}
@@ -807,7 +824,10 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
   const menuKey = `stage/${sprint}/${stage.id}`;
   // A checkpoint whose audit is in a warning state reads hollow; its audit text is added to the mark's mouseover.
   const warned = stage.checkpoint !== '' && !!stage.audit && WARNING_STATES.includes(stage.audit.state);
-  const checkpointTitle = `Ends in checkpoint ${stage.checkpoint}: audited before its release.` + (warned && stage.audit ? ` ${stage.audit.text}` : '');
+  // the summary document of a reached checkpoint: a non-empty string opens it from the mark; null, absent or empty keeps the plain mark
+  const summary: string | null = typeof stage.checkpointSummary === 'string' && stage.checkpointSummary !== '' ? stage.checkpointSummary : null;
+  const reachedTitle = 'Its checkpoint: reached. Click to open its summary.' + (warned && stage.audit ? ` ${stage.audit.text}` : '');
+  const checkpointTitle =`Ends in checkpoint ${stage.checkpoint}: audited before its release.` + (warned && stage.audit ? ` ${stage.audit.text}` : '');
   const barTitle = `${stage.bar.passed} of ${stage.bar.entered} steps passed` + (importedDone ? `. Read from the plan's files at import. jawata did not see these checks run.` : '');
   const findingsFile = stage.findings?.file ?? '';
   return (
@@ -830,7 +850,10 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         </span>
       </span>{' '}
       <span data-role="bar-count" style={COUNT_CELL}>{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
-      <span style={{ flex: 'none', display: 'inline-block', width: '1.2em', textAlign: 'center' }}>{stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}</span>{' '}
+      <span style={{ flex: 'none', display: 'inline-block', width: '1.2em', textAlign: 'center' }}>{stage.checkpoint !== '' && (summary !== null ? <span data-role="checkpoint-mark" role="button" tabIndex={0} style={{ cursor: 'pointer' }} title={reachedTitle}
+          onClick={(e) => { e.stopPropagation(); onOpen(summary); }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen(summary); } }}>{warned ? '◇' : '◆'}</span>
+          : <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>)}</span>{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
         <MenuGroup label="asks jawata in the chat">
           {stage.mark && (

@@ -48,6 +48,7 @@ function isStage(v: unknown): boolean {
     && typeof v.mark === 'boolean' && isText(v.phase) && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
     && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
+  && (v.checkpointSummary === undefined || v.checkpointSummary === null || typeof v.checkpointSummary === 'string')
     && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
     && (v.findings === undefined || isFindings(v.findings, 1));
 }
@@ -109,17 +110,25 @@ function isOrder(v: unknown): boolean {
 }
 
 /** A waiting row: a signOff row holds its documentStep, an approvePlan row its documentStep (and phase and reason as text when present); any other row is a release row. */
+/** The two words a waiting row may carry (gateWord, needWord): absent is accepted, and a present one must be text. */
+const optionalWords = (v: Record<string, unknown>): boolean =>
+  (v.gateWord === undefined || isText(v.gateWord)) && (v.needWord === undefined || isText(v.needWord));
+
+/** A waiting row: a signOff row holds its documentStep, an approvePlan row its documentStep (and phase and reason as text when present), a decisions row its sprint and documentStep; any other row is a release row. */
 function isWaitingRow(v: unknown): boolean {
   if (!isRecord(v)) { return false; }
-  if (v.kind === 'signOff') { return isText(v.sprint) && isText(v.documentStep); }
+  if (v.kind === 'signOff') { return isText(v.sprint) && isText(v.documentStep) && optionalWords(v); }
   if (v.kind === 'approvePlan') {
-    return isText(v.sprint) && isText(v.documentStep) && (v.phase === undefined || isText(v.phase)) && (v.reason === undefined || isText(v.reason));
+    return isText(v.sprint) && isText(v.documentStep) && (v.phase === undefined || isText(v.phase)) && (v.reason === undefined || isText(v.reason))
+      && optionalWords(v);
   }
+  if (v.kind === 'decisions') { return isText(v.sprint) && isText(v.documentStep) && optionalWords(v); }
   if (v.kind === 'showstopper') {
     return isText(v.sprint) && isText(v.id) && (v.stage === null || isText(v.stage)) && (v.documentStep === null || isText(v.documentStep))
       && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && (v.step.phase === undefined || v.step.phase === null || isText(v.step.phase))
       && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
-      && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind));
+      && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind))
+      && optionalWords(v);
   }
   return true;
 }
@@ -133,6 +142,8 @@ function isSprint(v: unknown): boolean {
   }
   if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }
   if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
+  // the state phrase: any string, the empty string included (it draws nothing); an absent key is accepted
+  if (v.statePhrase !== undefined && typeof v.statePhrase !== 'string') { return false; }
   if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
   if (v.otherHeadings !== undefined && !isWholeCount(v.otherHeadings)) { return false; }
   if (v.findings !== undefined && !isFindings(v.findings, 0)) { return false; }

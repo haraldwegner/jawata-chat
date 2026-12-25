@@ -115,6 +115,8 @@ export interface HisPhaseRow {
 export interface Sprint {
   /** The findings ledger of the sprint: its data row count and the file's absolute path. Absent when the sprint has no ledger file. */
   findings?: { count: number; file: string };
+  /** The engine's state phrase of the sprint: what it waits at ('back at its brainstorm', 'spec not signed off', ...), drawn in its head; '' or absent draws nothing. */
+  statePhrase?: string;
   name: string;
   /** The document steps of the sprint, in the engine's order. */
   documentSteps: DocumentStepRow[];
@@ -262,6 +264,8 @@ export interface Stage {
   plans: PlanRow[];
   /** The audit of this stage's checkpoint, when it has one; absent or null reads as "no audit". */
   audit?: AuditState | null;
+  /** The absolute path of the summary document of a reached checkpoint, or null (also absent) when the checkpoint is not reached or has no summary file; the mark of a reached stage opens it. */
+  checkpointSummary?: string | null;
   /** The deliverable this stage serves (null when none) and whether it is a fix that rides along; absent reads as neither. */
   serves?: { deliverable: string | null; fix: boolean };
   /** The engine's sentence why the stage has no plan yet (null when an approved plan holds it); absent, null or empty draws nothing. */
@@ -284,7 +288,7 @@ export interface ReleaseRow {
 }
 
 /** A waiting row: a sign-off of a document step of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
-type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow;
+type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow | DecisionsRow;
 
 /** One choice of a showstopper: its 0-based index as the engine sent it, its label, what it means, and whether it is an ORDER or an OVERRIDE. */
 interface ShowstopperChoice {
@@ -308,6 +312,10 @@ interface ShowstopperRow {
   noErrorFound: boolean;
   said: string;
   choices: ShowstopperChoice[];
+  /** The gate's word the row is drawn with (Brainstorm, Spec, Plan or Checkpoint <name>); absent on an older snapshot. */
+  gateWord?: string;
+  /** The need's word the row is drawn with (here 'stopped'); absent on an older snapshot. */
+  needWord?: string;
 }
 
 /** A waiting row that asks the person to sign off one document step of a sprint. */
@@ -315,6 +323,10 @@ interface SignOffRow {
   kind: 'signOff';
   sprint: string;
   documentStep: DocumentStepName;
+  /** The gate's word the row is drawn with (Spec, Plan, Brainstorm or Checkpoint <name>); absent on an older snapshot. */
+  gateWord?: string;
+  /** The need's word the row is drawn with (here 'sign-off'); absent on an older snapshot. */
+  needWord?: string;
 }
 
 /** A waiting row that asks the person to approve the plan of a sprint, or of one phase of his (then `phase` and `reason` are sent). */
@@ -324,6 +336,21 @@ interface ApprovePlanRow {
   documentStep: 'PLAN';
   phase?: string;
   reason?: string;
+  /** The gate's word the row is drawn with (here 'Plan'); absent on an older snapshot. */
+  gateWord?: string;
+  /** The need's word the row is drawn with (here 'plan approval'); absent on an older snapshot. */
+  needWord?: string;
+}
+
+/** A waiting row that asks the person to make the decisions of a sprint's brainstorm; it is drawn `<sprint> · Brainstorm  decisions` and goes to the brainstorm row. */
+interface DecisionsRow {
+  kind: 'decisions';
+  sprint: string;
+  documentStep: string;
+  /** The gate's word the row is drawn with (here 'Brainstorm'); absent on an older snapshot. */
+  gateWord?: string;
+  /** The need's word the row is drawn with (here 'decisions'); absent on an older snapshot. */
+  needWord?: string;
 }
 
 export interface ClosedEntry {

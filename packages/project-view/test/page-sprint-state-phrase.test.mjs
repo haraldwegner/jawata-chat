@@ -1,0 +1,142 @@
+// The sprint head draws the engine's state phrase (statePhrase) before its state words: `back at its brainstorm` and
+// `spec not signed off` with their tone, a folded sprint still shows its phrase, an empty or absent phrase draws nothing.
+// The recorded state is fixtures/contract-sprint-state-phrase.json.
+import { JSDOM } from 'jsdom';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { act } from 'react';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/', pretendToBeVisual: true });
+const { window } = dom;
+globalThis.window = window;
+globalThis.document = window.document;
+Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });
+for (const key of Object.getOwnPropertyNames(window)) {
+  if (!(key in globalThis)) { try { globalThis[key] = window[key]; } catch { /* a read-only global */ } }
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+after(() => window.close());
+
+const { ProjectPage, isProjectSnapshot } = await import('../dist/index.js');
+
+const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
+const contract = () => fixture('contract-sprint-state-phrase.json');
+const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+
+// A stub source: it answers snapshot() with the snapshot it holds and records every command.
+function stubSource(snapshot) {
+  const state = { snapshot, commands: [], listeners: new Set() };
+  const source = {
+    snapshot: () => Promise.resolve(state.snapshot),
+    onChanged(listener) {
+      state.listeners.add(listener);
+      return () => { state.listeners.delete(listener); };
+    },
+    command(command) {
+      state.commands.push(command);
+      return Promise.resolve({ ok: true });
+    },
+    open() {},
+  };
+  return { source, state };
+}
+
+async function mount(source) {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(async () => { root.render(createElement(ProjectPage, { source })); });
+  await flush();
+  return {
+    container,
+    $: (selector) => container.querySelector(selector),
+    $$: (selector) => [...container.querySelectorAll(selector)],
+    click: async (el) => { await act(async () => { el.click(); }); await flush(); },
+    unmount: () => { act(() => root.unmount()); container.remove(); },
+  };
+}
+
+// The sprint head that names the sprint.
+const headOf = (v, name) => v.$$('[data-role="sprint-head"]').find(h => h.textContent.includes(name));
+
+test('the head of sprint 28i draws `back at its brainstorm` with data-tone you', async () => {
+  const { source } = stubSource(contract());
+  const v = await mount(source);
+  try {
+    const phrase = headOf(v, '28i')?.querySelector('[data-role="sprint-phrase"]');
+    assert.ok(phrase, 'the head of 28i draws no sprint-phrase element');
+    assert.equal(phrase.textContent, 'back at its brainstorm');
+    assert.equal(phrase.getAttribute('data-tone'), 'you');
+  } finally { v.unmount(); }
+});
+
+test('the head of sprint 28j draws `spec not signed off` with data-tone quiet', async () => {
+  const { source } = stubSource(contract());
+  const v = await mount(source);
+  try {
+    const phrase = headOf(v, '28j')?.querySelector('[data-role="sprint-phrase"]');
+    assert.ok(phrase, 'the head of 28j draws no sprint-phrase element');
+    assert.equal(phrase.textContent, 'spec not signed off');
+    assert.equal(phrase.getAttribute('data-tone'), 'quiet');
+  } finally { v.unmount(); }
+});
+
+test('a folded sprint still shows its phrase in its head', async () => {
+  const { source } = stubSource(contract());
+  const v = await mount(source);
+  try {
+    const head = headOf(v, '28i');
+    const fold = head.querySelector('[data-role="fold-sprint"]');
+    assert.ok(fold, 'the head of 28i has no fold-sprint button');
+    await v.click(fold);
+    assert.equal(headOf(v, '28i').querySelector('[data-role="fold-sprint"]').getAttribute('aria-expanded'), 'false', 'sprint 28i did not fold');
+    const phrase = headOf(v, '28i').querySelector('[data-role="sprint-phrase"]');
+    assert.ok(phrase, 'the folded head of 28i draws no sprint-phrase element');
+    assert.equal(phrase.textContent, 'back at its brainstorm');
+  } finally { v.unmount(); }
+});
+
+test('a sprint whose phrase is empty draws no sprint-phrase element', async () => {
+  const { source } = stubSource(contract());
+  const v = await mount(source);
+  try {
+    assert.ok(headOf(v, '28k'), 'no head for sprint 28k');
+    assert.equal(headOf(v, '28k').querySelector('[data-role="sprint-phrase"]'), null, 'sprint 28k drew a phrase');
+    assert.equal(v.$$('[data-role="sprint-phrase"]').length, 2, 'the page drew more or fewer phrases than the two sprints that hold one');
+  } finally { v.unmount(); }
+});
+
+test('a sprint row without statePhrase draws no phrase and the page does not throw', async () => {
+  const state = contract();
+  delete state.sprints.find(s => s.name === '28i').statePhrase;
+  const { source } = stubSource(state);
+  const v = await mount(source);
+  try {
+    assert.ok(headOf(v, '28i'), 'the head of 28i is not drawn');
+    assert.equal(headOf(v, '28i').querySelector('[data-role="sprint-phrase"]'), null, 'an absent phrase was drawn');
+  } finally { v.unmount(); }
+});
+
+test('the head draws the phrase, then ` · `, then the state words when the sprint also has them', async () => {
+  const { source } = stubSource(contract());
+  const v = await mount(source);
+  try {
+    const head = headOf(v, '28j');
+    const phrase = head.querySelector('[data-role="sprint-phrase"]');
+    const state = head.querySelector('[data-role="sprint-state"]');
+    assert.ok(phrase, 'the head of 28j draws no phrase');
+    assert.ok(state, 'the head of 28j draws no state words, so the joined text cannot be checked');
+    const cell = phrase.parentElement;
+    assert.equal(cell.textContent, `spec not signed off · ${state.textContent}`);
+  } finally { v.unmount(); }
+});
+
+test('the guard accepts the state of the fixture and refuses a sprint whose statePhrase is a number', () => {
+  assert.equal(isProjectSnapshot(contract()), true, 'the contract state is refused by the guard');
+  const broken = contract();
+  broken.sprints[0].statePhrase = 7;
+  assert.equal(isProjectSnapshot(broken), false, 'a sprint with a numeric statePhrase is accepted by the guard');
+});

@@ -27,6 +27,8 @@ import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfter
 import { createProjectChoosers } from './host/projectChoosers';
 import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvider';
 import { createScreensOwners } from './host/screensOwners';
+import { createScreensHost } from './host/screensHost';
+import { windowDialogs } from './host/screensHostDialogs';
 import { fetchTransport } from './host/screensTransport';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
@@ -140,6 +142,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
     transport: fetchTransport,
     connectionId: vscode.env.sessionId,
+    host: createScreensHost({ dialogs: windowDialogs(), version: String(context.extension.packageJSON.version), editorTheme: () => null }),
   });
 
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus

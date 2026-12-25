@@ -18,6 +18,8 @@ export interface ScreensOwnersDeps {
   transport: ScreensTransport;
   /** The connection id the engine keys its answers by. */
   connectionId: string;
+  /** The host owner; when absent the unbuilt owner stands in, which answers nothing and says so. */
+  host?: HostOwner;
 }
 
 /**
@@ -54,7 +56,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
     },
     transport: deps.transport,
   });
-  const host: HostOwner = {
+  const host: HostOwner = deps.host ?? {
     async call(name: string, _args: readonly Json[]): Promise<Json> {
       throw notBuilt(name);
     },

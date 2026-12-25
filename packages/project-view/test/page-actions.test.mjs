@@ -216,16 +216,6 @@ test('a refused run shows Refused with the reason from the engine', async () => 
   } finally { v.unmount(); }
 });
 
-test('Import existing sprints… on the empty page opens its question and sends no prompt', async () => {
-  const { source, state } = stubSource(fixture('empty.json'));
-  const v = await mount(source);
-  try {
-    await v.click(v.$('[data-role="import-existing"]'));
-    assert.deepEqual(state.prompts, []);
-    assert.deepEqual(state.commands, []);
-  } finally { v.unmount(); }
-});
-
 test('New start-up document on the empty page opens its question and sends no prompt', async () => {
   const { source, state } = stubSource(fixture('empty.json'));
   const v = await mount(source);

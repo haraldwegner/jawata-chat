@@ -60,12 +60,12 @@ const orderOf = (over) => ({ id: 'o1', kind: 'IMPORT', state: 'WAITING', words: 
 const withOrders = (orders) => { const s = fixture('marked-two.json'); s.orders = orders; return s; };
 const rowOf = (m) => m.$('[data-role="order-row"][data-order="o1"]');
 
-test('an empty page draws its two buttons and no hint paragraph', async () => {
+test('an empty page draws its new start-up button and no import button, and no hint paragraph', async () => {
   const m = await mount(stubSource(fixture('empty.json')).source);
   try {
     const block = m.$('[data-role="empty-start"]');
     assert.ok(block, 'the empty block is drawn');
-    assert.ok(block.querySelector('[data-role="import-existing"]'), 'the import button is drawn');
+    assert.ok(block.querySelector('[data-role="import-existing"]') === null, 'no import button is drawn on the empty page');
     assert.ok(block.querySelector('[data-role="new-startup-document"]'), 'the new start-up document button is drawn');
     assert.ok(m.$('[data-role="empty-hint"]') === null, 'no hint paragraph is drawn');
     assert.ok(!block.textContent.includes('Right-click a brainstorm document'), 'the block does not carry the hint text');

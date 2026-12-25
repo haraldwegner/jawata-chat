@@ -50,7 +50,7 @@ test('the stage rows come in the fixture order, and each bar reads passed of ent
       // the bar is drawn: its fill width is the percent, and the words passed of entered are its title only
       const percent = bar.entered > 0 ? Math.round((100 * bar.passed) / bar.entered) : 0;
       assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stages[i].id}`);
-      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} checks passed`, `bar title of stage ${stages[i].id}`);
+      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} steps passed`, `bar title of stage ${stages[i].id}`);
     });
     // not published with a folder: the header line is empty, and the folder segment is not drawn
     const folderSegment = snapshot.plansFolder.split('/').pop();
@@ -86,19 +86,19 @@ test('an empty record shows the empty start, and no top action and no stage row'
   assert.equal(snapshot.sprints.length, 0, 'the fixture holds no sprint');
   const v = await shown(snapshot);
   try {
-    assert.match(v.$('[data-role="empty-start"]').textContent, /No sprints yet\./);
+    assert.match(v.$('[data-role="empty-start"]').textContent, /This workspace has no project plan yet\./);
     assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Set up this project → chat');
     assert.equal(v.$('[data-role="run-marked"]'), null);
     assert.equal(v.$$('[data-role="stage-row"]').length, 0);
   } finally { v.dispose(); }
 });
 
-test('the empty page draws Set up this project → chat, Import existing sprints… and New start-up document, in that order', async () => {
+test('the empty page draws Set up this project → chat and New start-up document → chat, in that order, and no Import existing sprints… button', async () => {
   const v = await shown(fixture('empty.json'));
   try {
     const labels = v.$$('[data-role="empty-start"] button').map(b => b.textContent);
-    assert.deepEqual(labels, ['Set up this project → chat', 'Import existing sprints…', 'New start-up document']);
-    assert.ok(v.$('[data-role="import-existing"]'));
+    assert.deepEqual(labels, ['Set up this project → chat', 'New start-up document → chat']);
+    assert.equal(v.$('[data-role="import-existing"]'), null);
     assert.ok(v.$('[data-role="new-startup-document"]'));
   } finally { v.dispose(); }
 });

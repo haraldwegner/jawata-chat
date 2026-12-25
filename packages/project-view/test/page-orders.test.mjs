@@ -94,16 +94,6 @@ test('a page with sprints draws no Import existing sprints entry and no header m
   } finally { m.unmount(); }
 });
 
-test('Import existing sprints on the empty page opens the question and Confirm sends give_order IMPORT', async () => {
-  const snap = fixture('empty.json');
-  await checkEntry({
-    snapshot: snap,
-    open: m => m.$('[data-role="import-existing"]'),
-    question: 'Import the existing sprints of this project?',
-    command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: snap.plansFolder ?? '' } },
-  });
-});
-
 test('New start-up document on the empty page opens the question and Confirm sends give_order STARTUP_DOCUMENT', async () => {
   await checkEntry({
     snapshot: fixture('empty.json'),
@@ -149,29 +139,6 @@ test('the empty page draws no Start a sprint button', async () => {
   const m = await mount(stubSource(fixture('empty.json')).source);
   try {
     assert.equal(m.$$('button').filter(b => b.textContent === 'Start a sprint').length, 0);
-  } finally { m.unmount(); }
-});
-
-test('the empty page Import entry shows the import sentence as its mouseover, not the IMPORT words or the words of an order row', async () => {
-  const snap = fixture('empty.json');
-  snap.orders = [{ id: 'o1', kind: 'IMPORT', state: 'WAITING', words: 'W-IMPORT', waits: '', withdrawable: true }];
-  snap.orderWords = { ...(snap.orderWords ?? {}), IMPORT: 'THE-IMPORT-WORDS' };
-  const m = await mount(stubSource(snap).source);
-  try {
-    const title = m.$('[data-role="import-existing"]').title;
-    assert.equal(title, 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.');
-    assert.notEqual(title, 'THE-IMPORT-WORDS');
-    assert.notEqual(title, 'W-IMPORT');
-  } finally { m.unmount(); }
-});
-
-test('the empty page Import entry with no IMPORT words in orderWords still shows the import sentence as its mouseover', async () => {
-  const snap = fixture('empty.json');
-  snap.orderWords = { ...(snap.orderWords ?? {}) };
-  delete snap.orderWords.IMPORT;
-  const m = await mount(stubSource(snap).source);
-  try {
-    assert.equal(m.$('[data-role="import-existing"]').title, 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.');
   } finally { m.unmount(); }
 });
 

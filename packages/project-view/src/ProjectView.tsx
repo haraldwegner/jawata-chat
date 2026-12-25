@@ -6,7 +6,6 @@ import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, Prog
 const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
 // The document steps a sprint draws as rows, in the engine's order; the audit and sign-off steps are states of these rows, not rows (T6b).
 const DOCUMENT_ROWS: readonly string[] = ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN'];
-const IMPORT_WORDS = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const STARTUP_WORDS = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 const SETUP_WORDS = 'Asks jawata in the chat to establish what this project is: its stack, its build, its source folders and the command that says it is green. It writes jawata-project.md at the project\'s root. Sends the /setup command to the chat; nothing here changes until that is done.';
 
@@ -158,7 +157,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
     },
     cancel: () => setQuestion(null),
   };
-  const importQuestion: Question = { text: 'Import the existing sprints of this project?', command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: snapshot.plansFolder ?? '' } } };
 
   return (
     <div ref={pageRef} className="project-view" style={{ height: '100vh', overflowY: 'auto', boxSizing: 'border-box' }}>
@@ -265,13 +263,22 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
 
       {empty && (
         <div data-role="empty-start">
-          No sprints yet.
+          This workspace has no project plan yet.
           <button type="button" data-role="set-up-project" title={SETUP_WORDS}
             onClick={() => asks.ask(AT_EMPTY, { text: 'Set up this project?', command: { name: 'give_order', arguments: { kind: 'SETUP', subject: '' } } })}>Set up this project → chat</button>
           <p data-role="set-up-says">Says what the project is and how it is built, once.</p>
-          <button type="button" data-role="import-existing" title={IMPORT_WORDS} onClick={() => asks.ask(AT_EMPTY, importQuestion)}>Import existing sprints…</button>{' '}
           <button type="button" data-role="new-startup-document" title={STARTUP_WORDS}
-            onClick={() => asks.ask(AT_EMPTY, { text: 'Write a new start-up document?', command: { name: 'give_order', arguments: { kind: 'STARTUP_DOCUMENT', subject: '' } } })}>New start-up document</button>
+            onClick={() => asks.ask(AT_EMPTY, { text: 'Write a new start-up document?', command: { name: 'give_order', arguments: { kind: 'STARTUP_DOCUMENT', subject: '' } } })}>New start-up document{' '}<span className="quiet">→ chat</span></button>
+          <p data-role="startup-says">The first description of what you want; it is cut into sprints later.</p>
+          {snapshot.plansFolder !== null && (
+            <div data-role="plans-folder-line">
+              <span>Plans folder</span>{' '}
+              {chooseFolder && (
+                <button type="button" data-role="plans-folder-change" onClick={() => { asks.ask(IN_HEADER, choosePlansQuestion(chooseFolder, setChosenFolder)); }}>Change…</button>
+              )}
+              <p data-role="plans-folder-path">{snapshot.plansFolder}</p>
+            </div>
+          )}
           <Ask where={AT_EMPTY} asks={asks} />
         </div>
       )}

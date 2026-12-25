@@ -71,10 +71,9 @@ test('the empty page draws Set up this project → chat first, its title, and it
     assert.ok(says, 'the says line is drawn');
     assert.equal(says.textContent, SAYS, 'the says line reads the frame\'s words');
     assert.ok((setUp.compareDocumentPosition(says) & 4) !== 0, 'the says line comes under the button');
-    const imp = v.$('[data-role="import-existing"]');
     const start = v.$('[data-role="new-startup-document"]');
-    assert.ok((says.compareDocumentPosition(imp) & 4) !== 0, 'the import button comes after the says line');
-    assert.ok((imp.compareDocumentPosition(start) & 4) !== 0, 'the start-up button comes after the import button');
+    assert.ok((says.compareDocumentPosition(start) & 4) !== 0, 'the start-up button comes after the says line');
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import button on the empty page');
   } finally { v.unmount(); }
 });
 

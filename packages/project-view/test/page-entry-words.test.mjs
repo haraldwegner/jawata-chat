@@ -84,7 +84,7 @@ test("every work entry's mouseover is one plain sentence that says what happens 
   const empty = fixture('empty.json');
   const emptyView = await shown(empty);
   try {
-    assertPlainSentence(emptyView.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT, empty);
+    assert.equal(emptyView.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
     assertPlainSentence(emptyView.$('[data-role="new-startup-document"]').getAttribute('title'), ENTRY_STARTUP, empty);
   } finally { emptyView.dispose(); }
 
@@ -103,8 +103,7 @@ test('the import-existing button of an empty page carries the page\'s import sen
   const snapshot = fixture('empty.json');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT);
-    assert.notEqual(v.$('[data-role="import-existing"]').getAttribute('title'), snapshot.orderWords.IMPORT);
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
   } finally { v.dispose(); }
 });
 
@@ -145,8 +144,7 @@ test('the import-existing button carries the page\'s sentence, not the words of 
   snapshot.orders = [{ kind: 'IMPORT', state: 'WAITING', words: 'typed in the order row', waits: '', withdrawable: true, id: 'ord-1' }];
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT);
-    assert.notEqual(v.$('[data-role="import-existing"]').getAttribute('title'), 'typed in the order row');
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
   } finally { v.dispose(); }
 });
 

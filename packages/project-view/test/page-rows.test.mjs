@@ -115,10 +115,11 @@ test('every stage row holds exactly one ⋯ menu button and no inline row menu o
 });
 
 test('each prompt-sending control has a title equal to the prompt it sends, and a command button has no title', async () => {
-  // the empty page: Start a sprint, Import existing sprints…, Set up this project, New start-up document
+  // the empty page: Set up this project, New start-up document; no Import existing sprints… button (ruling 16)
   const empty = await shown(fixture('empty.json'));
   try {
-    for (const role of ['import-existing', 'new-startup-document']) {
+    assert.ok(empty.$('[data-role="import-existing"]') === null, 'no import-existing button on the empty page');
+    for (const role of ['new-startup-document']) {
       act(() => { empty.$(`[data-role="${role}"]`).click(); });
       assert.equal(empty.sent.prompts.length, 0, `${role} sends no prompt`);
     }

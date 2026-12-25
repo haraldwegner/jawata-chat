@@ -68,7 +68,7 @@ test('every stage bar is a drawn bar: a fill whose width is the percent, a progr
       assert.equal(bar.getAttribute('aria-valuemin'), '0', `stage ${stage.id} aria min`);
       assert.equal(bar.getAttribute('aria-valuemax'), String(stage.bar.entered), `stage ${stage.id} aria max`);
       assert.equal(bar.getAttribute('aria-valuenow'), String(stage.bar.passed), `stage ${stage.id} aria now`);
-      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered} checks passed`, `stage ${stage.id} title`);
+      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered} steps passed`, `stage ${stage.id} title`);
       assert.equal(row.querySelector('[data-role="bar-text"]'), null, `stage ${stage.id} has no bar-text element`);
       assert.equal(bar.textContent, '', `stage ${stage.id} bar holds no text`);
     }
@@ -93,7 +93,7 @@ test('a stage with checkpoint "checkpoint 1" draws one diamond mark with its tex
     assert.equal(marks.length, 1, 'one checkpoint mark');
     // A warning audit reads as the hollow mark ◇; its text is added to the mouseover, after the old title.
     const hollow = ['missing', 'refused', 'otherVersion', 'importedUnsigned'].includes(withMark.audit?.state);
-    assert.equal(marks[0].textContent, `${hollow ? '◇' : '◆'} checkpoint 1`);
+    assert.equal(marks[0].textContent, hollow ? '◇' : '◆', 'the mark is drawn alone (T2a: was the mark and the name)');
     assert.ok(marks[0].getAttribute('title').startsWith('Ends in checkpoint checkpoint 1: audited before its release.'), 'the mark keeps the old title first');
     const plain = v.$(`[data-role="stage-row"][data-stage-id="${withoutMark.id}"]`);
     assert.equal(plain.querySelectorAll('[data-role="checkpoint-mark"]').length, 0, 'an empty checkpoint draws no mark');

@@ -72,7 +72,7 @@ test('(3) a checkpoint stage with a missing audit reads ◇ C1 with the audit te
     const row = v.$('[data-role="stage-row"]');
     const mark = row.querySelector('[data-role="checkpoint-mark"]');
     assert.ok(mark, 'the row holds a checkpoint-mark');
-    assert.equal(mark.textContent, '◇ C1', 'an audit in state missing reads as the hollow mark');
+    assert.equal(mark.textContent, '◇', 'an audit in state missing reads as the hollow mark alone (T2a: was ◇ C1)');
     assert.ok(mark.getAttribute('title').endsWith(text), 'the mark title ends with the audit text');
     assert.ok(mark.getAttribute('title').startsWith('Ends in checkpoint C1: audited before its release.'), 'the mark title keeps the old reading first');
     assert.ok(row.querySelector('[data-role="checkpoint-audit"]') === null, 'the row draws no checkpoint-audit element');
@@ -84,7 +84,7 @@ test('(3b) a checkpoint stage with a signed audit reads ◆ C1 with the plain ti
   try {
     const mark = v.$('[data-role="stage-row"]').querySelector('[data-role="checkpoint-mark"]');
     assert.ok(mark, 'the row holds a checkpoint-mark');
-    assert.equal(mark.textContent, '◆ C1', 'a signed audit reads as the filled mark');
+    assert.equal(mark.textContent, '◆', 'a signed audit reads as the filled mark alone (T2a: was ◆ C1)');
     assert.equal(mark.getAttribute('title'), 'Ends in checkpoint C1: audited before its release.', 'a signed audit keeps the plain title');
   } finally { v.dispose(); }
 });
@@ -96,7 +96,7 @@ test('(4) an imported finished stage draws no imported-not-seen-run element and 
     assert.ok(row.querySelector('[data-role="imported-not-seen-run"]') === null, 'the row draws no imported-not-seen-run element');
     const bar = row.querySelector('[data-role="bar"]');
     assert.ok(bar.getAttribute('title').includes('jawata did not see these checks run.'), 'the bar title carries the imported words');
-    assert.ok(bar.getAttribute('title').startsWith('2 of 2 checks passed'), 'the bar title starts with the count');
+    assert.ok(bar.getAttribute('title').startsWith('2 of 2 steps passed'), 'the bar title starts with the count (T2a: was checks passed)');
   } finally { v.dispose(); }
 });
 
@@ -104,7 +104,7 @@ test('(4b) an imported stage that is not finished has the plain bar title', asyn
   const v = await drawWith(oneStage({ id: '1', bar: { passed: 1, entered: 2 } }, { standing: 'imported' }));
   try {
     const bar = v.$('[data-role="stage-row"]').querySelector('[data-role="bar"]');
-    assert.equal(bar.getAttribute('title'), '1 of 2 checks passed', 'a stage not importedDone has the plain bar title');
+    assert.equal(bar.getAttribute('title'), '1 of 2 steps passed', 'a stage not importedDone has the plain bar title (T2a: was checks passed)');
   } finally { v.dispose(); }
 });
 

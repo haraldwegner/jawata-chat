@@ -321,7 +321,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const stageRow = (stage: Stage) => (
           <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
-            openMenu={openMenu} setOpenMenu={setOpenMenu} marked={marked}
+            single={snapshot.run.mode === 'single'} openMenu={openMenu} setOpenMenu={setOpenMenu} marked={marked}
             onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} binds={binds} asks={asks} />
         );
         return (
@@ -701,12 +701,14 @@ function cutAt60(line: string): string {
 const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
 const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
 
-function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
+function StageRow({ stage, sprint, onCommand, importedDone, single, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
   stage: Stage;
   sprint: string;
   onCommand: (command: PersonCommand) => void;
   /** The stage of an imported sprint that is done: it reads imported, not seen run. */
   importedDone?: boolean;
+  /** The run's mode is Single: the mouseover of a running stage says main works it alone. */
+  single: boolean;
   /** The page's open pop-up menu and how this row sets it: a right click on the row or its ⋯ button opens the row's menu. */
   openMenu: string | null;
   setOpenMenu: (key: string | null) => void;
@@ -723,17 +725,18 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
   // A checkpoint whose audit is in a warning state reads hollow; its audit text is added to the mark's mouseover.
   const warned = stage.checkpoint !== '' && !!stage.audit && WARNING_STATES.includes(stage.audit.state);
   const checkpointTitle = `Ends in checkpoint ${stage.checkpoint}: audited before its release.` + (warned && stage.audit ? ` ${stage.audit.text}` : '');
-  const barTitle = `${stage.bar.passed} of ${stage.bar.entered} checks passed` + (importedDone ? `. Read from the plan's files at import. jawata did not see these checks run.` : '');
+  const barTitle = `${stage.bar.passed} of ${stage.bar.entered} steps passed` + (importedDone ? `. Read from the plan's files at import. jawata did not see these checks run.` : '');
   return (
     <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
       style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setOpenMenu(menuKey); }}>
       <div style={ROW_LINE}>
       <span data-role="stage-id" title={stage.title} style={NAME_CELL}>{stage.id}</span>{' '}
-      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{`${warned ? '◇' : '◆'} ${stage.checkpoint}`}</span>}{' '}
+      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}{' '}
       <span style={STATE_CELL}>
         {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}
-        {stage.running && <span data-role="running" title="An agent is working on this stage now.">running</span>}
+        {stage.running && <span data-role="running" title={single ? 'Single: by main alone; it hires nobody.' : 'An agent is working on this stage now.'}>running</span>}
+        {!stage.mark && !stage.running && stage.bar.entered > 0 && stage.bar.passed === stage.bar.entered && <span data-role="done-state">done</span>}
       </span>
       {' '}
       <span data-role="bar" role="progressbar" aria-valuemin={0} aria-valuemax={stage.bar.entered} aria-valuenow={stage.bar.passed}
@@ -763,11 +766,8 @@ function StageRow({ stage, sprint, onCommand, importedDone, openMenu, setOpenMen
           )}
         </MenuGroup>
         <MenuGroup label="its release">
-          {stage.release.row ? (
-            <button type="button" data-role="release-no" title={`${stage.id} gets no release of its own: its work ships with the next release in the plan, and the row R${stage.id} goes.`} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
-          ) : (
-            <button type="button" data-role="release-yes" title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
-          )}
+          <button type="button" data-role="release-yes" data-current={stage.release.row ? 'true' : undefined} title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
+          <button type="button" data-role="release-no" data-current={stage.release.row ? undefined : 'true'} title={`${stage.id} gets no release of its own: its work ships with the next release in the plan, and the row R${stage.id} goes.`} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
         </MenuGroup>
       </RowMenu>
       </div>

@@ -352,7 +352,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               {hasShape && (
                 <button type="button" data-role="fold-sprint" aria-expanded={!sprintFolded} onClick={() => toggleFold(sprintKey)} style={FOLD_CELL}>{sprintFolded ? '▸' : '▾'}</button>
               )}
-              <h2 style={HEAD_NAME}><span style={NAME_CELL} title={sprint.name}>{sprint.name}</span></h2>
+              <h2 style={HEAD_NAME}><span style={sprintSpec !== '' ? { ...NAME_CELL, cursor: 'pointer' } : NAME_CELL} title={sprintSpec !== '' ? `Sprint ${sprint.name}. Click the name to open its document.` : sprint.name} onClick={sprintSpec !== '' ? () => onOpen(sprintSpec) : undefined}>{sprint.name}</span></h2>
               <span style={WHOLE_CELL}>
                 {sprint.whole && (
                   <span data-role="sprint-whole">
@@ -481,7 +481,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     {row.row === 'release' && row.releaseState !== undefined && (
                       <>{' '}<span data-role="release-state" style={STATE_CELL}>{row.releaseState}</span></>
                     )}
-                    {row.row === 'release' && sprint.stages.some(s => s.mark) && (
+                    {row.row === 'release' && sprint.stages.some(s => s.mark && s.order === Math.max(...sprint.stages.filter(t => t.mark).map(t => t.order)) && row.stages.includes(s.id)) && (
                       <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
                     )}
                     {row.row === 'release' && (
@@ -706,10 +706,20 @@ function barPercent(bar: { passed: number; entered: number }): number {
   return bar.entered > 0 ? Math.round((100 * bar.passed) / bar.entered) : 0;
 }
 
-/** The drawn bar of a progress row or of a sprint's whole (PM12): its width is the engine's percent as it is (0 when null), its title the engine's sentence. */
+/** The title of a progress bar: the counts, and when changedAt is set the clause from changedBy on that date (added, removed or changed). */
+function progressTitle(counts: ProgressWhole): string {
+  const base = `${counts.passed} of ${counts.total} steps passed`;
+  if (!counts.changedAt) { return base; }
+  const date = counts.changedAt.slice(0, 10);
+  if (counts.changedBy === null) { return `${base}; changed on ${date}`; }
+  if (counts.changedBy >= 0) { return `${base}; ${counts.changedBy} added on ${date}`; }
+  return `${base}; ${-counts.changedBy} removed on ${date}`;
+}
+
+/** The drawn bar of a progress row or of a sprint's whole (PM12): its width is the engine's percent as it is (0 when null), its title the counts and the change clause. */
 function ProgressBar({ counts }: { counts: ProgressWhole }) {
   return (
-    <span data-role="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counts.total} aria-valuenow={counts.passed} title={`${counts.passed} of ${counts.total} steps passed`}>
+    <span data-role="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={counts.total} aria-valuenow={counts.passed} title={progressTitle(counts)}>
       <span data-role="progress-track" style={{ display: 'inline-block', width: '6em', height: '0.6em', border: '1px solid currentColor', verticalAlign: 'middle' }}>
         <span data-role="progress-fill" style={{ display: 'block', height: '100%', background: 'currentColor', width: `${counts.percent ?? 0}%` }} />
       </span>
@@ -808,7 +818,7 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
       <span data-role="stage-id" title={stage.title !== '' ? stage.title : stage.id} style={NAME_CELL}>{stage.id}</span>{' '}
       <span style={{ ...STATE_CELL, flex: '0 0 auto' }}>
         {stage.mark && <span data-role="mark-state" title="Marked to be done." style={{ whiteSpace: 'nowrap' }}>to do</span>}
-        {stage.running && <span data-role="running" title={single ? 'Single: by main alone; it hires nobody.' : 'An agent is working on this stage now.'}>running</span>}
+        {stage.running && <span data-role="running" title={single ? 'Single: main works alone and hires only reviewers and, on your release word, the release manager.' : 'An agent is working on this stage now.'}>running</span>}
         {!stage.mark && !stage.running && stage.bar.entered > 0 && stage.bar.passed === stage.bar.entered && <span data-role="done-state">done</span>}
       </span>
       {' '}

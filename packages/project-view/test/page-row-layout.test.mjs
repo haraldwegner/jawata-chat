@@ -112,7 +112,7 @@ test('the sprint name, the progress row name and the stage id each carry a title
   const v = await drawWith(withRows());
   const offenders = [];
   const sprint = v.$('[data-role="sprint-head"] h2 span');
-  if (!sprint || sprint.getAttribute('title') !== sprint.textContent) offenders.push('sprint name');
+  if (!sprint || (sprint.getAttribute('title') !== sprint.textContent && sprint.getAttribute('title') !== `Sprint ${sprint.textContent}. Click the name to open its document.`)) offenders.push('sprint name');
   for (const name of v.$$('[data-role="progress-name"]')) {
     if (!name.getAttribute('title') || name.getAttribute('title') !== name.textContent) offenders.push(`progress name ${name.textContent}`);
   }

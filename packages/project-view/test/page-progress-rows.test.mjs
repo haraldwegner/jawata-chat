@@ -74,7 +74,7 @@ test('each row holds one progress bar with the passed and total steps, the count
     const rows = [...sprintOf(v).querySelectorAll(ROWS)];
     const expected = [
       { now: '0', max: '1', title: '0 of 1 steps passed', width: '0%' },
-      { now: '6', max: '10', title: '6 of 10 steps passed', width: '60%' },
+      { now: '6', max: '10', title: '6 of 10 steps passed; 3 added on 2026-12-20', width: '60%' },
       { now: '2', max: '8', title: '2 of 8 steps passed', width: '25%' },
       { now: '1', max: '2', title: '1 of 2 steps passed', width: '50%' },
     ];
@@ -129,7 +129,7 @@ test('the whole is drawn once in the sprint\'s head, a bar with 9 of 21, a fill 
     const bar = wholes[0].querySelector('[data-role="progress-bar"]');
     assert.equal(bar.getAttribute('aria-valuenow'), '9');
     assert.equal(bar.getAttribute('aria-valuemax'), '21');
-    assert.equal(bar.getAttribute('title'), '9 of 21 steps passed');
+    assert.equal(bar.getAttribute('title'), '9 of 21 steps passed; 3 added on 2026-12-20');
     assert.equal(wholes[0].querySelector('[data-role="progress-fill"]').style.width, '42%');
     assert.equal(wholes[0].querySelector('[data-role="progress-percent"]').textContent, '42%');
   } finally { v.dispose(); }

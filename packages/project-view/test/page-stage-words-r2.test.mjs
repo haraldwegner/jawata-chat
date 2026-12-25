@@ -123,7 +123,7 @@ for (const mode of ['single', 'team']) {
     try {
       const title = rowOf(view, st.id).querySelector('[data-role="running"]').getAttribute('title');
       if (mode === 'single') {
-        assert.equal(title, 'Single: by main alone; it hires nobody.', 'in Single the mouseover says main works alone');
+        assert.equal(title, 'Single: main works alone and hires only reviewers and, on your release word, the release manager.', 'in Single the mouseover says main works alone');
       } else {
         assert.equal(title, 'An agent is working on this stage now.', 'in Team the mouseover keeps the Team words');
       }

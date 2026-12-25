@@ -43,7 +43,7 @@ async function drawWith(snapshot) {
   };
 }
 
-const releaseRow = { row: 'release', name: 'Release', passed: 0, total: 1, percent: 0, stages: [] };
+const releaseRow = { row: 'release', name: 'Release', passed: 0, total: 1, percent: 0, stages: ['1'] };
 const deliverableRow = { row: 'deliverable', name: 'Deliverables', passed: 0, total: 1, percent: 0, stages: [] };
 const RUN_STOP_TITLE = 'A release is never marked: the run stops before it, and it waits for your sign-off.';
 

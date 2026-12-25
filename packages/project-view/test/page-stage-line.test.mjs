@@ -186,7 +186,7 @@ test('the mark box, the bar, the checkpoint mark and running carry their mouseov
       }
       const single = fixture(name).run?.mode === 'single';
       for (const running of view.$$('[data-role="running"]')) {
-        assert.equal(running.getAttribute('title'), single ? 'Single: by main alone; it hires nobody.' : 'An agent is working on this stage now.', `${name}: running`);
+        assert.equal(running.getAttribute('title'), single ? 'Single: main works alone and hires only reviewers and, on your release word, the release manager.' : 'An agent is working on this stage now.', `${name}: running`);
       }
       assert.equal(view.$$('[data-role="imported-not-seen-run"]').length, 0, `${name}: no imported-not-seen-run element`);
     } finally { view.unmount(); }

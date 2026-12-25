@@ -325,8 +325,11 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const firstRow = new Map<string, number>();
         (sprint.progress ?? []).forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
         const looseStages = stagesSorted.filter(s => !namedStages.has(s.id));
+        const sprintSpec = sprint.documentSteps.find(r => r.documentStep === 'SPEC')?.document ?? '';
+        const sprintPlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
+        const planPathOf = (stage: Stage) => sprint.phases.find(p => p.name === stage.phase)?.plan ?? '';
         const stageRow = (stage: Stage) => (
-          <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand}
+          <StageRow key={stage.id} stage={stage} sprint={sprint.name} onCommand={onCommand} onOpen={onOpen} planPath={planPathOf(stage)}
             importedDone={standing === 'imported' && (snapshot.closed.some(c => c.sprint === sprint.name && c.stage === stage.id) || (stage.bar.entered >= 1 && stage.bar.passed === stage.bar.entered))}
             single={snapshot.run.mode === 'single'} openMenu={openMenu} setOpenMenu={setOpenMenu} marked={marked}
             onRunMarked={() => asks.ask(AT_TOP, runMarkedQuestion(marked))} binds={binds} asks={asks} />
@@ -357,9 +360,17 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   <button type="button" data-role="mark-sprint-entry" title={`Marks every open stage of ${sprint.name} to be done. Marking only selects: nothing starts until you run the marked stages. The mark is kept in the engine's record of the plan, not in this view, so every editor shows the same mark.`}
                     onClick={() => onCommand({ name: 'mark', arguments: { sprint: sprint.name } })}>Mark the whole sprint to be done</button>
                 )}
-                {sprint.stages.length > 0 && sprint.stages.every(s => s.mark) && (
+                {sprint.stages.some(s => s.mark) && (
                   <button type="button" data-role="unmark-sprint-entry" title="Takes every mark off this sprint's stages."
                     onClick={() => onCommand({ name: 'unmark', arguments: { sprint: sprint.name } })}>Unmark the sprint</button>
+                )}
+                {sprintSpec !== '' && (
+                  <button type="button" data-role="open-sprint-document-entry" title="Opens the sprint's spec document in the editor."
+                    onClick={() => { setOpenMenu(null); onOpen(sprintSpec); }}>Open the sprint document</button>
+                )}
+                {sprintPlan !== '' && (
+                  <button type="button" data-role="open-sprint-plan-entry" title="Opens the sprint's plan in the editor."
+                    onClick={() => { setOpenMenu(null); onOpen(sprintPlan); }}>Open the plan</button>
                 )}
               </RowMenu>
               </div>
@@ -708,10 +719,13 @@ function cutAt60(line: string): string {
 const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
 const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
 
-function StageRow({ stage, sprint, onCommand, importedDone, single, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
+function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, single, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
   stage: Stage;
   sprint: string;
   onCommand: (command: PersonCommand) => void;
+  /** The plan of the phase that holds the stage; empty when none does. Its menu holds Open the stage in the plan. */
+  planPath: string;
+  onOpen: (path: string) => void;
   /** The stage of an imported sprint that is done: it reads imported, not seen run. */
   importedDone?: boolean;
   /** The run's mode is Single: the mouseover of a running stage says main works it alone. */
@@ -755,6 +769,10 @@ function StageRow({ stage, sprint, onCommand, importedDone, single, openMenu, se
       </span>{' '}
       <span data-role="bar-count" style={COUNT_CELL}>{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
+        {planPath !== '' && (
+          <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."
+            onClick={() => { setOpenMenu(null); onOpen(planPath); }}>Open the stage in the plan</button>
+        )}
         <MenuGroup label="asks jawata in the chat">
           {binds !== null && binds.sprint === sprint && binds.stage === stage.id && (
             <button type="button" data-role="release-entry"

@@ -174,7 +174,8 @@ test('the stage rows still hold their own bar, one per stage row, and none sits 
 for (const name of ['empty.json', 'stages-28h-bugfixes.json', 'marked-two.json', 'marked-three.json', 'release-waiting.json', 'single-paused.json']) {
   test(`over ${name} the page draws as many progress rows as the sprints hold in all, and one sprint whole per sprint that holds one`, async () => {
     const snapshot = fixture(name);
-    const rowsIn = snapshot.sprints.reduce((n, s) => n + (s.progress ? s.progress.length : 0), 0);
+    // the unplaced row is not drawn (ruling 15, T2d): the rows counted are the drawn kinds only
+    const rowsIn = snapshot.sprints.reduce((n, s) => n + (s.progress ? s.progress.filter(r => r.row !== 'unplaced').length : 0), 0);
     const wholesIn = snapshot.sprints.filter(s => s.whole).length;
     const v = await drawWith(snapshot);
     try {

@@ -44,13 +44,16 @@ test('the stage rows come in the fixture order, and each bar reads passed of ent
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="stage-row"]');
-    assert.deepEqual(rows.map(r => r.getAttribute('data-stage-id')), expectedIds);
+    // T2d (ruling 15): the stages stand in no group, but the rows of the deliverable, fix and release rows hold some
+    // of them; the order of the DOM is not the fixture order, so each stage is checked once, by its id
+    assert.deepEqual(rows.map(r => r.getAttribute('data-stage-id')).sort(), [...expectedIds].sort());
     rows.forEach((row, i) => {
-      const bar = stages[i].bar;
+      const stage = stages.find(s => s.id === row.getAttribute('data-stage-id'));
+      const bar = stage.bar;
       // the bar is drawn: its fill width is the percent, and the words passed of entered are its title only
       const percent = bar.entered > 0 ? Math.round((100 * bar.passed) / bar.entered) : 0;
-      assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stages[i].id}`);
-      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} steps passed`, `bar title of stage ${stages[i].id}`);
+      assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stage.id}`);
+      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} steps passed`, `bar title of stage ${stage.id}`);
     });
     // not published with a folder: the header line is empty, and the folder segment is not drawn
     const folderSegment = snapshot.plansFolder.split('/').pop();

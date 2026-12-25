@@ -320,10 +320,12 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           waitRelease ? `release R${waitRelease.stage} waits` : null,
         ].filter(Boolean).join(' · ');
         // the stages no progress row names: drawn in the loose list, never hidden (T4b)
-        const namedStages = new Set((sprint.progress ?? []).flatMap(r => r.stages));
+        // the unplaced progress row is not drawn (ruling 15): its stages stand in the loose list (T2d)
+        const drawnProgress = (sprint.progress ?? []).filter(r => r.row !== 'unplaced');
+        const namedStages = new Set(drawnProgress.flatMap(r => r.stages));
         // a stage named by several rows is drawn under the first of them only, so its row and its menu appear once (T4b)
         const firstRow = new Map<string, number>();
-        (sprint.progress ?? []).forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
+        drawnProgress.forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
         const looseStages = stagesSorted.filter(s => !namedStages.has(s.id));
         const sprintSpec = sprint.documentSteps.find(r => r.documentStep === 'SPEC')?.document ?? '';
         const sprintPlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
@@ -382,59 +384,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             {!sprintFolded && sprint.stagesDone !== undefined && sprint.stagesTotal !== undefined && sprint.stagesTotal > 0 && (
               <p data-role="stages-count"><span data-role="stages-count-name">Stages</span>{' '}<span data-role="stages-count-figure" title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span></p>
             )}
-            {!sprintFolded && sprint.progress !== undefined && sprint.progress.length > 0 && (
-              <ul data-role="progress">
-                {sprint.progress.map((row, i) => {
-                  const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
-                  const rowOpen = openRows.has(rowKey);
-                  const rowStages = stagesSorted.filter(s => firstRow.get(s.id) === i);
-                  // the release row's menu: Release… and No release here for the stage the release word binds to, the plan (M21)
-                  const relKey = `release-row/${sprint.name}/${row.name}`;
-                  const relBinds = binds !== null && binds.sprint === sprint.name && row.stages.includes(binds.stage) ? binds : null;
-                  const relPlan = sprint.documentSteps.find(p => p.documentStep === 'PLAN');
-                  const relPath = relPlan !== undefined && relPlan.document !== '' ? relPlan.document : null;
-                  return (
-                  <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}
-                    onContextMenu={row.row === 'release' ? (e => { e.preventDefault(); setOpenMenu(relKey); }) : undefined}>
-                    <div style={ROW_LINE}>
-                    <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)} style={FOLD_CELL}>{rowOpen ? '▾' : '▸'}</button>{' '}
-                    <span data-role="progress-name" style={NAME_CELL}>{row.name}</span>{' '}
-                    <ProgressBar counts={row} />
-                    {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
-                    {' '}<span data-role="progress-count" style={COUNT_CELL}>{`${row.passed} of ${row.total}`}</span>
-                    {row.row === 'release' && sprint.stages.some(s => s.mark) && (
-                      <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
-                    )}
-                    {row.row === 'release' && (
-                      <>
-                        {' '}
-                        <RowMenu menuKey={relKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="release-more" moreTitle="The release's menu: your release word, no release here, the plan." menuRole="release-menu">
-                          {relBinds !== null && (
-                            <button type="button" data-role="release-row-release-entry"
-                              title={`Your release word for R${relBinds.stage}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
-                              onClick={() => { asks.ask(relKey, releaseQuestion(relBinds)); setOpenMenu(null); }}>Release…</button>
-                          )}{' '}
-                          {relBinds !== null && (
-                            <button type="button" data-role="release-row-no-entry"
-                              title={`${relBinds.stage} gets no release of its own: R${relBinds.stage} goes, and the work ships with the next release in the plan.`}
-                              onClick={() => { onCommand({ name: 'release_no', arguments: { sprint: relBinds.sprint, stage: relBinds.stage } }); setOpenMenu(null); }}>No release here</button>
-                          )}{' '}
-                          {relPath !== null && (
-                            <button type="button" data-role="release-row-open-entry" title="Opens the plan at this release."
-                              onClick={() => { onOpen(relPath); setOpenMenu(null); }}>Open the release in the plan</button>
-                          )}
-                        </RowMenu>
-                        <Ask where={relKey} asks={asks} />
-                      </>
-                    )}
-                    </div>
-                    <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
-                  </li>
-                  );
-                })}
-              </ul>
-            )}
-            {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
+            {/* the document rows stand between the sprint line and the stages (ruling 15, T2d) */}
             <ul data-role="phases">
               {sprint.documentSteps.filter(p => DOCUMENT_ROWS.includes(p.documentStep)).map(p => {
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
@@ -494,6 +444,59 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 );
               })}
             </ul>
+            {!sprintFolded && drawnProgress.length > 0 && (
+              <ul data-role="progress">
+                {drawnProgress.map((row, i) => {
+                  const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
+                  const rowOpen = openRows.has(rowKey);
+                  const rowStages = stagesSorted.filter(s => firstRow.get(s.id) === i);
+                  // the release row's menu: Release… and No release here for the stage the release word binds to, the plan (M21)
+                  const relKey = `release-row/${sprint.name}/${row.name}`;
+                  const relBinds = binds !== null && binds.sprint === sprint.name && row.stages.includes(binds.stage) ? binds : null;
+                  const relPlan = sprint.documentSteps.find(p => p.documentStep === 'PLAN');
+                  const relPath = relPlan !== undefined && relPlan.document !== '' ? relPlan.document : null;
+                  return (
+                  <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}
+                    onContextMenu={row.row === 'release' ? (e => { e.preventDefault(); setOpenMenu(relKey); }) : undefined}>
+                    <div style={ROW_LINE}>
+                    <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)} style={FOLD_CELL}>{rowOpen ? '▾' : '▸'}</button>{' '}
+                    <span data-role="progress-name" style={NAME_CELL}>{row.name}</span>{' '}
+                    <ProgressBar counts={row} />
+                    {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
+                    {' '}<span data-role="progress-count" style={COUNT_CELL}>{`${row.passed} of ${row.total}`}</span>
+                    {row.row === 'release' && sprint.stages.some(s => s.mark) && (
+                      <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
+                    )}
+                    {row.row === 'release' && (
+                      <>
+                        {' '}
+                        <RowMenu menuKey={relKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="release-more" moreTitle="The release's menu: your release word, no release here, the plan." menuRole="release-menu">
+                          {relBinds !== null && (
+                            <button type="button" data-role="release-row-release-entry"
+                              title={`Your release word for R${relBinds.stage}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
+                              onClick={() => { asks.ask(relKey, releaseQuestion(relBinds)); setOpenMenu(null); }}>Release…</button>
+                          )}{' '}
+                          {relBinds !== null && (
+                            <button type="button" data-role="release-row-no-entry"
+                              title={`${relBinds.stage} gets no release of its own: R${relBinds.stage} goes, and the work ships with the next release in the plan.`}
+                              onClick={() => { onCommand({ name: 'release_no', arguments: { sprint: relBinds.sprint, stage: relBinds.stage } }); setOpenMenu(null); }}>No release here</button>
+                          )}{' '}
+                          {relPath !== null && (
+                            <button type="button" data-role="release-row-open-entry" title="Opens the plan at this release."
+                              onClick={() => { onOpen(relPath); setOpenMenu(null); }}>Open the release in the plan</button>
+                          )}
+                        </RowMenu>
+                        <Ask where={relKey} asks={asks} />
+                      </>
+                    )}
+                    </div>
+                    <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
+                  </li>
+                  );
+                })}
+              </ul>
+            )}
+            {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
             {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages">{looseStages.map(stageRow)}</ol>}
           </section>
         );

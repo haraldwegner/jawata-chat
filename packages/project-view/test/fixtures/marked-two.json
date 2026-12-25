@@ -314,6 +314,7 @@
           "name" : "Release",
           "passed" : 0,
           "percent" : 0,
+          "releaseState" : "after 3",
           "row" : "release",
           "said" : "0 of 2 steps; 1 added on 2026-12-11",
           "stages" : [

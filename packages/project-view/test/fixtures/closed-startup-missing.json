@@ -361,6 +361,7 @@
           "name" : "Release",
           "passed" : 0,
           "percent" : 0,
+          "releaseState" : "waits for you",
           "row" : "release",
           "said" : "0 of 1 steps; 1 added on 2026-12-11",
           "stages" : [

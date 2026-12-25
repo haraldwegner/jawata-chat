@@ -155,6 +155,8 @@ interface ProgressRow {
   changedBy: number | null;
   said: string;
   stages: string[];
+  /** The release row's state word the engine sends: released, after a stage id, or waits for you; absent on every other row. */
+  releaseState?: string;
 }
 
 /** The whole of a sprint's progress (PM12), counted by the engine. */

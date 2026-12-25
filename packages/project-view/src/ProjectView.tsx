@@ -476,8 +476,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
                     {' '}<span data-role="progress-count" style={COUNT_CELL}>{`${row.passed} of ${row.total}`}</span>
-                    {row.row === 'release' && (
-                      <>{' '}<span data-role="release-state" style={STATE_CELL}>{releaseStateWord(row, waitRelease !== undefined && row.stages.includes(waitRelease.stage))}</span></>
+                    {row.row === 'release' && row.releaseState !== undefined && (
+                      <>{' '}<span data-role="release-state" style={STATE_CELL}>{row.releaseState}</span></>
                     )}
                     {row.row === 'release' && sprint.stages.some(s => s.mark) && (
                       <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
@@ -598,14 +598,6 @@ function choosePlansQuestion(chooser: () => Promise<PlansFolderAnswer | null>, k
     text: 'Choose a plans folder? Your record of sprints moves to the folder you choose.',
     run: () => { void chooser().then(answer => { if (answer !== null) { keep(answer); } }); },
   };
-}
-
-/** The state word of a release row: waits for you while its release waits, released when it is all passed, else after its last stage (T2e). */
-function releaseStateWord(row: { stages: string[]; percent: number | null }, waits: boolean): string {
-  if (waits) { return 'waits for you'; }
-  if (row.percent === 100) { return 'released'; }
-  const last = row.stages[row.stages.length - 1];
-  return last !== undefined ? `after ${last}` : '';
 }
 
 /** The question of Release…: Confirm sends give_order RELEASE for the stage the release word binds to. */

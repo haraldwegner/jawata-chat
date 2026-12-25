@@ -39,7 +39,10 @@ async function drawWith(snapshot, props = {}) {
 }
 
 test('T2e: the release row draws its state word: waits for you while the release waits', async () => {
-  const v = await drawWith(fixture('release-waiting.json'));
+  const snap = fixture('release-waiting.json');
+  const relRow = snap.sprints.find(s => s.progress.some(r => r.row === 'release')).progress.find(r => r.row === 'release');
+  relRow.releaseState = 'waits for you';
+  const v = await drawWith(snap);
   try {
     const row = v.$('[data-role="progress-row"][data-row="release"]');
     assert.ok(row, 'the release row is drawn');

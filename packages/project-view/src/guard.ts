@@ -59,7 +59,13 @@ const isTextOrNull = (v: unknown): boolean => v === null || isText(v);
 /** A progress row of a sprint (PM12): one of the four row words, text name and said, numbers passed and total, percent, changedAt and changedBy null or typed, stages a list of text. */
 function isProgressRow(v: unknown): boolean {
   return isRecord(v) && oneOf(PROGRESS_ROWS)(v.row) && isText(v.name) && isText(v.said) && isNumber(v.passed) && isNumber(v.total)
-    && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt) && isNumberOrNull(v.changedBy) && isTextList(v.stages);
+    && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt) && isNumberOrNull(v.changedBy) && isTextList(v.stages)
+    && (v.releaseState === undefined || isReleaseState(v.releaseState));
+}
+
+/** The release row's state word: released, waits for you, or after a stage with at least one character after the word after. */
+function isReleaseState(v: unknown): boolean {
+  return v === 'released' || v === 'waits for you' || (typeof v === 'string' && v.startsWith('after ') && v.length > 'after '.length);
 }
 
 /** The whole of a sprint's progress (PM12). */

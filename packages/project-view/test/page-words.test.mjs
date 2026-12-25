@@ -94,7 +94,7 @@ test('a document row reads step · state · file name in words', async () => {
   try {
     const row = view.$('[data-role="phase"][data-phase="SPEC"]');
     assert.ok(row, 'the SPEC document row is drawn');
-    assert.equal(row.textContent.split('⋯')[0].trim(), 'spec · in progress · spec.md');
+    assert.equal(row.textContent.split('⋯')[0].trim(), 'spec · in progress\u00a0·\u00a0spec.md');
   } finally { view.unmount(); }
 });
 

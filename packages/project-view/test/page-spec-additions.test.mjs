@@ -78,7 +78,7 @@ test('(a) a sprint with 5 additions draws on its SPEC row a spec-additions span 
     assert.equal(span.getAttribute('title'), FIVE_TITLE, 'the span carries the plural title');
     const text = rowOf(v, 'SPEC').textContent;
     const before = text.slice(0, text.indexOf('5 additions'));
-    assert.ok(before.endsWith(' · '), 'the span follows the state word with a separator');
+    assert.ok(before.endsWith('\u00a0·\u00a0'), 'the span follows the state word with a separator (a dot between non-breaking spaces)');
     assert.ok(!before.includes('spec.md'), 'the span comes before the document name');
   } finally { v.dispose(); }
 });

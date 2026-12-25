@@ -279,8 +279,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             return (
               <li key={path} data-role="startup-document" data-path={path} onContextMenu={e => { e.preventDefault(); setOpenMenu(key); }}>
                 <div style={ROW_LINE}>
-                <span data-role="startup-name" title="The first description of what you want." style={NAME_CELL}>Start-up document</span>{' '}
-                <span data-role="startup-cut" title="The sprints this document was cut into." style={{ color: 'var(--jc-ok, #89d185)' }}>{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
+                <span data-role="startup-name" title="The first description of what you want." style={NAME_CELL}>Start-up document</span>
+                <span data-role="startup-cut" title="The sprints this document was cut into." style={{ color: 'var(--jc-ok, #89d185)', marginLeft: '0.5em' }}>{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
                 <RowMenu menuKey={key} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="startup-more" moreTitle="The start-up document's menu: opening it." menuRole="startup-menu">
                   <button type="button" data-role="startup-open-entry" title="Opens the start-up document in the editor." onClick={() => { setOpenMenu(null); onOpen(path); }}>Open the document</button>
                 </RowMenu>
@@ -409,26 +409,24 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   <span data-role="phase-cell" style={FIXED_CELL}>{`${phaseWord(p.documentStep)} · ${stateWord(p.state)}`}</span>
                   {p.documentStep === 'SPEC' && (sprint.additions ?? 0) > 0 && (
                     <>
-                      {' · '}
+                      {'\u00a0·\u00a0'}
                       <span data-role="spec-additions" style={FIXED_CELL} title={additionsTitle(sprint.additions ?? 0)}>{additionsWord(sprint.additions ?? 0)}</span>
                     </>
                   )}
                   {p.document !== '' && (
                     <>
-                      {' · '}
+                      {'\u00a0·\u00a0'}
                       <span data-role="document-file" style={NAME_CELL}>{lastSegment(p.document)}</span>
                     </>
                   )}
                   {p.documentMissing === true && (
                     <>
-                      {' '}
-                      <span data-role="document-missing" style={{ ...WARNING_STYLE, ...FIXED_CELL }}>document missing</span>
+                      <span data-role="document-missing" style={{ ...WARNING_STYLE, ...FIXED_CELL, marginLeft: '0.5em' }}>document missing</span>
                     </>
                   )}
                   {p.audit && (
                     <>
-                      {' '}
-                      <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={{ ...(warning ? WARNING_STYLE : {}), ...FIXED_CELL }}>{p.audit.text}</span>
+                      <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={{ ...(warning ? WARNING_STYLE : {}), ...FIXED_CELL, marginLeft: '0.5em' }}>{p.audit.text}</span>
                     </>
                   )}
                   {' '}

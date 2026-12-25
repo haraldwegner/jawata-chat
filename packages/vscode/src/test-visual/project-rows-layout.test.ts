@@ -224,6 +224,76 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
     assert.ok([...words].some(w => /marked/.test(w)), 'no sprint state word with a count of marked stages was measured');
     assert.ok(questions > 0, 'no fixture offered the release question to open');
   });
+
+  test('at 300 and 350 px the ⋯ of a row stays on the first line of the row, and the parts of a document row keep a gap between them', async function () {
+    const out = process.env.JAWATA_ROWS_OUT;
+    if (!out) { this.skip(); }
+    const port = Number(process.env.JAWATA_ROWS_PORT ?? 9336);
+    folder = folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-project-rows-'));
+    const fixtures = ['marked-three.json', 'marked-two.json', 'single-paused.json', 'closed-startup-missing.json'];
+    const widths = [300, 350];
+    const problems: string[] = [];
+    const diag: string[] = [];
+    let rowsMeasured = 0;
+    let moreMeasured = 0;
+    let gapPairsMeasured = 0;
+
+    for (const fixture of fixtures) {
+      await vscode.commands.executeCommand('jawataChat.disconnectAgent');
+      await vscode.workspace.getConfiguration('jawataChat').update('agent', {
+        command: process.env.npm_node_execpath || 'node',
+        args: [require.resolve('@jawata/acp-contract/replay'), sessionWithTheRecord(folder, fixture)],
+      }, vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand('jawataChat.connectAgent', 'agent');
+      await vscode.commands.executeCommand('workbench.view.explorer');
+      await vscode.commands.executeCommand('jawataChat.project.focus');
+      await pause(6000);
+
+      let devtools = await Devtools.open(port);
+      try {
+        let project = await pageWhere(devtools, `document.querySelector('.project-view')`);
+        await project.evaluate(UNFOLD_SPRINTS);
+        await pause(500);
+        await project.evaluate(UNFOLD_ROWS);
+        await pause(500);
+        const expected = sprintNamesOf(fixture);
+        const drawn = await project.evaluate(DRAWN_SPRINTS) as string[];
+        if (JSON.stringify([...drawn].sort()) !== JSON.stringify([...expected].sort())) {
+          devtools.close();
+          await vscode.commands.executeCommand('workbench.action.webview.reloadWebviewAction');
+          await vscode.commands.executeCommand('jawataChat.project.focus');
+          await pause(6000);
+          devtools = await Devtools.open(port);
+          project = await pageWhere(devtools, `document.querySelector('.project-view')`);
+          await project.evaluate(UNFOLD_SPRINTS);
+          await pause(500);
+          await project.evaluate(UNFOLD_ROWS);
+          await pause(500);
+          const again = await project.evaluate(DRAWN_SPRINTS) as string[];
+          if (JSON.stringify([...again].sort()) !== JSON.stringify([...expected].sort())) {
+            problems.push(`${fixture}: the page drew ${again.join(', ')}, not ${expected.join(', ')}`);
+            continue;
+          }
+        }
+        for (const width of widths) {
+          await project.evaluate(setWidth(width));
+          await pause(300);
+          const m = await project.evaluate(MEASURE_LINES) as LinesMeasure;
+          rowsMeasured += m.rowsMeasured;
+          moreMeasured += m.moreMeasured;
+          gapPairsMeasured += m.gapPairsMeasured;
+          diag.push(`${fixture} at ${width} px: rows ${m.rowsMeasured}, ⋯ ${m.moreMeasured}, gap pairs ${m.gapPairsMeasured}; ⋯ on a line of its own ${m.moreOnOwnLine.length}; parts run together ${m.partsRunTogether.length}`);
+          for (const p of m.moreOnOwnLine) { problems.push(`${fixture} at ${width} px: ${p}`); }
+          for (const p of m.partsRunTogether) { problems.push(`${fixture} at ${width} px: ${p}`); }
+        }
+      } finally { devtools.close(); }
+    }
+
+    assert.ok(rowsMeasured > 0, 'the page draws rows to measure');
+    assert.ok(moreMeasured > 0, 'the page draws ⋯ buttons to measure');
+    assert.ok(gapPairsMeasured > 0, 'the page draws document-row parts that sit on one line, so a gap can be measured');
+    assert.deepStrictEqual(problems, [], `${problems.join('\n')}\n${diag.join('\n')}`);
+  });
 });
 
 interface Measure {
@@ -258,6 +328,55 @@ const OPEN_RELEASE_QUESTION = `(() => {
 
 /** The names of the sprints the page draws, in order. */
 const DRAWN_SPRINTS = `[...document.querySelectorAll('[data-role="sprint"]')].map(s => s.dataset.sprint)`;
+
+/** What the layout measurement of one page finds: the ⋯ buttons that sit on a line of their own, the parts of a document row that run together, and what was measured. */
+interface LinesMeasure {
+  moreOnOwnLine: string[];
+  partsRunTogether: string[];
+  rowsMeasured: number;
+  moreMeasured: number;
+  gapPairsMeasured: number;
+}
+
+/** Measures every drawn ⋯ against the first part of its row line, and every two neighbouring parts of a document row that sit on one visual line for a gap of at least 2 px. */
+const MEASURE_LINES = `(() => {
+  const TOLERANCE = 3;
+  const shown = e => e.getClientRects().length > 0;
+  const moreOnOwnLine = [];
+  const partsRunTogether = [];
+  let gapPairsMeasured = 0;
+  const docRows = [...document.querySelectorAll('[data-role="phase"], [data-role="startup-document"], [data-role="closed-document"]')].filter(shown);
+  const stageRows = [...document.querySelectorAll('[data-role="stage-row"]')].filter(shown);
+  const buttons = [...document.querySelectorAll('[data-role="row-menu-wrap"] > button')].filter(shown);
+  for (const b of buttons) {
+    const wrap = b.parentElement;
+    const line = wrap.parentElement;
+    const parts = [...line.children].filter(e => e !== wrap && shown(e));
+    if (parts.length === 0) { continue; }
+    const lineTop = line.getBoundingClientRect().top;
+    const buttonTop = b.getBoundingClientRect().top;
+    const firstBottom = parts[0].getBoundingClientRect().bottom;
+    const onFirstLine = buttonTop < firstBottom && buttonTop <= lineTop + TOLERANCE;
+    if (!onFirstLine) {
+      moreOnOwnLine.push('the ⋯ of "' + line.textContent.trim().slice(0, 40) + '" is on a line of its own (top ' + Math.round(buttonTop) + ', row top ' + Math.round(lineTop) + ')');
+    }
+  }
+  for (const r of docRows) {
+    const line = r.dataset.role === 'phase' ? r.firstElementChild : r;
+    const parts = [...line.children].filter(e => !e.matches('[data-role="row-menu-wrap"]') && shown(e));
+    const rowText = line.textContent.trim().slice(0, 40);
+    for (let i = 0; i + 1 < parts.length; i++) {
+      const a = parts[i].getBoundingClientRect();
+      const c = parts[i + 1].getBoundingClientRect();
+      if (!(a.top < c.bottom && c.top < a.bottom)) { continue; }
+      gapPairsMeasured += 1;
+      if (a.right + 2 > c.left) {
+        partsRunTogether.push('in the row "' + rowText + '" the part "' + parts[i].textContent.trim() + '" runs into "' + parts[i + 1].textContent.trim() + '" (right ' + Math.round(a.right) + ', next left ' + Math.round(c.left) + ')');
+      }
+    }
+  }
+  return { moreOnOwnLine, partsRunTogether, rowsMeasured: stageRows.length + docRows.length, moreMeasured: buttons.length, gapPairsMeasured };
+})()`;
 
 /** Reads each state word, count and sprint line that is drawn, whether it is cut at its own right edge or in its cell, and the Cancel of the open question. */
 const MEASURE = `(() => {

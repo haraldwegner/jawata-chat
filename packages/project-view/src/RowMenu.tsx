@@ -4,7 +4,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
  * The layout of a row: one line that never wraps; the name takes the room it needs and may be cut with an ellipsis; the
  * state word and the count sit in fixed right-aligned cells, and the ⋯ is last, at the row's right edge (T1, 28i R1.2-3 round 2).
  */
-export const ROW_LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', minWidth: 0 } as const;
+export const ROW_LINE = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', minWidth: 0, position: 'relative', paddingRight: '1.6em' } as const;
 export const NAME_CELL = { flex: '1 1 6em', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 export const HEAD_NAME = { flex: '1 1 auto', minWidth: 0, margin: 0, overflow: 'hidden' } as const;
 export const FOLD_CELL = { flex: 'none', marginRight: '0.4em' } as const;
@@ -79,7 +79,7 @@ export function RowMenu(props: {
   if (!holdsEntry(props.children)) { return null; }
   const open = props.openMenu === props.menuKey;
   return (
-    <span data-role="row-menu-wrap" style={{ display: 'inline-block', position: 'relative', flex: 'none', marginLeft: 'auto', paddingLeft: '0.5em' }}>
+    <span data-role="row-menu-wrap" style={{ display: 'inline-block', position: 'absolute', top: 0, right: 0 }}>
       <button
         type="button"
         data-role={props.moreRole}

@@ -201,7 +201,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         <section data-role="waiting">
           <button type="button" data-role="fold-waiting" aria-expanded={!waitingHidden} title="What waits for you: signing off, approving, a release, a stop. Click to open the list."
             onClick={() => setWaitingFolded(f => !f)}>{`${waitingHidden ? '▸' : '▾'} Waiting for you (${snapshot.waitingForYou.length})`}</button>
-          <ul hidden={waitingHidden}>
+          <ul hidden={waitingHidden} style={LIST_STYLE}>
             {snapshot.waitingForYou.map(w => {
               if (w.kind === 'signOff') {
                 return (
@@ -286,7 +286,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
       )}
 
       {startupDocs.length > 0 && (
-        <ul data-role="startup-documents">
+        <ul data-role="startup-documents" style={LIST_STYLE}>
           {startupDocs.map(({ path, count }) => {
             const key = `startup/${path}`;
             return (
@@ -351,7 +351,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               {hasShape && (
                 <button type="button" data-role="fold-sprint" aria-expanded={!sprintFolded} onClick={() => toggleFold(sprintKey)} style={FOLD_CELL}>{sprintFolded ? '▸' : '▾'}</button>
               )}
-              <h2 style={HEAD_NAME}><span style={NAME_CELL}>{sprint.name}</span></h2>
+              <h2 style={HEAD_NAME}><span style={NAME_CELL} title={sprint.name}>{sprint.name}</span></h2>
               <span style={WHOLE_CELL}>
                 {sprint.whole && (
                   <span data-role="sprint-whole">
@@ -397,7 +397,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               <p data-role="stages-count"><span data-role="stages-count-name">Stages</span>{' '}<span data-role="stages-count-figure" title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span></p>
             )}
             {/* the document rows stand between the sprint line and the stages (ruling 15, T2d) */}
-            <ul data-role="phases">
+            <ul data-role="phases" style={LIST_STYLE}>
               {sprint.documentSteps.filter(p => DOCUMENT_ROWS.includes(p.documentStep)).map(p => {
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
                 const menuKey = `document/${sprint.name}/${p.documentStep.toLowerCase()}`;
@@ -411,29 +411,33 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 return (
                 <li key={p.documentStep} data-role="phase" data-phase={p.documentStep} data-state={p.state}
                   onContextMenu={e => { e.preventDefault(); setOpenMenu(menuKey); }}>
-                  <div style={ROW_LINE}><span style={NAME_CELL}>
-                  {`${phaseWord(p.documentStep)} · ${stateWord(p.state)}`}
+                  <div style={ROW_LINE}>
+                  <span data-role="phase-cell" style={FIXED_CELL}>{`${phaseWord(p.documentStep)} · ${stateWord(p.state)}`}</span>
                   {p.documentStep === 'SPEC' && (sprint.additions ?? 0) > 0 && (
                     <>
                       {' · '}
-                      <span data-role="spec-additions" title={additionsTitle(sprint.additions ?? 0)}>{additionsWord(sprint.additions ?? 0)}</span>
+                      <span data-role="spec-additions" style={FIXED_CELL} title={additionsTitle(sprint.additions ?? 0)}>{additionsWord(sprint.additions ?? 0)}</span>
                     </>
                   )}
-                  {p.document !== '' ? ` · ${lastSegment(p.document)}` : ''}
+                  {p.document !== '' && (
+                    <>
+                      {' · '}
+                      <span data-role="document-file" style={NAME_CELL}>{lastSegment(p.document)}</span>
+                    </>
+                  )}
                   {p.documentMissing === true && (
                     <>
                       {' '}
-                      <span data-role="document-missing" style={WARNING_STYLE}>document missing</span>
+                      <span data-role="document-missing" style={{ ...WARNING_STYLE, ...FIXED_CELL }}>document missing</span>
                     </>
                   )}
                   {p.audit && (
                     <>
                       {' '}
-                      <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={warning ? WARNING_STYLE : undefined}>{p.audit.text}</span>
+                      <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={{ ...(warning ? WARNING_STYLE : {}), ...FIXED_CELL }}>{p.audit.text}</span>
                     </>
                   )}
                   {' '}
-                  </span>
                   <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="document-more" moreTitle="The document's menu: signing it off and opening it." menuRole="document-menu">
                     {!closed && p.document !== '' && signOffWaits && (
                       <button type="button" data-role="doc-sign-off-entry" disabled={!!p.lock} title={p.lock || SIGN_OFF_TITLE}
@@ -457,7 +461,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               })}
             </ul>
             {!sprintFolded && drawnProgress.length > 0 && (
-              <ul data-role="progress">
+              <ul data-role="progress" style={LIST_STYLE}>
                 {drawnProgress.map((row, i) => {
                   const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
                   const rowOpen = openRows.has(rowKey);
@@ -472,7 +476,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     onContextMenu={row.row === 'release' ? (e => { e.preventDefault(); setOpenMenu(relKey); }) : undefined}>
                     <div style={ROW_LINE}>
                     <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)} style={FOLD_CELL}>{rowOpen ? '▾' : '▸'}</button>{' '}
-                    <span data-role="progress-name" style={NAME_CELL}>{row.name}</span>{' '}
+                    <span data-role="progress-name" style={NAME_CELL} title={row.name}>{row.name}</span>{' '}
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
                     {' '}<span data-role="progress-count" style={COUNT_CELL}>{`${row.passed} of ${row.total}`}</span>
@@ -501,18 +505,18 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                               onClick={() => { onOpen(relPath); setOpenMenu(null); }}>Open the release in the plan</button>
                           )}
                         </RowMenu>
-                        <Ask where={relKey} asks={asks} />
                       </>
                     )}
                     </div>
-                    <ol data-role="row-stages" hidden={!rowOpen}>{rowStages.map(stageRow)}</ol>
+                    {row.row === 'release' && <Ask where={relKey} asks={asks} />}
+                    <ol data-role="row-stages" hidden={!rowOpen} style={LIST_STYLE}>{rowStages.map(stageRow)}</ol>
                   </li>
                   );
                 })}
               </ul>
             )}
             {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
-            {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages">{looseStages.map(stageRow)}</ol>}
+            {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages" style={LIST_STYLE}>{looseStages.map(stageRow)}</ol>}
           </section>
         );
       })}
@@ -522,7 +526,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           <button type="button" data-role="fold-closed" aria-expanded={!closedFolded}
             title="Sprints that are closed. Unfold to open their documents."
             onClick={() => setClosedFolded(f => !f)}>{`${closedFolded ? '▸' : '▾'} Closed (${closedSprints.length})`}</button>
-          <ul data-role="closed-sprints" hidden={closedFolded}>
+          <ul data-role="closed-sprints" hidden={closedFolded} style={LIST_STYLE}>
             {closedSprints.map(sprint => (
               <li key={sprint.name} data-role="closed-sprint" data-sprint={sprint.name}>
                 <span data-role="closed-sprint-name">{sprint.name}</span>
@@ -580,7 +584,7 @@ function Ask({ where, asks }: { where: string; asks: Asking }) {
   const asked = asks.asked;
   if (asked === null || asked.where !== where) { return null; }
   return (
-    <div className="ask" data-role="question">
+    <div className="ask" data-role="question" style={ASK_STYLE}>
       <span data-role="question-text">{asked.text}</span>{' '}
       {asked.detail !== undefined && <div className="sub" data-role="question-ships">{asked.detail}</div>}
       <button type="button" className="primary" data-role="confirm-question" onClick={asks.confirm}>{asked.confirm ?? 'Confirm'}</button>{' '}
@@ -737,6 +741,12 @@ function cutAt60(line: string): string {
 
 const WARNING_STATES: readonly string[] = ['missing', 'refused', 'otherVersion', 'importedUnsigned'];
 const WARNING_STYLE = { color: 'var(--jc-warn, #b58900)' };
+/** A list of the page: no marker, no number, the indent kept as padding. */
+const LIST_STYLE = { listStyle: 'none', margin: 0, padding: '0 0 0 1.2em' } as const;
+/** A cell of a row that never shrinks: a state word, a count, a phase word. */
+const FIXED_CELL = { flex: '0 1 auto', minWidth: 0, whiteSpace: 'normal' } as const;
+/** The question of a row: its text and buttons wrap inside the page's width. */
+const ASK_STYLE = { display: 'flex', flexWrap: 'wrap', whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%' } as const;
 
 function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, single, openMenu, setOpenMenu, marked, onRunMarked, binds, asks }: {
   stage: Stage;
@@ -771,11 +781,11 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
     <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
       style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setOpenMenu(menuKey); }}>
-      <div style={ROW_LINE}>
-      <span data-role="stage-id" title={stage.title} style={NAME_CELL}>{stage.id}</span>{' '}
+      <div style={{ ...ROW_LINE, flexWrap: 'nowrap' }}>
+      <span data-role="stage-id" title={stage.title !== '' ? stage.title : stage.id} style={NAME_CELL}>{stage.id}</span>{' '}
       {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}{' '}
-      <span style={STATE_CELL}>
-        {stage.mark && <span data-role="mark-state" title="Marked to be done.">to do</span>}
+      <span style={{ ...STATE_CELL, flex: '0 0 auto' }}>
+        {stage.mark && <span data-role="mark-state" title="Marked to be done." style={{ whiteSpace: 'nowrap' }}>to do</span>}
         {stage.running && <span data-role="running" title={single ? 'Single: by main alone; it hires nobody.' : 'An agent is working on this stage now.'}>running</span>}
         {!stage.mark && !stage.running && stage.bar.entered > 0 && stage.bar.passed === stage.bar.entered && <span data-role="done-state">done</span>}
       </span>

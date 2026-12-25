@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Devtools, pageWhere } from './devtools';
-import { sessionWithTheRecord } from './project-record';
+import { sessionWithTheRecord, sprintNamesOf } from './project-record';
 
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
 const windowOfTheRun = () => execFileSync('xdotool', ['search', '--onlyvisible', '--name', 'Extension Development Host']).toString().trim().split('\n')[0];
@@ -149,4 +149,135 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
       execFileSync('import', ['-window', windowOfTheRun(), path.join(out, 'project-rows-layout.png')]);
     } finally { devtools.close(); }
   });
+
+  test('at 300 and 350 px no state word, count or sprint line is cut and the release question\'s Cancel is in view', async function () {
+    const out = process.env.JAWATA_ROWS_OUT;
+    if (!out) { this.skip(); }
+    const port = Number(process.env.JAWATA_ROWS_PORT ?? 9336);
+    folder = folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-project-rows-'));
+    const fixtures = ['release-states.json', 'closed-startup-missing.json', 'marked-three.json', 'stages-28h-bugfixes.json'];
+    const widths = [300, 350];
+    const required = ['released', 'after 2a', 'waits for you', 'run stops here', 'document missing'];
+    const problems: string[] = [];
+    const words = new Set<string>();
+    const diag: string[] = [];
+    let questions = 0;
+
+    for (const fixture of fixtures) {
+      await vscode.commands.executeCommand('jawataChat.disconnectAgent');
+      await vscode.workspace.getConfiguration('jawataChat').update('agent', {
+        command: process.env.npm_node_execpath || 'node',
+        args: [require.resolve('@jawata/acp-contract/replay'), sessionWithTheRecord(folder, fixture)],
+      }, vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand('jawataChat.connectAgent', 'agent');
+      await vscode.commands.executeCommand('workbench.view.explorer');
+      await vscode.commands.executeCommand('jawataChat.project.focus');
+      await pause(6000);
+
+      let devtools = await Devtools.open(port);
+      try {
+        let project = await pageWhere(devtools, `document.querySelector('.project-view')`);
+        await project.evaluate(UNFOLD_SPRINTS);
+        await pause(500);
+        await project.evaluate(UNFOLD_ROWS);
+        await pause(500);
+        const expected = sprintNamesOf(fixture);
+        const drawn = await project.evaluate(DRAWN_SPRINTS) as string[];
+        if (JSON.stringify([...drawn].sort()) !== JSON.stringify([...expected].sort())) {
+          devtools.close();
+          await vscode.commands.executeCommand('workbench.action.webview.reloadWebviewAction');
+          await vscode.commands.executeCommand('jawataChat.project.focus');
+          await pause(6000);
+          devtools = await Devtools.open(port);
+          project = await pageWhere(devtools, `document.querySelector('.project-view')`);
+          await project.evaluate(UNFOLD_SPRINTS);
+          await pause(500);
+          await project.evaluate(UNFOLD_ROWS);
+          await pause(500);
+          const again = await project.evaluate(DRAWN_SPRINTS) as string[];
+          if (JSON.stringify([...again].sort()) !== JSON.stringify([...expected].sort())) {
+            problems.push(`${fixture}: the page drew ${again.join(', ')}, not ${expected.join(', ')}`);
+            continue;
+          }
+        }
+        for (const width of widths) {
+          await project.evaluate(setWidth(width));
+          await pause(300);
+          const asked = await project.evaluate(OPEN_RELEASE_QUESTION) as boolean;
+          await pause(300);
+          const m = await project.evaluate(MEASURE) as Measure;
+          if (asked) { questions += 1; }
+          m.words.forEach(w => words.add(w));
+          diag.push(`${fixture} at ${width} px: sprints [${m.sprints.join(', ')}]; release-state ${m.releaseStateDom} in the DOM, ${m.releaseStateDrawn} drawn; document-missing ${m.documentMissingDom} in the DOM, ${m.documentMissingDrawn} drawn; progress-row ${m.progressRows} in the DOM`);
+          for (const cut of m.cut) { problems.push(`${fixture} at ${width} px: ${cut} is cut`); }
+          if (asked && (m.cancelRight < 0 || m.cancelRight > m.rootRight + 0.5)) {
+            problems.push(`${fixture} at ${width} px: the release question's Cancel is not in view (right edge ${m.cancelRight}, page right edge ${m.rootRight})`);
+          }
+          if (m.rootScroll > m.rootClient + 1) { problems.push(`${fixture} at ${width} px: a sideways scrollbar (scroll ${m.rootScroll}, client ${m.rootClient})`); }
+        }
+      } finally { devtools.close(); }
+    }
+
+    const missing = required.filter(text => ![...words].some(w => w.includes(text)));
+    assert.deepStrictEqual(problems, [], problems.join('\n'));
+    assert.deepStrictEqual(missing, [], `the measured texts lack: ${missing.join(', ')}\n${diag.join('\n')}`);
+    assert.ok([...words].some(w => /marked/.test(w)), 'no sprint state word with a count of marked stages was measured');
+    assert.ok(questions > 0, 'no fixture offered the release question to open');
+  });
 });
+
+interface Measure {
+  words: string[];
+  cut: string[];
+  cancelRight: number;
+  rootRight: number;
+  rootScroll: number;
+  rootClient: number;
+  sprints: string[];
+  releaseStateDom: number;
+  releaseStateDrawn: number;
+  documentMissingDom: number;
+  documentMissingDrawn: number;
+  progressRows: number;
+}
+
+/** Sets the width of the page's root, so the page is drawn at the side bar's width. */
+const setWidth = (px: number) => "(() => { const root = document.querySelector('.project-view'); root.style.width = '" + px + "px'; root.style.maxWidth = '" + px + "px'; return true; })()";
+
+/** Opens the release question where the page offers it (the first stage menu that holds Release…); true when it is open. */
+const OPEN_RELEASE_QUESTION = `(() => {
+  if (document.querySelector('[data-role="question"]')) { return true; }
+  for (const more of [...document.querySelectorAll('[data-role="stage-more"]')]) {
+    more.click();
+    const entry = document.querySelector('[data-role="release-entry"]');
+    if (entry) { entry.click(); return true; }
+    more.click();
+  }
+  return false;
+})()`;
+
+/** The names of the sprints the page draws, in order. */
+const DRAWN_SPRINTS = `[...document.querySelectorAll('[data-role="sprint"]')].map(s => s.dataset.sprint)`;
+
+/** Reads each state word, count and sprint line that is drawn, whether it is cut at its own right edge or in its cell, and the Cancel of the open question. */
+const MEASURE = `(() => {
+  const roles = ['sprint-state', 'release-state', 'run-stops-here', 'document-missing', 'mark-state', 'running', 'done-state', 'progress-count', 'bar-count'];
+  const root = document.querySelector('.project-view');
+  const rootRight = root.getBoundingClientRect().right;
+  const cut = [];
+  const words = [];
+  for (const role of roles) {
+    for (const el of [...document.querySelectorAll('[data-role="' + role + '"]')]) {
+      if (el.getClientRects().length === 0) { continue; }
+      const text = el.textContent.trim();
+      words.push(text);
+      if (el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > rootRight + 0.5) { cut.push(role + ' "' + text + '"'); }
+    }
+  }
+  const question = document.querySelector('[data-role="question"]');
+  const cancel = question ? [...question.querySelectorAll('button')].find(b => b.textContent.trim() === 'Cancel') : null;
+  const drawnOf = (role) => [...document.querySelectorAll('[data-role="' + role + '"]')].filter(el => el.getClientRects().length > 0).length;
+  const domOf = (role) => document.querySelectorAll('[data-role="' + role + '"]').length;
+  const sprints = [...document.querySelectorAll('[data-role="sprint"]')].map(s => s.dataset.sprint);
+  return { words, cut, cancelRight: cancel ? cancel.getBoundingClientRect().right : -1, rootRight, rootScroll: root.scrollWidth, rootClient: root.clientWidth, sprints, releaseStateDom: domOf('release-state'), releaseStateDrawn: drawnOf('release-state'), documentMissingDom: domOf('document-missing'), documentMissingDrawn: drawnOf('document-missing'), progressRows: domOf('progress-row') };
+})()`;

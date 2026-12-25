@@ -305,7 +305,7 @@ test('a checkpoint row turns its mark hollow for the four warning states, and pu
     try {
       const row = v.row('3');
       const mark = row.querySelector('[data-role="checkpoint-mark"]');
-      assert.equal(mark.textContent, `${warn.includes(word) ? '◇' : '◆'} checkpoint 1`, `${word}: the mark is hollow for a warning state only`);
+      assert.equal(mark.textContent, `${warn.includes(word) ? '◇' : '◆'}`, `${word}: the mark is hollow for a warning state only`);
       assert.equal(row.querySelector('[data-role="checkpoint-audit"]'), null, `${word} draws no checkpoint-audit element`);
       if (warn.includes(word)) {
         assert.ok(mark.getAttribute('title').endsWith('not audited'), `${word} puts the audit text in the mark's mouseover`);

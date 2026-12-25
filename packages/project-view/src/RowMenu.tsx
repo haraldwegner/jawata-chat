@@ -58,7 +58,7 @@ export function RowMenu(props: {
           style={{
             position: 'absolute', top: '100%', right: 0, zIndex: 10, display: 'flex', flexDirection: 'column',
             minWidth: '16em', whiteSpace: 'nowrap', padding: '0.25em 0',
-            background: 'var(--vscode-menu-background, #252526)', border: '1px solid var(--vscode-menu-border, #454545)',
+            background: 'var(--jc-raised, #252526)', border: '1px solid var(--jc-edge, #454545)',
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
           }}
         >

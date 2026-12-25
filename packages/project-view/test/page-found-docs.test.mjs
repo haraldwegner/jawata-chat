@@ -53,7 +53,7 @@ test('the progress of a found sprint reads passed of entered steps (P19)', async
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="found-sprint"]');
-    const spans = (row) => [...row.querySelectorAll(':scope > span')].map(s => s.textContent);
+    const spans = (row) => [...row.querySelectorAll(':scope > div > span')].map(s => s.textContent);
     assert.ok(spans(rows[0]).includes('1 of 4 steps'), `28k reads "1 of 4 steps": ${spans(rows[0]).join(' | ')}`);
     assert.ok(spans(rows[1]).includes('0 of 0 steps'), `28l reads "0 of 0 steps": ${spans(rows[1]).join(' | ')}`);
   } finally { v.dispose(); }

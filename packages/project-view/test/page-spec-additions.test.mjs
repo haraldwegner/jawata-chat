@@ -59,6 +59,16 @@ const rowOf = (v, step) => v.$(`[data-role="phase"][data-phase="${step}"]`);
 const ONE_TITLE = '1 addition was made to the raw document after the spec was signed off.';
 const FIVE_TITLE = '5 additions were made to the raw document after the spec was signed off.';
 
+test('(f) the deliverables-fixes-additions record draws 3 additions on its SPEC row, and no other row carries it', async () => {
+  const v = await drawWith(fixture('deliverables-fixes-additions.json'));
+  try {
+    const span = rowOf(v, 'SPEC')?.querySelector('[data-role="spec-additions"]');
+    assert.ok(span, 'the SPEC row holds a spec-additions span');
+    assert.equal(span.textContent, '3 additions', 'the span reads 3 additions');
+    assert.equal(v.$$('[data-role="spec-additions"]').length, 1, 'the span is drawn once on the page');
+  } finally { v.dispose(); }
+});
+
 test('(a) a sprint with 5 additions draws on its SPEC row a spec-additions span reading "5 additions" with the plural title, after the state word', async () => {
   const v = await drawWith(withSteps(5));
   try {

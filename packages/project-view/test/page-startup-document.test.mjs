@@ -51,6 +51,16 @@ async function drawWith(snapshot, props = {}) {
   };
 }
 
+test('the closed-startup-missing record draws one start-up document row for the document sprint 28n was cut from, reading cut into 1 sprint', async () => {
+  const v = await drawWith(fixture('closed-startup-missing.json'));
+  try {
+    const rows = v.$$('[data-role="startup-document"]');
+    assert.equal(rows.length, 1, 'one start-up document row is drawn');
+    assert.equal(rows[0].dataset.path, '/plans/startup-28n.md', 'the row is the document 28n was cut from');
+    assert.equal(rows[0].querySelector('[data-role="startup-cut"]').textContent, 'cut into 1 sprint', 'the count reads cut into 1 sprint');
+  } finally { v.dispose(); }
+});
+
 test('(1) three sprints cut from plans/start-up.md draw one startup-document reading "Start-up document" and "cut into 3 sprints"', async () => {
   const v = await drawWith(snapshotWith([
     sprintOf('28a', 'plans/start-up.md'), sprintOf('28b', 'plans/start-up.md'), sprintOf('28c', 'plans/start-up.md'),

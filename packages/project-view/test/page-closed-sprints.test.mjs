@@ -48,6 +48,22 @@ async function drawWith(snapshot, props = {}) {
   };
 }
 
+test('the closed-startup-missing record folds its closed sprint 28c under one Closed (1) line, and unfolding it shows 28c', async () => {
+  const v = await drawWith(fixture('closed-startup-missing.json'));
+  try {
+    const fold = v.$('button[data-role="fold-closed"]');
+    assert.ok(fold, 'the Closed line is drawn');
+    assert.equal(fold.textContent, '▸ Closed (1)', 'the folded line reads Closed (1)');
+    const list = v.$('ul[data-role="closed-sprints"]');
+    assert.equal(list.hidden, true, 'the list of closed sprints is folded');
+    await act(async () => { fold.click(); });
+    assert.equal(v.$('button[data-role="fold-closed"]').textContent, '▾ Closed (1)', 'unfolded, the line reads Closed (1) with the open mark');
+    assert.equal(v.$('ul[data-role="closed-sprints"]').hidden, false, 'the list of closed sprints is unfolded');
+    assert.equal(v.$$('li[data-role="closed-sprint"][data-sprint="28c"]').length, 1, 'the closed sprint 28c is listed');
+    assert.equal(v.$$('li[data-role="closed-sprint"][data-sprint="28n"]').length, 0, 'the open sprint 28n is not listed as closed');
+  } finally { v.dispose(); }
+});
+
 test('M19 (1): two open and three closed sprints draw two sprint sections, one folded Closed (3) line, and no closed name in a sprint section', async () => {
   const snapshot = structuredClone(fixture('marked-two.json'));
   const open = snapshot.sprints[0];

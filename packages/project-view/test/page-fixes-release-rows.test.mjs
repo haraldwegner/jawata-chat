@@ -38,6 +38,31 @@ async function drawWith(snapshot) {
   };
 }
 
+test('the deliverables-fixes-additions record draws its fixes row with a bar, the count 3 of 4 and 75%', async () => {
+  const page = await drawWith(fixture('deliverables-fixes-additions.json'));
+  try {
+    const fixes = page.$$('[data-role="progress-row"][data-row="fixes"]');
+    assert.equal(fixes.length, 1, 'exactly one fixes row');
+    assert.ok(fixes[0].querySelector('[data-role="progress-bar"]') !== null, 'the fixes row draws its bar');
+    assert.equal(fixes[0].querySelector('[data-role="progress-count"]')?.textContent, '3 of 4', 'the fixes row counts 3 of 4');
+    assert.equal(fixes[0].querySelector('[data-role="progress-percent"]')?.textContent, '75%', 'the fixes row shows 75%');
+  } finally {
+    page.dispose();
+  }
+});
+
+test('the closed-startup-missing record draws its release row with a bar and the count 0 of 1', async () => {
+  const page = await drawWith(fixture('closed-startup-missing.json'));
+  try {
+    const release = page.$$('[data-role="progress-row"][data-row="release"]');
+    assert.equal(release.length, 1, 'exactly one release row');
+    assert.ok(release[0].querySelector('[data-role="progress-bar"]') !== null, 'the release row draws its bar');
+    assert.equal(release[0].querySelector('[data-role="progress-count"]')?.textContent, '0 of 1', 'the release row counts 0 of 1');
+  } finally {
+    page.dispose();
+  }
+});
+
 test('a fixes row and a release row draw one each, in the engine order, the release after the deliverables, each with its count', async () => {
   const snapshot = structuredClone(fixture('stages-28h-bugfixes.json'));
   snapshot.sprints[0].progress = [

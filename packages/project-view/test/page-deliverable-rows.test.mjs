@@ -69,6 +69,23 @@ test('two deliverable rows draw two progress-rows, each with its name, its drawn
   }
 });
 
+test('the deliverables-fixes-additions record draws alpha and beta as rows, each with a bar, its count and its percent', async () => {
+  const page = await drawWith(fixture('deliverables-fixes-additions.json'));
+  try {
+    const alpha = page.$('[data-role="progress-row"][data-name="alpha"]');
+    const beta = page.$('[data-role="progress-row"][data-name="beta"]');
+    assert.ok(alpha && beta, 'the alpha and beta rows are drawn');
+    assert.ok(alpha.querySelector('[data-role="progress-bar"]') !== null, 'alpha draws its bar');
+    assert.equal(alpha.querySelector('[data-role="progress-count"]')?.textContent, '5 of 8', 'alpha counts 5 of 8');
+    assert.equal(alpha.querySelector('[data-role="progress-percent"]')?.textContent, '62%', 'alpha shows 62%');
+    assert.ok(beta.querySelector('[data-role="progress-bar"]') !== null, 'beta draws its bar');
+    assert.equal(beta.querySelector('[data-role="progress-count"]')?.textContent, '2 of 6', 'beta counts 2 of 6');
+    assert.equal(beta.querySelector('[data-role="progress-percent"]')?.textContent, '33%', 'beta shows 33%');
+  } finally {
+    page.dispose();
+  }
+});
+
 test('a row whose percent is null draws no percentage', async () => {
   const page = await drawWith(snapshotWithRows(ROWS));
   try {

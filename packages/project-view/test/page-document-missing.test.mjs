@@ -100,6 +100,16 @@ test('with the documentMissing field absent on every phase (format 2 requires it
   } finally { v.unmount(); }
 });
 
+test('the closed-startup-missing record draws the missing-document mark on the SPEC row of sprint 28n and on no other row', async () => {
+  const v = await mount(fixture('closed-startup-missing.json'));
+  try {
+    const marks = v.marks();
+    assert.equal(marks.length, 1, 'exactly one mark on the page');
+    assert.equal(marks[0].closest('li[data-phase]').getAttribute('data-phase'), 'SPEC', 'the mark is inside the SPEC row');
+    assert.equal(marks[0].textContent, 'document missing', 'the text is the exact words');
+  } finally { v.unmount(); }
+});
+
 test('the mark is drawn for a row whose documentMissing is true also when its document is the empty string', async () => {
   const v = await mount(withMissing(phase => phase === 'SPEC', (phase, document) => (phase === 'SPEC' ? '' : document)));
   try {

@@ -74,11 +74,11 @@ test('a fixes row and a release row draw one each, in the engine order, the rele
   try {
     const rows = page.$$('[data-role="progress-row"]');
     assert.equal(rows.length, 3, 'three progress rows are drawn');
-    assert.deepEqual(rows.map(r => r.getAttribute('data-row')), ['deliverable', 'fixes', 'release'], 'one row each, in the engine order');
+    assert.deepEqual(rows.map(r => r.getAttribute('data-row')), ['release', 'deliverable', 'fixes'], 'the release row stands in the stage list before the progress list; the others stand in engine order');
     assert.equal(page.$$('[data-role="progress-row"][data-row="fixes"]').length, 1, 'exactly one fixes row');
     assert.equal(page.$$('[data-role="progress-row"][data-row="release"]').length, 1, 'exactly one release row');
-    assert.equal(rows[1].querySelector('[data-role="progress-count"]')?.textContent, '1 of 3', 'the fixes row counts 1 of 3');
-    assert.equal(rows[2].querySelector('[data-role="progress-count"]')?.textContent, '0 of 2', 'the release row counts 0 of 2');
+    assert.equal(rows[2].querySelector('[data-role="progress-count"]')?.textContent, '1 of 3', 'the fixes row counts 1 of 3');
+    assert.equal(rows[0].querySelector('[data-role="progress-count"]')?.textContent, '0 of 2', 'the release row counts 0 of 2');
   } finally {
     page.dispose();
   }

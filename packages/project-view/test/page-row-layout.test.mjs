@@ -140,9 +140,9 @@ test('the release question is drawn on its own line under the release row, and i
   const q = v.$('[data-role="question"]');
   const relState = v.$('[data-role="release-state"]');
   assert.ok(relState, 'the release row draws no release state');
-  // the release row's flex line: the display:flex element of the row that holds its fold button
-  const line = [...relState.closest('li').querySelectorAll('[style*="display: flex"]')].find(d => d.querySelector('[data-role="fold-row"]') !== null);
-  assert.ok(line, 'the release row has no flex line with its fold button');
+  // the release row's flex line: the display:flex element of the row that holds its state word (a release row has no fold button, T2b)
+  const line = [...relState.closest('li').querySelectorAll('[style*="display: flex"]')].find(d => d.querySelector('[data-role="release-state"]') !== null);
+  assert.ok(line, 'the release row has no flex line with its state word');
   assert.ok(!line.contains(q), 'the question is drawn inside the release row\'s flex line');
   let wraps = false;
   for (let el = q; el && el.tagName !== 'LI'; el = el.parentElement) {

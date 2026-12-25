@@ -57,14 +57,14 @@ async function drawWith(snapshot, props = {}) {
 }
 
 const sprintOf = (v, index = 0) => v.$$('[data-role="sprint"]')[index];
-const ROWS = '[data-role="progress"] [data-role="progress-row"]';
+const ROWS = '[data-role="stages-list"] [data-role="progress-row"], [data-role="progress"] [data-role="progress-row"]';
 
-test('the sprint draws one progress row per row in the engine\'s order, the fixes row below both deliverables and the release last, each with its name', async () => {
+test('the sprint draws one progress row per row in the engine\'s order, the release first in the stage list and the fixes row below both deliverables, each with its name', async () => {
   const v = await drawWith(withRows());
   try {
     const rows = [...sprintOf(v).querySelectorAll(ROWS)];
-    assert.deepEqual(rows.map(r => r.getAttribute('data-row')), ['deliverable', 'deliverable', 'fixes', 'release']);
-    assert.deepEqual(rows.map(r => r.querySelector('[data-role="progress-name"]').textContent), ['The page', 'The engine', 'Fixes', 'Release']);
+    assert.deepEqual(rows.map(r => r.getAttribute('data-row')), ['release', 'deliverable', 'deliverable', 'fixes']);
+    assert.deepEqual(rows.map(r => r.querySelector('[data-role="progress-name"]').textContent), ['Release', 'The page', 'The engine', 'Fixes']);
   } finally { v.dispose(); }
 });
 
@@ -73,10 +73,10 @@ test('each row holds one progress bar with the passed and total steps, the count
   try {
     const rows = [...sprintOf(v).querySelectorAll(ROWS)];
     const expected = [
+      { now: '0', max: '1', title: '0 of 1 steps passed', width: '0%' },
       { now: '6', max: '10', title: '6 of 10 steps passed', width: '60%' },
       { now: '2', max: '8', title: '2 of 8 steps passed', width: '25%' },
       { now: '1', max: '2', title: '1 of 2 steps passed', width: '50%' },
-      { now: '0', max: '1', title: '0 of 1 steps passed', width: '0%' },
     ];
     assert.equal(rows.length, 4);
     rows.forEach((r, i) => {
@@ -99,7 +99,7 @@ test('the percentage text of each row is the engine\'s percent with a percent si
   const v = await drawWith(withRows());
   try {
     const rows = [...sprintOf(v).querySelectorAll(ROWS)];
-    assert.deepEqual(rows.map(r => r.querySelector('[data-role="progress-percent"]')?.textContent), ['60%', '25%', '50%', '0%']);
+    assert.deepEqual(rows.map(r => r.querySelector('[data-role="progress-percent"]')?.textContent), ['0%', '60%', '25%', '50%']);
   } finally { v.dispose(); }
 });
 

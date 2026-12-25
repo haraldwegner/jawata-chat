@@ -310,6 +310,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         // the folds of this sprint: the sprint, its phases and its stages; the stages no phase of the sprint names sit under the sprint
         const sprintKey = `fold/${sprint.name}`;
         const sprintFolded = folded.has(sprintKey);
+        // the stages fold of this sprint: its stage list (T2b)
+        const stagesKey = `fold/${sprint.name}/stages`;
+        const stagesFolded = folded.has(stagesKey);
         const hasShape = sprint.stages.length > 0 || sprint.phases.length > 0 || sprint.deliverables.length > 0;
         const stagesSorted = [...sprint.stages].sort((a, b) => a.order - b.order);
         // the state words of the head: the stage that runs, the count of marked stages, a release that waits (T6e)
@@ -321,14 +324,17 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           markedCount > 0 ? `${markedCount} marked` : null,
           waitRelease ? `release R${waitRelease.stage} waits` : null,
         ].filter(Boolean).join(' · ');
-        // the stages no progress row names: drawn in the loose list, never hidden (T4b)
-        // the unplaced progress row is not drawn (ruling 15): its stages stand in the loose list (T2d)
+        // the unplaced progress row is not drawn (ruling 15): its stages stand in the stage list (T2d)
         const drawnProgress = (sprint.progress ?? []).filter(r => r.row !== 'unplaced');
-        const namedStages = new Set(drawnProgress.flatMap(r => r.stages));
         // a stage named by several rows is drawn under the first of them only, so its row and its menu appear once (T4b)
         const firstRow = new Map<string, number>();
-        drawnProgress.forEach((r, idx) => r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }));
-        const looseStages = stagesSorted.filter(s => !namedStages.has(s.id));
+        drawnProgress.forEach((r, idx) => { if (r.row !== 'release') { r.stages.forEach(id => { if (!firstRow.has(id)) { firstRow.set(id, idx); } }); } });
+        // the stages a non-release row names stay in that row; the others stand in the stage list in plan order (T2b)
+        const nonReleaseNamed = new Set(drawnProgress.filter(r => r.row !== 'release').flatMap(r => r.stages));
+        const listStages = stagesSorted.filter(s => !nonReleaseNamed.has(s.id));
+        const releaseIndexed = drawnProgress.map((r, i) => ({ r, i })).filter(x => x.r.row === 'release');
+        // the index in the stage list of the last listed stage a release names; -1 when it names none in the list
+        const anchorOf = (r: (typeof drawnProgress)[number]) => listStages.reduce((last, s, idx) => (r.stages.includes(s.id) ? idx : last), -1);
         const sprintSpec = sprint.documentSteps.find(r => r.documentStep === 'SPEC')?.document ?? '';
         const ownPlan = sprint.documentSteps.find(r => r.documentStep === 'PLAN')?.document ?? '';
         const firstPhasePlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
@@ -392,9 +398,6 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             </div>
             {!sprintFolded && (sprint.otherHeadings ?? 0) > 0 && (
               <p data-role="other-headings" title={otherHeadingsWords(sprint.otherHeadings ?? 0).title}>{otherHeadingsWords(sprint.otherHeadings ?? 0).text}</p>
-            )}
-            {!sprintFolded && sprint.stagesDone !== undefined && sprint.stagesTotal !== undefined && sprint.stagesTotal > 0 && (
-              <p data-role="stages-count"><span data-role="stages-count-name">Stages</span>{' '}<span data-role="stages-count-figure" title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span></p>
             )}
             {/* the document rows stand between the sprint line and the stages (ruling 15, T2d); a folded sprint draws only its own line (ruling 35) */}
             {!sprintFolded && <ul data-role="phases" style={LIST_STYLE}>
@@ -460,9 +463,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 );
               })}
             </ul>}
-            {!sprintFolded && drawnProgress.length > 0 && (
-              <ul data-role="progress" style={LIST_STYLE}>
-                {drawnProgress.map((row, i) => {
+            {(() => {
+            // one progress row, drawn flat for a release (no fold, no stage list) and folded for the others (T2b)
+            const progressLi = (row: (typeof drawnProgress)[number], i: number) => {
                   const rowKey = `fold/${sprint.name}/row/${row.row}/${row.name}`;
                   const rowOpen = openRows.has(rowKey);
                   const rowStages = stagesSorted.filter(s => firstRow.get(s.id) === i);
@@ -475,7 +478,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   <li key={`${row.row}/${row.name}/${i}`} data-role="progress-row" data-row={row.row} data-name={row.name}
                     onContextMenu={row.row === 'release' ? (e => { e.preventDefault(); setOpenMenu(relKey); }) : undefined}>
                     <div style={ROW_LINE}>
-                    <button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)} style={FOLD_CELL}>{rowOpen ? '▾' : '▸'}</button>{' '}
+                    {row.row !== 'release' && <><button type="button" data-role="fold-row" aria-expanded={rowOpen} onClick={() => toggleRow(rowKey)} style={FOLD_CELL}>{rowOpen ? '▾' : '▸'}</button>{' '}</>}
                     <span data-role="progress-name" style={NAME_CELL} title={row.name}>{row.name}</span>{' '}
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
@@ -509,14 +512,34 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     )}
                     </div>
                     {row.row === 'release' && <Ask where={relKey} asks={asks} />}
-                    <ol data-role="row-stages" hidden={!rowOpen} style={LIST_STYLE}>{rowStages.map(stageRow)}</ol>
+                    {row.row !== 'release' && <ol data-role="row-stages" hidden={!rowOpen} style={LIST_STYLE}>{rowStages.map(stageRow)}</ol>}
                   </li>
                   );
-                })}
-              </ul>
-            )}
+            };
+            return (
+              <>
+                {!sprintFolded && sprint.stagesDone !== undefined && sprint.stagesTotal !== undefined && sprint.stagesTotal > 0 && (
+                  <div data-role="stages-count" style={ROW_LINE}>
+                    <button type="button" data-role="fold-stages" aria-expanded={!stagesFolded} onClick={() => toggleFold(stagesKey)} style={FOLD_CELL}>{stagesFolded ? '▸' : '▾'}</button>{' '}
+                    <span data-role="stages-count-name" style={NAME_CELL}>Stages</span>{' '}
+                    <span data-role="stages-count-figure" style={COUNT_CELL} title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span>
+                  </div>
+                )}
+                {!sprintFolded && !stagesFolded && !closed && (
+                  <ol data-role="stages-list" style={LIST_STYLE}>
+                    {listStages.flatMap((s, idx) => [stageRow(s), ...releaseIndexed.filter(x => anchorOf(x.r) === idx).map(x => progressLi(x.r, x.i))])}
+                    {releaseIndexed.filter(x => anchorOf(x.r) === -1).map(x => progressLi(x.r, x.i))}
+                  </ol>
+                )}
+                {!sprintFolded && drawnProgress.some(r => r.row !== 'release') && (
+                  <ul data-role="progress" style={LIST_STYLE}>
+                    {drawnProgress.map((row, i) => (row.row === 'release' ? null : progressLi(row, i)))}
+                  </ul>
+                )}
+              </>
+            );
+            })()}
             {!sprintFolded && unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
-            {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages" style={LIST_STYLE}>{looseStages.map(stageRow)}</ol>}
           </section>
         );
       })}
@@ -797,7 +820,7 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         </span>
       </span>{' '}
       <span data-role="bar-count" style={COUNT_CELL}>{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
-      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}{' '}
+      <span style={{ flex: 'none', display: 'inline-block', width: '1.2em', textAlign: 'center' }}>{stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}</span>{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
         {planPath !== '' && (
           <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."

@@ -68,7 +68,7 @@ test('each progress row draws a fold button, folded at the start, and a row-stag
   const v = await drawWith(withRows());
   try {
     const rows = [...v.$$(ROWS)];
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 3);
     rows.forEach((r, i) => {
       const fold = r.querySelector('[data-role="fold-row"]');
       assert.ok(fold, `row ${EXPECTED[i].name} draws a fold-row button`);

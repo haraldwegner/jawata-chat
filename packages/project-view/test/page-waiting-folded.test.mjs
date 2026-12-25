@@ -124,10 +124,10 @@ test('(4b) a click on a release waiting row for stage 2a opens its folded progre
   proto.scrollIntoView = function () { calls.push(this); };
   const v = await drawWith(withWaiting([releaseRow]));
   try {
-    const stagesList = v.$('[data-role="row-stages"]');
-    assert.equal(stagesList.hidden, true, 'the progress row starts folded');
+    const releaseRowEl = v.$('[data-role="progress-row"][data-row="release"]');
+    assert.equal(releaseRowEl.querySelector('[data-role="row-stages"]') === null, true, 'the release row holds no row-stages list');
     await v.click(v.$('[data-role="waiting-row"]'));
-    assert.equal(v.$('[data-role="row-stages"]').hidden, false, 'the progress row opens');
+    assert.equal(v.$('[data-role="stages-list"] [data-role="stage-row"][data-stage-id="2a"]') !== null, true, 'stage 2a is drawn in the stage list, not behind a fold');
     assert.equal(calls.length, 1, 'scrollIntoView is called once');
     assert.equal(calls[0].getAttribute('data-stage-id'), '2a', 'it is called on the stage row 2a');
   } finally {

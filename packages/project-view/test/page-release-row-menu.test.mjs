@@ -174,8 +174,8 @@ test('(5b) with an empty PLAN document there is no open-in-the-plan entry', asyn
 test('(6) a right click on a stage row inside the release row opens that stage menu and not the release menu', async () => {
   const v = await drawWith(snap({ binds: BOUND }));
   try {
-    const stageRow = releaseLi(v).querySelector('[data-role="stage-row"]');
-    assert.ok(stageRow, 'the release row draws its stage 2a');
+    const stageRow = v.$('[data-role="stages-list"] [data-role="stage-row"][data-stage-id="2a"]');
+    assert.ok(stageRow, 'the stages-list draws stage 2a (a release row holds no stage row, T2b)');
     v.rightClick(stageRow);
     assert.equal(v.$$('[data-role="stage-menu"]').length, 1, 'the stage menu opens');
     assert.ok(v.$('[data-role="release-menu"]') === null, 'the release menu does not open');

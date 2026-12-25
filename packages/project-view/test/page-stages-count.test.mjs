@@ -64,7 +64,7 @@ test('(1) a sprint with stagesDone 3 and stagesTotal 8 draws one stages-count "S
   try {
     const counts = v.$$('[data-role="stages-count"]');
     assert.equal(counts.length, 1, 'the sprint draws exactly one stages-count');
-    assert.equal(counts[0].textContent, 'Stages 3 of 8', 'the stages-count reads "Stages 3 of 8"');
+    assert.equal(counts[0].textContent, '▾ Stages 3 of 8', 'the stages-count row reads its fold glyph, then "Stages 3 of 8" (T2b: the row has a fold button)');
     const figure = v.$('[data-role="stages-count-figure"]');
     assert.ok(figure, 'the stages-count holds a stages-count-figure');
     assert.equal(figure.textContent, '3 of 8', 'the figure reads "3 of 8"');

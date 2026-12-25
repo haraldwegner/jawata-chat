@@ -54,8 +54,8 @@ async function drawWith(snapshot, props = {}) {
 }
 
 const STAGE = '[data-role="stage-row"]';
-const LOOSE = '[data-role="loose-stages"]';
-const ROW_OF = { '1': 'The page', '1a': 'The page', '1b': 'The engine', '2a': 'Fixes', '2b': 'Release' };
+const LOOSE = '[data-role="stages-list"]';
+const ROW_OF = { '1': 'The page', '1a': 'The page', '1b': 'The engine', '2a': 'Fixes' };
 
 test('every stage row of the sprint is drawn exactly once, and a stage a row names sits under that row\'s progress row', async () => {
   const snapshot = withRows();

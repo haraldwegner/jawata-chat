@@ -29,6 +29,20 @@ export interface SeatsState {
   readonly errors: readonly string[];
   /** The rules the stored workflow broke; the engine uses its default tree in their place. */
   readonly refusals: readonly string[];
+  /** The saved configurations of the seats, by name; optional so an answer without them still types. */
+  readonly configurations?: readonly string[];
+  /** The name of the configuration in use, or null when none is. */
+  readonly current?: string | null;
+  /** Whether the seats differ from the stored configuration. */
+  readonly changed?: boolean;
+}
+
+/**
+ * Whether the Connect button is offered for a brain: it must be installed and not logged in (the studio's rule, seatBrainChoice.ts line 25).
+ * A brain that is not installed, a brain logged in, and one whose login is unknown are not offered it.
+ */
+export function canConnect(brain: BrainStatus): boolean {
+  return brain.installed && brain.login === 'notLoggedIn';
 }
 
 /** One agent program as this machine has it. */

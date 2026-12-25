@@ -48,6 +48,8 @@ export function Workflow({ port, handle }: ScreenProps): ReactElement {
     setActionError('');
     try {
       setState(await port.seatChange(row.name, proposed) as unknown as WorkflowState);
+      // after every successful change the seats are deployed, as the studio's Workflow asks; a failed deploy keeps the chart the host answered
+      await port.deploySeats();
     } catch (error) {
       // the engine's reasons for a placement that would break the tree; nothing was held and the chart stays as it was
       setActionError(message(error));

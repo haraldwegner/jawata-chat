@@ -1,11 +1,13 @@
 import { mount } from 'svelte';
 import { App, setHost } from '@jawata/studio-screens';
+import { mountScreen } from '@jawata/screens';
 import { PORT_CALLS } from '@jawata/screens-port';
 import type { Json, ScreensPort } from '@jawata/screens-port';
 
 /**
  * The screens page in a VS Code webview: the Svelte App from `@jawata/studio-screens`, talking to the extension through the webview's message passing.
  * Built as its own bundle (dist/screens-webview.js). This is the only place that knows it is a VS Code webview.
+ * Four tabs (memory, field as Reporting, seats, workflow) are drawn by the React copy from `@jawata/screens`; dashboard, settings and help stay Svelte.
  *
  * Messages out (page to extension): { type: 'call', id, name, args }, { type: 'subscribe', id, event },
  * { type: 'unsubscribe', event }, { type: 'openFolders', id, options }.
@@ -80,4 +82,15 @@ window.addEventListener('message', event => {
 
 setHost(host as unknown as Parameters<typeof setHost>[0]);
 root.classList.add('vscode-screens');
-mount(App, { target: root });
+// one action per tab the React copy draws: it mounts that screen in the node the App gives, and unmounts it when the tab closes
+const screenAction = (name: string) => (node: HTMLElement) => {
+  const handle = mountScreen(node, host.port, name);
+  return { destroy: () => handle.unmount() };
+};
+const hostScreens = {
+  memory: screenAction('memory'),
+  field: screenAction('reporting'),
+  seats: screenAction('seats'),
+  workflow: screenAction('workflow'),
+};
+mount(App, { target: root, props: { hostScreens } });

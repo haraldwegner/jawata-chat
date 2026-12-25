@@ -4,6 +4,8 @@ import type { ScreensPort } from '@jawata/screens-port';
 export interface ScreenHandle {
   /** Asks the screen to read again now, as its timer does. */
   refresh(): Promise<void>;
+  /** Ends the screen: its React root is unmounted, its timers stop, and its element is emptied. Calling it again does nothing. */
+  unmount(): void;
 }
 
 /** What every screen is given. */

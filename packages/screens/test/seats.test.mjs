@@ -105,6 +105,7 @@ function fakeHost({ probeOk = true, refuse = '' } = {}) {
   return {
     asked,
     theme: () => 'light',
+    deploySeats: async () => { asked.push('deploySeats'); return null; },
     seatsView: async () => ({ seats: rows, errors: [], refusals: [] }),
     brainsStatus: async () => [brain('claude-code'), brain('codex')],
     conversationBrains: async () => [chat('claude-code'), chat('codex', { ready: false, install: 'npm install -g @zed-industries/codex-acp' })],
@@ -250,6 +251,7 @@ test('the chart opens locked, unlocking lets a role change, and a refused move s
     theme: () => 'light',
     workflowView: async () => ({ rows: tree, errors: [], refusals: [] }),
     seatChange: async (name, change) => { asked.push(`${name}:${JSON.stringify(change)}`); if (refuse) { throw new Error(refuse); } return { rows: tree, errors: [], refusals: [] }; },
+    deploySeats: async () => null,
   };
   mountScreen(root, host, 'workflow');
   await until(() => root.querySelector('.wf-box'), 'the chart');

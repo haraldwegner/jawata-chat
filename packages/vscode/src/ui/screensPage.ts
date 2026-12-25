@@ -12,7 +12,7 @@
 export function screensPageHtml({ scriptUri, cspSource, nonce, theme }: { scriptUri: string; cspSource: string; nonce: string; theme: string }): string {
   const policy = [`default-src 'none'`, `style-src ${cspSource} 'unsafe-inline'`, `script-src 'nonce-${nonce}'`].join('; ');
   // The five names are the ones HOST_VARIABLES lists in @jawata/screens-port; the mapping from the editor's variables is the chief
-  // engineer's choice of S7 e2b-1. The page reads these names only, so a change of the editor's variables is one change here.
+  // engineer's choice of S7 e2b-1. The page reads these names only, so a change of the editor's variables is one change here. The rule also names :root[data-theme], because the screens' own dark values sit under that selector and win over a bare :root.
   const hostVariables = [
     '--screen-background: var(--vscode-editor-background)',
     '--screen-foreground: var(--vscode-foreground)',
@@ -23,7 +23,7 @@ export function screensPageHtml({ scriptUri, cspSource, nonce, theme }: { script
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
-    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Screens</title><style>${theme}\n:root { ${hostVariables.join('; ')}; }</style></head>`,
+    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Screens</title><style>${theme}\n:root, :root[data-theme] { ${hostVariables.join('; ')}; }</style></head>`,
     `<body><div id="root"></div><script nonce="${nonce}" src="${scriptUri}"></script></body>`,
     '</html>',
   ].join('\n');

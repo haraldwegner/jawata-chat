@@ -33,6 +33,13 @@
   const SPLITTER_WIDTH = 12;
 
   let currentView: "dashboard" | "memory" | "field" | "seats" | "workflow" | "settings" | "help" = "dashboard";
+  /** The seam of a host that shows its own copy of a tab: a host passes a function per tab it draws itself. The studio app passes none,
+   * so every tab keeps its Svelte copy. */
+  export let hostScreens: Partial<Record<"memory" | "field" | "seats" | "workflow", (node: HTMLElement) => void | { destroy?: () => void }>> = {};
+  function hostMount(node: HTMLElement, name: "memory" | "field" | "seats" | "workflow") {
+    const action = hostScreens[name];
+    return action ? action(node) : undefined;
+  }
   /** Sprint 10 v0.10.4: which workspace the Register Project / Import
    * forms add to. Owned at App.svelte so the Workspaces card and the
    * forms stay in sync. Defaults to the first existing workspace if
@@ -662,6 +669,10 @@
         </section>
       {/if}
     </section>
+  {:else if currentView === 'memory' && hostScreens.memory}
+    <section class="dashboard-main">
+      <div use:hostMount={'memory'}></div>
+    </section>
   {:else if currentView === 'memory'}
     <section class="dashboard-main">
       {#if $appStore.settings}
@@ -677,11 +688,19 @@
         </section>
       {/if}
     </section>
+  {:else if currentView === 'field' && hostScreens.field}
+    <section class="dashboard-main">
+      <div use:hostMount={'field'}></div>
+    </section>
   {:else if currentView === 'field'}
     <!-- Sprint 28b (D2/D10): the field view. Passive — it renders the local
          recording and carries the /report tile's two switches. -->
     <section class="dashboard-main">
       <FieldView disabled={$appStore.isBusy} />
+    </section>
+  {:else if currentView === 'seats' && hostScreens.seats}
+    <section class="dashboard-main">
+      <div use:hostMount={'seats'}></div>
     </section>
   {:else if currentView === 'seats'}
     <!-- Sprint 28g (D19/D20): the seats view. A change is written by the view, then the SEAT
@@ -692,6 +711,10 @@
         disabled={$appStore.isBusy || $appStore.deployBusy}
         on:changed={() => appStore.deploySeats()}
       />
+    </section>
+  {:else if currentView === 'workflow' && hostScreens.workflow}
+    <section class="dashboard-main">
+      <div use:hostMount={'workflow'}></div>
     </section>
   {:else if currentView === 'workflow'}
     <!-- Sprint 28h, S18a (D51): who hires whom. Written like a seat setting, then the seat part of

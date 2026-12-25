@@ -22,12 +22,33 @@ const SCREENS: ReadonlyMap<string, FunctionComponent<ScreenProps>> = new Map([
  * @returns what the host can ask of it
  */
 export function mountScreen(element: Element, port: ScreensPort, name: string): ScreenHandle {
-  const style = document.createElement('style');
-  style.textContent = SCREENS_CSS;
-  document.head.appendChild(style);
+  ensureStyle();
   document.documentElement.dataset.theme = port.theme();
-  const handle: ScreenHandle = { refresh: () => Promise.resolve() };
+  const handle: ScreenHandle = { refresh: () => Promise.resolve(), unmount: () => undefined };
   const Screen = SCREENS.get(name);
-  createRoot(element).render(Screen ? <Screen port={port} handle={handle} /> : <p className="screen-error">jawata has no screen named {name}.</p>);
+  const root = createRoot(element);
+  root.render(Screen ? <Screen port={port} handle={handle} /> : <p className="screen-error">jawata has no screen named {name}.</p>);
+  let mounted = true;
+  handle.unmount = (): void => {
+    if (!mounted) { return; }
+    mounted = false;
+    root.unmount();
+    element.replaceChildren();
+  };
   return handle;
+}
+
+/** The attribute that marks the screens' own style, so a second mount in the same document finds it and adds none. */
+const STYLE_MARK = 'data-jawata-screens';
+
+/**
+ * Puts the screens' style in the document once, as the first child of head, so that a page's own style, which comes after it, wins over
+ * the screens' values.
+ */
+function ensureStyle(): void {
+  if (document.head.querySelector(`style[${STYLE_MARK}]`)) { return; }
+  const style = document.createElement('style');
+  style.setAttribute(STYLE_MARK, '');
+  style.textContent = SCREENS_CSS;
+  document.head.insertBefore(style, document.head.firstChild);
 }

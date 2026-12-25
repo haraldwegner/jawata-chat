@@ -225,12 +225,12 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
     assert.ok(questions > 0, 'no fixture offered the release question to open');
   });
 
-  test('at 300 and 350 px the ⋯ of a row stays on the first line of the row, and the parts of a document row keep a gap between them', async function () {
+  test('at 300 and 350 px the ⋯ of a row stays on the first line of the row, the parts of a document row keep a gap between them, and the ⋯ also takes its own room: no text of its row lies under it, it stays within its row and touches no other row', async function () {
     const out = process.env.JAWATA_ROWS_OUT;
     if (!out) { this.skip(); }
     const port = Number(process.env.JAWATA_ROWS_PORT ?? 9336);
     folder = folder ?? fs.mkdtempSync(path.join(os.tmpdir(), 'jawata-project-rows-'));
-    const fixtures = ['marked-three.json', 'marked-two.json', 'single-paused.json', 'closed-startup-missing.json'];
+    const fixtures = ['marked-three.json', 'marked-two.json', 'single-paused.json', 'closed-startup-missing.json', 'release-states.json', 'stages-28h-bugfixes.json'];
     const widths = [300, 350];
     const problems: string[] = [];
     const diag: string[] = [];
@@ -282,9 +282,12 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
           rowsMeasured += m.rowsMeasured;
           moreMeasured += m.moreMeasured;
           gapPairsMeasured += m.gapPairsMeasured;
-          diag.push(`${fixture} at ${width} px: rows ${m.rowsMeasured}, ⋯ ${m.moreMeasured}, gap pairs ${m.gapPairsMeasured}; ⋯ on a line of its own ${m.moreOnOwnLine.length}; parts run together ${m.partsRunTogether.length}`);
+          diag.push(`${fixture} at ${width} px: rows ${m.rowsMeasured}, ⋯ ${m.moreMeasured}, gap pairs ${m.gapPairsMeasured}; ⋯ on a line of its own ${m.moreOnOwnLine.length}; parts run together ${m.partsRunTogether.length}; text under a ⋯ (a) ${m.textUnderMore.length}; a ⋯ over another row (b) ${m.moreOverlapsOtherRow.length}; a ⋯ taller than its row (c) ${m.moreTallerThanRow.length}`);
           for (const p of m.moreOnOwnLine) { problems.push(`${fixture} at ${width} px: ${p}`); }
           for (const p of m.partsRunTogether) { problems.push(`${fixture} at ${width} px: ${p}`); }
+          for (const p of m.textUnderMore) { problems.push(`${fixture} at ${width} px: ${p}`); }
+          for (const p of m.moreOverlapsOtherRow) { problems.push(`${fixture} at ${width} px: ${p}`); }
+          for (const p of m.moreTallerThanRow) { problems.push(`${fixture} at ${width} px: ${p}`); }
         }
       } finally { devtools.close(); }
     }
@@ -336,6 +339,12 @@ interface LinesMeasure {
   rowsMeasured: number;
   moreMeasured: number;
   gapPairsMeasured: number;
+  /** Text of a row line that is laid out under the ⋯ button of that row (more than 0.5 px both ways). */
+  textUnderMore: string[];
+  /** A ⋯ button that overlaps (more than 0.5 px both ways) a drawn row other than its own. */
+  moreOverlapsOtherRow: string[];
+  /** A ⋯ button that is taller than its own row line, or reaches past its top or bottom by more than 0.5 px. */
+  moreTallerThanRow: string[];
 }
 
 /** Measures every drawn ⋯ against the first part of its row line, and every two neighbouring parts of a document row that sit on one visual line for a gap of at least 2 px. */
@@ -343,14 +352,45 @@ const MEASURE_LINES = `(() => {
   const TOLERANCE = 3;
   const shown = e => e.getClientRects().length > 0;
   const moreOnOwnLine = [];
+  const textUnderMore = [];
+  const moreOverlapsOtherRow = [];
+  const moreTallerThanRow = [];
   const partsRunTogether = [];
   let gapPairsMeasured = 0;
   const docRows = [...document.querySelectorAll('[data-role="phase"], [data-role="startup-document"], [data-role="closed-document"]')].filter(shown);
   const stageRows = [...document.querySelectorAll('[data-role="stage-row"]')].filter(shown);
   const buttons = [...document.querySelectorAll('[data-role="row-menu-wrap"] > button')].filter(shown);
+  // Two rectangles overlap when they share more than 0.5 px both horizontally and vertically.
+  const overlaps = (x, y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 0.5 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 0.5;
+  // Every drawn row: each stage row and each element that holds a ⋯ wrap (a row line).
+  const rowLines = [...new Set([...stageRows, ...buttons.map(b => b.parentElement.parentElement)])];
   for (const b of buttons) {
     const wrap = b.parentElement;
     const line = wrap.parentElement;
+    const br = b.getBoundingClientRect();
+    const lr = line.getBoundingClientRect();
+    const label = line.textContent.trim().slice(0, 40);
+    // (a) text of the row line, outside the ⋯ wrap, whose drawn rectangles lie under this ⋯ button.
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (wrap.contains(node) || !node.textContent.trim()) { continue; }
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(rr => overlaps(rr, br))) {
+        textUnderMore.push('(a) the text "' + node.textContent.trim().slice(0, 40) + '" of the row "' + label + '" lies under its ⋯ (⋯ left ' + Math.round(br.left) + ' right ' + Math.round(br.right) + ', top ' + Math.round(br.top) + ' bottom ' + Math.round(br.bottom) + ')');
+      }
+    }
+    // (b) this ⋯ overlaps a drawn row other than its own row line (and the elements that contain or sit in it).
+    for (const other of rowLines) {
+      if (other === line || other.contains(line) || line.contains(other) || !shown(other)) { continue; }
+      if (overlaps(other.getBoundingClientRect(), br)) {
+        moreOverlapsOtherRow.push('(b) the ⋯ of the row "' + label + '" overlaps the row "' + other.textContent.trim().slice(0, 40) + '"');
+      }
+    }
+    // (c) this ⋯ is taller than its own row line, or reaches above its top or below its bottom.
+    if (br.height > lr.height + 0.5 || br.top < lr.top - 0.5 || br.bottom > lr.bottom + 0.5) {
+      moreTallerThanRow.push('(c) the ⋯ of the row "' + label + '" is taller than its row or reaches past it (⋯ top ' + Math.round(br.top) + ' bottom ' + Math.round(br.bottom) + ', row top ' + Math.round(lr.top) + ' bottom ' + Math.round(lr.bottom) + ')');
+    }
     const parts = [...line.children].filter(e => e !== wrap && shown(e));
     if (parts.length === 0) { continue; }
     const lineTop = line.getBoundingClientRect().top;
@@ -375,7 +415,7 @@ const MEASURE_LINES = `(() => {
       }
     }
   }
-  return { moreOnOwnLine, partsRunTogether, rowsMeasured: stageRows.length + docRows.length, moreMeasured: buttons.length, gapPairsMeasured };
+  return { moreOnOwnLine, partsRunTogether, textUnderMore, moreOverlapsOtherRow, moreTallerThanRow, rowsMeasured: stageRows.length + docRows.length, moreMeasured: buttons.length, gapPairsMeasured };
 })()`;
 
 /** Reads each state word, count and sprint line that is drawn, whether it is cut at its own right edge or in its cell, and the Cancel of the open question. */

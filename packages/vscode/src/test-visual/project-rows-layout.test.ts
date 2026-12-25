@@ -16,6 +16,10 @@ interface RowsLayout {
   tallRows: string[];
   stateRights: number[];
   stateKinds: string[];
+  stateRoles: string[];
+  stateTexts: string[];
+  stateCellRights: number[];
+  stateWidths: number[];
   moreRights: number[];
   foldLeftOfName: boolean;
   belowTopsBefore: number[];
@@ -36,7 +40,14 @@ const LAYOUT = `(() => {
   const shown = e => e.getClientRects().length > 0;
   // every state word of the rows: to do, running and done of the stages, and the sprint's own state; each word's right edge
   const stateWords = ['mark-state', 'running', 'done-state'].flatMap(role => [...document.querySelectorAll('[data-role="' + role + '"]')].filter(shown));
+  // the cell of each state word is widened, so a word sits at its cell's right edge only when it is aligned there
+  const widest = Math.max(0, ...stateWords.map(s => s.getBoundingClientRect().width));
+  stateWords.forEach(s => { const cell = s.parentElement; cell.style.flex = '0 0 ' + (widest + 24) + 'px'; cell.style.minWidth = '0px'; });
   const stateRights = stateWords.map(s => Math.round(s.getBoundingClientRect().right));
+  const stateCellRights = stateWords.map(s => Math.round(s.parentElement.getBoundingClientRect().right));
+  const stateWidths = stateWords.map(s => Math.round(s.getBoundingClientRect().width));
+  const stateRoles = stateWords.map(s => s.dataset.role);
+  const stateTexts = stateWords.map(s => s.textContent.trim());
   const stateKinds = [...new Set(stateWords.map(s => s.dataset.role))];
   const moreRights = [...document.querySelectorAll('[data-role="row-menu-wrap"] > button')].filter(shown).map(b => Math.round(b.getBoundingClientRect().right));
   const sprint = document.querySelector('[data-role="sprint"]');
@@ -49,7 +60,7 @@ const LAYOUT = `(() => {
   const below = () => (row ? [...row.parentElement.children].slice([...row.parentElement.children].indexOf(row) + 1).map(e => Math.round(e.getBoundingClientRect().top)) : []);
   const belowTopsBefore = below();
   if (wrap) { wrap.querySelector('button').click(); }
-  return { rows: rows.length, tallRows, stateRights, stateKinds, moreRights, foldLeftOfName, belowTopsBefore, belowTopsAfter: [], menuLabels: [] };
+  return { rows: rows.length, tallRows, stateRights, stateKinds, stateRoles, stateTexts, stateCellRights, stateWidths, moreRights, foldLeftOfName, belowTopsBefore, belowTopsAfter: [], menuLabels: [] };
 })()`;
 
 /** Reads the rows below the row whose menu is open (drawn once the page has painted it). */
@@ -123,6 +134,8 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
       assert.deepStrictEqual(layout.tallRows, [], `every row is one line high; taller rows: ${layout.tallRows.join(', ')}`);
       assert.ok(layout.stateKinds.length >= 2, `the visible rows show state words of at least two kinds: ${layout.stateKinds.join(', ')}`);
       assert.ok(new Set(layout.stateRights).size === 1, `the state words (${layout.stateKinds.join(', ')}) share one right edge: ${layout.stateRights.join(', ')}`);
+      layout.stateRoles.forEach((role, i) => assert.ok(Math.abs(layout.stateRights[i] - layout.stateCellRights[i]) <= 1, `${layout.stateTexts[i]} (${role}) sits at its cell's right edge: word ${layout.stateRights[i]}, cell ${layout.stateCellRights[i]}`));
+      assert.ok(new Set(layout.stateWidths).size >= 2, `the visible state words differ in width: ${layout.stateWidths.join(', ')}`);
       assert.ok(new Set(layout.moreRights).size <= 1, `the ⋯ buttons share one right edge: ${layout.moreRights.join(', ')}`);
       assert.ok(layout.foldLeftOfName, 'the fold ▾ of a sprint lies left of its name');
       assert.ok(layout.belowTopsBefore.length > 0, 'a stage row with rows below it was found, and its menu opened');

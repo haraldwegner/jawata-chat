@@ -58,7 +58,7 @@ function fakeHost(reading) {
     asked,
     theme: () => 'dark',
     fieldStatus: async () => { asked.push('fieldStatus'); return reading; },
-    fieldSetSilence: async (silenced) => { asked.push(`silence:${silenced}`); return { ...reading, pile: { ...reading.pile, silenced } }; },
+    fieldSetSilence: async (workspace, silenced) => { asked.push(`silence:${workspace}:${silenced}`); return { ...reading, pile: { ...reading.pile, silenced } }; },
   };
 }
 
@@ -121,7 +121,7 @@ test('the switch asks the host and shows what the host then says', async () => {
   assert.equal(box.checked, false);
   box.click();
   await until(() => root.querySelector('input[type=checkbox]').checked, 'the switch to show what the host said');
-  assert.ok(host.asked.includes('silence:true'), host.asked.join());
+  assert.ok(host.asked.includes('silence:null:true'), host.asked.join());
   assert.equal(root.querySelector('input[type=checkbox]').checked, true);
 });
 

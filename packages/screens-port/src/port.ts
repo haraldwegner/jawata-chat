@@ -24,8 +24,8 @@ export interface ScreensPort {
   resolutionStatus(): Promise<Json>;
   /** The failures the engine recorded on this machine. */
   fieldStatus(): Promise<Json>;
-  /** Switches the failure reminders on or off. */
-  fieldSetSilence(silenced: boolean): Promise<Json>;
+  /** Switches the failure reminders on or off. The workspace names the engine the switch is for; a host with one engine takes null. */
+  fieldSetSilence(workspace: string | null, silenced: boolean): Promise<Json>;
   /** The seats with their settings. */
   seatsView(): Promise<Json>;
   /** Proposes a change to one seat; held until the page's Apply. */

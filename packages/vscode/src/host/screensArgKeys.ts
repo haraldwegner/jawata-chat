@@ -12,7 +12,7 @@ export const SCREENS_ARG_KEYS: Readonly<Record<string, readonly string[]>> = {
   experienceVerb: ['verb', 'args'],
   resolutionStatus: [],
   fieldStatus: [],
-  fieldSetSilence: ['silenced'],
+  fieldSetSilence: ['workspace', 'silenced'],
   seatsView: [],
   seatChange: ['seat', 'change'],
   brainsStatus: ['ids'],

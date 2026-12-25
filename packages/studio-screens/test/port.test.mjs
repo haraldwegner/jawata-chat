@@ -102,11 +102,11 @@ test('fieldSetSilence(workspace, null, silenced) calls the port once with the si
   };
   port.setHost({ port: stub, on: () => Promise.resolve(() => {}), openFolders: async () => null });
   const answer = await port.fieldSetSilence('w1', null, true);
-  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: [true] }]);
+  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: ['w1', true] }]);
   assert.deepEqual(answer, { answered: 'fieldSetSilence' });
   calls.length = 0;
   await port.fieldSetSilence('w1', null, false);
-  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: [false] }]);
+  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: ['w1', false] }]);
 });
 
 test('fieldSetSilence rejects with an Error naming nudges when a nudges switch is set, and naming silenced when silenced is missing, without calling the port', async () => {

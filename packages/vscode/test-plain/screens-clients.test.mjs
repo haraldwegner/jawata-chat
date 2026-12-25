@@ -155,6 +155,21 @@ describe('(4) the engine client posts each call, opens the stream once and settl
     await assert.rejects(c, (e) => e instanceof Error && e.message === 'boom');
     assert.equal(t.streams.length, 1);
   });
+
+  it('posts fieldSetSilence with exactly the workspace and silenced keys, the workspace as given or null', async () => {
+    const t = fakeTransport();
+    const client = engine.createEngineClient({ locate: async () => ({ url: 'http://e', key: 'K' }), transport: t, connectionId: 'c1' });
+    client.call('fieldSetSilence', ['w1', true]);
+    await tick();
+    assert.equal(t.posts.length, 1);
+    const reqA = JSON.parse(t.posts[0].body);
+    assert.equal(reqA.method, 'fieldSetSilence');
+    assert.deepEqual(reqA.params, { workspace: 'w1', silenced: true });
+    client.call('fieldSetSilence', [null, false]);
+    await tick();
+    const reqB = JSON.parse(t.posts[1].body);
+    assert.deepEqual(reqB.params, { workspace: null, silenced: false });
+  });
 });
 
 describe('(5) the engine client refuses bad answers, ends waiting calls with the stream and serves no events', () => {

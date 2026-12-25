@@ -15,6 +15,7 @@ interface RowsLayout {
   rows: number;
   tallRows: string[];
   stateRights: number[];
+  stateKinds: string[];
   moreRights: number[];
   foldLeftOfName: boolean;
   belowTopsBefore: number[];
@@ -22,37 +23,57 @@ interface RowsLayout {
   menuLabels: string[];
 }
 
-/** Reads the layout of the rows off the page; opens the first row's ⋯ menu for the last part. */
+/** Opens every folded sprint of the page. */
+const UNFOLD_SPRINTS = `(() => { const folds = [...document.querySelectorAll('[data-role="fold-sprint"][aria-expanded="false"]')]; folds.forEach(b => b.click()); return folds.length; })()`;
+
+/** Opens every folded progress row, the lists that hold the stage rows (they are hidden until their fold is opened). */
+const UNFOLD_ROWS = `(() => { const folds = [...document.querySelectorAll('[data-role="fold-row"][aria-expanded="false"]')]; folds.forEach(b => b.click()); return folds.length; })()`;
+
+/** Reads the layout of the rows off the page and opens the menu of a visible stage row that has rows below it, so the pop-up covers them. */
 const LAYOUT = `(() => {
   const rows = [...document.querySelectorAll('[data-role="stage-row"]')];
   const tallRows = rows.filter(r => { const name = r.querySelector('[data-role="stage-id"]'); return name && r.getBoundingClientRect().height > name.getBoundingClientRect().height * 1.6; }).map(r => r.dataset.stageId);
   const shown = e => e.getClientRects().length > 0;
-  const stateRights = [...document.querySelectorAll('[data-role="sprint-state"]')].filter(shown).map(s => Math.round(s.getBoundingClientRect().right));
+  // every state word of the rows: to do, running and done of the stages, and the sprint's own state; each word's right edge
+  const stateWords = ['mark-state', 'running', 'done-state'].flatMap(role => [...document.querySelectorAll('[data-role="' + role + '"]')].filter(shown));
+  const stateRights = stateWords.map(s => Math.round(s.getBoundingClientRect().right));
+  const stateKinds = [...new Set(stateWords.map(s => s.dataset.role))];
   const moreRights = [...document.querySelectorAll('[data-role="row-menu-wrap"] > button')].filter(shown).map(b => Math.round(b.getBoundingClientRect().right));
   const sprint = document.querySelector('[data-role="sprint"]');
   const fold = sprint && sprint.querySelector('[data-role="fold-sprint"]');
   const name = sprint && [...sprint.querySelectorAll('[data-role="sprint-head"] span')].find(s => s.textContent.trim() === sprint.dataset.sprint);
   const foldLeftOfName = !!(fold && name) && fold.getBoundingClientRect().left < name.getBoundingClientRect().left;
-  const wrap = document.querySelector('[data-role="stage-row"][data-marked="true"] [data-role="row-menu-wrap"]');
-  const row = wrap && wrap.closest('[data-role="stage-row"]');
+  // a visible stage row that has rows below it (not the last), so the pop-up covers rows
+  const row = rows.find(r => r.nextElementSibling !== null && shown(r) && r.querySelector('[data-role="row-menu-wrap"]') !== null) || null;
+  const wrap = row && row.querySelector('[data-role="row-menu-wrap"]');
   const below = () => (row ? [...row.parentElement.children].slice([...row.parentElement.children].indexOf(row) + 1).map(e => Math.round(e.getBoundingClientRect().top)) : []);
   const belowTopsBefore = below();
   if (wrap) { wrap.querySelector('button').click(); }
-  const menu = wrap && wrap.querySelector('div');
-  const labels = menu ? [...menu.querySelectorAll('[data-role="menu-group-label"], .menu-group-label')].map(l => l.textContent.trim()) : [];
-  const belowTopsAfter = below();
-  return { rows: rows.length, tallRows, stateRights, moreRights, foldLeftOfName, belowTopsBefore, belowTopsAfter, menuLabels: labels };
+  return { rows: rows.length, tallRows, stateRights, stateKinds, moreRights, foldLeftOfName, belowTopsBefore, belowTopsAfter: [], menuLabels: [] };
 })()`;
 
-/** Reads the rows below the first row's menu and the group labels of that menu, once the page has drawn the open menu. */
-const MENU_AFTER = `(() => {
-  const wrap = document.querySelector('[data-role="stage-row"][data-marked="true"] [data-role="row-menu-wrap"]');
-  const row = wrap && wrap.closest('[data-role="stage-row"]');
+/** Reads the rows below the row whose menu is open (drawn once the page has painted it). */
+const BELOW_AFTER = `(() => {
+  const row = [...document.querySelectorAll('[data-role="stage-row"]')].find(r => r.nextElementSibling !== null && r.getClientRects().length > 0 && r.querySelector('[data-role="row-menu-wrap"]') !== null) || null;
   const siblings = row ? [...row.parentElement.children] : [];
-  const belowTopsAfter = siblings.slice(siblings.indexOf(row) + 1).map(e => Math.round(e.getBoundingClientRect().top));
-  const menu = wrap && wrap.querySelector('div');
-  const menuLabels = menu ? [...menu.querySelectorAll('[data-role="menu-group-label"]')].map(l => l.textContent.trim()) : [];
-  return { belowTopsAfter, menuLabels };
+  return siblings.slice(siblings.indexOf(row) + 1).map(e => Math.round(e.getBoundingClientRect().top));
+})()`;
+
+/** Opens the menu of the first visible MARKED stage row (its to-do word is drawn), which carries the group "your mark, acts here". */
+const OPEN_MARKED = `(() => {
+  const wrap = [...document.querySelectorAll('[data-role="stage-row"]')].find(r => r.getClientRects().length > 0 && r.querySelector('[data-role="mark-state"]') !== null && r.querySelector('[data-role="row-menu-wrap"]') !== null);
+  const button = wrap && wrap.querySelector('[data-role="row-menu-wrap"] > button');
+  if (!button) { return false; }
+  // the menu of this very row may be open already (it was the row whose rows below were measured): a second click would close it
+  if (!wrap.querySelector('[data-role="row-menu-wrap"] > div')) { button.click(); }
+  return true;
+})()`;
+
+/** Reads the group labels of the open menu of the marked row, once the page has drawn it. */
+const MARKED_LABELS = `(() => {
+  const wrap = [...document.querySelectorAll('[data-role="stage-row"]')].find(r => r.getClientRects().length > 0 && r.querySelector('[data-role="mark-state"]') !== null && r.querySelector('[data-role="row-menu-wrap"]') !== null);
+  const menu = wrap && wrap.querySelector('[data-role="row-menu-wrap"] > div');
+  return menu ? [...menu.querySelectorAll('[data-role="menu-group-label"], .menu-group-label')].map(l => l.textContent.trim()) : [];
 })()`;
 
 /**
@@ -91,17 +112,24 @@ suite('Visual: the rows of the Jawata Project Manager are laid out in lines', fu
     const devtools = await Devtools.open(port);
     try {
       const project = await pageWhere(devtools, `document.querySelector('.project-view')`);
+      await project.evaluate(UNFOLD_SPRINTS);
+      await pause(500);
+      await project.evaluate(UNFOLD_ROWS);
+      await pause(500);
       const layout = await project.evaluate(LAYOUT) as RowsLayout;
       await pause(300);
-      const menu = await project.evaluate(MENU_AFTER) as { belowTopsAfter: number[]; menuLabels: string[] };
-      layout.belowTopsAfter = menu.belowTopsAfter;
-      layout.menuLabels = menu.menuLabels;
+      layout.belowTopsAfter = await project.evaluate(BELOW_AFTER) as number[];
       assert.ok(layout.rows > 0, 'the page draws stage rows');
       assert.deepStrictEqual(layout.tallRows, [], `every row is one line high; taller rows: ${layout.tallRows.join(', ')}`);
-      assert.ok(new Set(layout.stateRights).size <= 1, `the state words share one right edge: ${layout.stateRights.join(', ')}`);
+      assert.ok(layout.stateKinds.length >= 2, `the visible rows show state words of at least two kinds: ${layout.stateKinds.join(', ')}`);
+      assert.ok(new Set(layout.stateRights).size === 1, `the state words (${layout.stateKinds.join(', ')}) share one right edge: ${layout.stateRights.join(', ')}`);
       assert.ok(new Set(layout.moreRights).size <= 1, `the ⋯ buttons share one right edge: ${layout.moreRights.join(', ')}`);
       assert.ok(layout.foldLeftOfName, 'the fold ▾ of a sprint lies left of its name');
+      assert.ok(layout.belowTopsBefore.length > 0, 'a stage row with rows below it was found, and its menu opened');
       assert.deepStrictEqual(layout.belowTopsAfter, layout.belowTopsBefore, 'with the row menu open the rows below keep their top (the menu is a pop-up over them)');
+      assert.ok(await project.evaluate(OPEN_MARKED), 'a marked stage row is drawn with its row menu');
+      await pause(300);
+      layout.menuLabels = await project.evaluate(MARKED_LABELS) as string[];
       for (const label of ['asks jawata in the chat', 'your mark, acts here', 'its release']) {
         assert.ok(layout.menuLabels.includes(label), `the row menu has the group label "${label}": ${layout.menuLabels.join(' | ')}`);
       }

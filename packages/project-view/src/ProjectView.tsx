@@ -396,8 +396,8 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             {!sprintFolded && sprint.stagesDone !== undefined && sprint.stagesTotal !== undefined && sprint.stagesTotal > 0 && (
               <p data-role="stages-count"><span data-role="stages-count-name">Stages</span>{' '}<span data-role="stages-count-figure" title="Stages closed or released, of the stages the plan names. Release rows are not counted.">{`${sprint.stagesDone} of ${sprint.stagesTotal}`}</span></p>
             )}
-            {/* the document rows stand between the sprint line and the stages (ruling 15, T2d) */}
-            <ul data-role="phases" style={LIST_STYLE}>
+            {/* the document rows stand between the sprint line and the stages (ruling 15, T2d); a folded sprint draws only its own line (ruling 35) */}
+            {!sprintFolded && <ul data-role="phases" style={LIST_STYLE}>
               {sprint.documentSteps.filter(p => DOCUMENT_ROWS.includes(p.documentStep)).map(p => {
                 const inPhase = `phase/${sprint.name}/${p.documentStep}`;
                 const menuKey = `document/${sprint.name}/${p.documentStep.toLowerCase()}`;
@@ -459,7 +459,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 </li>
                 );
               })}
-            </ul>
+            </ul>}
             {!sprintFolded && drawnProgress.length > 0 && (
               <ul data-role="progress" style={LIST_STYLE}>
                 {drawnProgress.map((row, i) => {
@@ -515,7 +515,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 })}
               </ul>
             )}
-            {unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
+            {!sprintFolded && unread.length > 0 && <p data-role="unread">{`Could not read: ${unread.join(', ')}`}</p>}
             {!closed && !sprintFolded && looseStages.length > 0 && <ol data-role="loose-stages" style={LIST_STYLE}>{looseStages.map(stageRow)}</ol>}
           </section>
         );
@@ -783,7 +783,6 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setOpenMenu(menuKey); }}>
       <div style={{ ...ROW_LINE, flexWrap: 'nowrap' }}>
       <span data-role="stage-id" title={stage.title !== '' ? stage.title : stage.id} style={NAME_CELL}>{stage.id}</span>{' '}
-      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}{' '}
       <span style={{ ...STATE_CELL, flex: '0 0 auto' }}>
         {stage.mark && <span data-role="mark-state" title="Marked to be done." style={{ whiteSpace: 'nowrap' }}>to do</span>}
         {stage.running && <span data-role="running" title={single ? 'Single: by main alone; it hires nobody.' : 'An agent is working on this stage now.'}>running</span>}
@@ -798,6 +797,7 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         </span>
       </span>{' '}
       <span data-role="bar-count" style={COUNT_CELL}>{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
+      {stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
         {planPath !== '' && (
           <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."

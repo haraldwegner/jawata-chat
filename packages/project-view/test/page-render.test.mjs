@@ -134,7 +134,7 @@ test('with a waiting release the Waiting for you list holds its row, and the sta
   try {
     const items = v.$$('[data-role="waiting-row"]');
     assert.equal(items.length, snapshot.waitingForYou.length);
-    assert.match(items[0].textContent, new RegExp(`${waiting.sprint}.*${waiting.stage}.*ready to release`));
+    assert.match(items[0].textContent, new RegExp(`${waiting.sprint} · R${waiting.stage}.*release sign-off`));
     const row = v.$(`[data-role="stage-row"][data-stage-id="${waiting.stage}"]`);
     assert.ok(row, 'the stage row is drawn');
     assert.ok(row.querySelector('[data-role="release-mark"]') === null, 'the stage row draws no release-mark element; its release is in the menu');

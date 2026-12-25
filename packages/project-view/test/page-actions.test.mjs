@@ -112,7 +112,7 @@ const clickReleaseEntry = async (v, stage = '1') => {
   await v.click(row.querySelector('[data-role="release-entry"]'));
 };
 
-test('Release… on a waiting row asks Release 28j 1? and sends nothing until Confirm', async () => {
+test('Release… on a waiting row asks Release R1 now? and sends nothing until Confirm', async () => {
   const { source, state } = stubSource(withReleaseWord({ sprint: '28j', stage: '1' }));
   const v = await mount(source);
   try {
@@ -126,8 +126,8 @@ test('Release… on a waiting row asks Release 28j 1? and sends nothing until Co
     await v.click(release);
     assert.deepEqual(state.commands, [], 'the click sends no command');
     assert.deepEqual(state.prompts, [], 'the click sends no prompt');
-    assert.equal(questionText(v).includes('Release 28j 1?'), true);
-    assert.equal(v.$('[data-role="confirm-question"]').textContent, 'Confirm');
+    assert.equal(questionText(v).includes('Release R1 now?'), true);
+    assert.equal(v.$('[data-role="confirm-question"]').textContent, 'Release');
     assert.equal(v.$('[data-role="cancel-question"]').textContent, 'Cancel');
   } finally { v.unmount(); }
 });

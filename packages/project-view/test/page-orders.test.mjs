@@ -119,7 +119,7 @@ test('Release from the Waiting-for-you row opens the release question and Confir
     await m.click(m.$(`${stage} [data-role="release-entry"]`));
     assert.deepEqual(first.state.commands, []);
     assert.deepEqual(first.state.prompts, []);
-    assert.equal(m.$('[data-role="question-text"]').textContent, `Release ${binds.sprint} ${binds.stage}?`);
+    assert.equal(m.$('[data-role="question-text"]').textContent, `Release R${binds.stage} now?`);
     await m.click(m.$('[data-role="confirm-question"]'));
     assert.deepEqual(first.state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } }]);
     assert.deepEqual(first.state.prompts, []);

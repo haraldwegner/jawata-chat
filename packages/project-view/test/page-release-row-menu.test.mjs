@@ -93,7 +93,7 @@ test('(1c) a deliverable row holds no release-more', async () => {
   } finally { v.dispose(); }
 });
 
-test('(2) with the release word bound to 2a, the menu holds Release… with its title, and it asks Release 28i 2a? inside the row', async () => {
+test('(2) with the release word bound to 2a, the menu holds Release… with its title, and it asks Release R2a now? inside the row', async () => {
   const v = await drawWith(snap({ binds: BOUND }));
   try {
     v.click(releaseLi(v).querySelector('[data-role="release-more"]'));
@@ -104,7 +104,7 @@ test('(2) with the release word bound to 2a, the menu holds Release… with its 
     v.click(entry);
     const q = releaseLi(v).querySelector('[data-role="question"]');
     assert.ok(q, 'the question is drawn inside the release row');
-    assert.equal(q.querySelector('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question reads "Release 28i 2a?"');
+    assert.equal(q.querySelector('[data-role="question-text"]').textContent, 'Release R2a now?', 'the question reads "Release 28i 2a?"');
     v.click(q.querySelector('[data-role="confirm-question"]'));
     assert.deepEqual(v.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '2a' } }], 'Confirm sends give_order RELEASE for 2a once');
   } finally { v.dispose(); }

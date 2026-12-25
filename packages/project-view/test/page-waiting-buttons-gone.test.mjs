@@ -72,7 +72,7 @@ test('(1) the waiting rows keep their text and draw no waiting-sign-off, no wait
     assert.equal(rows.length, 3, 'three waiting rows are drawn');
     assert.ok(rows[0].textContent.startsWith('Sign off the '), 'the signOff row keeps its text');
     assert.ok(rows[1].textContent.startsWith('Approve the plan of 28i'), 'the approvePlan row keeps its text');
-    assert.ok(rows[2].textContent.startsWith('28i 2a ready to release'), 'the release row keeps its text');
+    assert.ok(rows[2].textContent.startsWith('28i · R2a release sign-off'), 'the release row keeps its text');
     assert.ok(v.$('[data-role="waiting-sign-off"]') === null, 'no waiting-sign-off button is drawn');
     assert.ok(v.$('[data-role="waiting-approve-plan"]') === null, 'no waiting-approve-plan button is drawn');
     const release = [...v.$$('[data-role="waiting-row"] button')].find(b => b.textContent === 'Release…') ?? null;
@@ -141,7 +141,7 @@ test('(4) with releaseWordBindsTo naming 28i 2a, the menu of stage row 2a holds 
     await v.click(entry);
     const text = row.querySelector('[data-role="question-text"]');
     assert.ok(text, 'the question is asked inside stage row 2a');
-    assert.equal(text.textContent, 'Release 28i 2a?', 'the question reads Release 28i 2a?');
+    assert.equal(text.textContent, 'Release R2a now?', 'the question reads Release R2a now?');
     await v.click(row.querySelector('[data-role="confirm-question"]'));
     assert.deepEqual(v.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: '2a' } }], 'Confirm sends give_order RELEASE once');
   } finally { v.dispose(); }

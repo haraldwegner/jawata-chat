@@ -197,7 +197,7 @@ test('on an approvePlan row of phase P1 the button asks the question of the phas
   } finally { v.unmount(); }
 });
 
-test('a list of a release row without kind, a signOff row and an approvePlan row draws three waiting rows in that order, the first reading 28j 1 ready to release', async () => {
+test('a list of a release row without kind, a signOff row and an approvePlan row draws three waiting rows in that order, the first reading 28j · R1 release sign-off', async () => {
   const { source } = stubSource(withWaiting([
     { sprint: '28j', stage: '1', state: 'ready' },
     { kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' },
@@ -207,18 +207,18 @@ test('a list of a release row without kind, a signOff row and an approvePlan row
   try {
     const texts = waitingRows(v).map(row => row.textContent);
     assert.equal(texts.length, 3, 'three waiting rows');
-    assert.ok(texts[0].startsWith('28j 1 ready to release'), texts[0]);
+    assert.ok(texts[0].startsWith('28j · R1 release sign-off'), texts[0]);
     assert.ok(texts[1].startsWith('Sign off the design of 28j'), texts[1]);
     assert.ok(texts[2].startsWith('Approve the plan of 28j'), texts[2]);
   } finally { v.unmount(); }
 });
 
-test('a release row with kind release reads 28j 1 ready to release as a release row does', async () => {
+test('a release row with kind release reads 28j · R1 release sign-off as a release row does', async () => {
   const { source } = stubSource(withWaiting([{ kind: 'release', sprint: '28j', stage: '1', state: 'ready' }]));
   const v = await mount(source);
   try {
     const rows = waitingRows(v);
     assert.equal(rows.length, 1, 'one waiting row');
-    assert.ok(rows[0].textContent.startsWith('28j 1 ready to release'), rows[0].textContent);
+    assert.ok(rows[0].textContent.startsWith('28j · R1 release sign-off'), rows[0].textContent);
   } finally { v.unmount(); }
 });

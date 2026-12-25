@@ -76,11 +76,11 @@ function askFromStageMenu(v) {
   v.click(v.$('[data-role="release-entry"]'));
 }
 
-test('(1) frame 5 from the release row: the question reads "Release 28i 2a?" and its sub-line the frame sentence', async () => {
+test('(1) frame 5 from the release row: the question reads "Release R2a now?" and its sub-line the frame sentence', async () => {
   const v = await drawWith(snap(FRAME5));
   try {
     askFromReleaseRow(v);
-    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question text is unchanged');
+    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release R2a now?', 'the question text is unchanged');
     assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 steps passed', 'the sub-line is the frame sentence');
   } finally { v.dispose(); }
 });
@@ -89,7 +89,7 @@ test('(2) frame 5 from the stage menu: the same sub-line', async () => {
   const v = await drawWith(snap(FRAME5));
   try {
     askFromStageMenu(v);
-    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question text is unchanged');
+    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release R2a now?', 'the question text is unchanged');
     assert.equal(v.$('[data-role="question-ships"]').textContent, 'ships 2b_1 and 2b_2 · both checkpoints passed · 30 of 34 steps passed', 'the sub-line is the frame sentence');
   } finally { v.dispose(); }
 });
@@ -131,7 +131,7 @@ test('(6) a binding with only sprint and stage draws the question with no questi
   const v = await drawWith(snap({ sprint: '28i', stage: '2a' }));
   try {
     askFromReleaseRow(v);
-    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question is drawn');
+    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release R2a now?', 'the question is drawn');
     assert.ok(v.$('[data-role="question-ships"]') === null, 'no sub-line is drawn for an older engine');
   } finally { v.dispose(); }
 });
@@ -143,7 +143,7 @@ test('(7) ships [] draws no question-ships element even when checkpoints and cou
   }));
   try {
     askFromReleaseRow(v);
-    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release 28i 2a?', 'the question is drawn');
+    assert.equal(v.$('[data-role="question-text"]').textContent, 'Release R2a now?', 'the question is drawn');
     assert.ok(v.$('[data-role="question-ships"]') === null, 'no sub-line is drawn when ships is empty');
   } finally { v.dispose(); }
 });

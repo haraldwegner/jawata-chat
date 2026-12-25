@@ -37,6 +37,8 @@ interface Question {
   text: string;
   /** The engine's sub-line under the question, drawn when present (the release question's ships, checkpoints and checks). */
   detail?: string;
+  /** The label of the confirming button; absent reads Confirm (the release question reads Release, T2e). */
+  confirm?: string;
   command?: PersonCommand;
   run?: () => void;
 }
@@ -240,7 +242,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               return (
                 <li key={`release/${w.sprint}/${w.stage}`} data-role="waiting-row" style={{ cursor: 'pointer' }} title="Goes to the row this is about."
                   onClick={(e) => goToWaitingRow({ kind: 'release', sprint: w.sprint, stage: w.stage }, e.target)}>
-                  {`${w.sprint} ${w.stage} ready to release `}
+                  {`${w.sprint} · R${w.stage}`}{' '}<span data-role="release-sign-off">release sign-off</span>
                 </li>
               );
             })}
@@ -464,6 +466,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     <ProgressBar counts={row} />
                     {row.percent !== null && <>{' '}<span data-role="progress-percent">{`${row.percent}%`}</span></>}
                     {' '}<span data-role="progress-count" style={COUNT_CELL}>{`${row.passed} of ${row.total}`}</span>
+                    {row.row === 'release' && (
+                      <>{' '}<span data-role="release-state" style={STATE_CELL}>{releaseStateWord(row, waitRelease !== undefined && row.stages.includes(waitRelease.stage))}</span></>
+                    )}
                     {row.row === 'release' && sprint.stages.some(s => s.mark) && (
                       <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
                     )}
@@ -568,7 +573,7 @@ function Ask({ where, asks }: { where: string; asks: Asking }) {
     <div className="ask" data-role="question">
       <span data-role="question-text">{asked.text}</span>{' '}
       {asked.detail !== undefined && <div className="sub" data-role="question-ships">{asked.detail}</div>}
-      <button type="button" className="primary" data-role="confirm-question" onClick={asks.confirm}>Confirm</button>{' '}
+      <button type="button" className="primary" data-role="confirm-question" onClick={asks.confirm}>{asked.confirm ?? 'Confirm'}</button>{' '}
       <button type="button" data-role="cancel-question" onClick={asks.cancel}>Cancel</button>
     </div>
   );
@@ -585,10 +590,19 @@ function choosePlansQuestion(chooser: () => Promise<PlansFolderAnswer | null>, k
   };
 }
 
+/** The state word of a release row: waits for you while its release waits, released when it is all passed, else after its last stage (T2e). */
+function releaseStateWord(row: { stages: string[]; percent: number | null }, waits: boolean): string {
+  if (waits) { return 'waits for you'; }
+  if (row.percent === 100) { return 'released'; }
+  const last = row.stages[row.stages.length - 1];
+  return last !== undefined ? `after ${last}` : '';
+}
+
 /** The question of Release…: Confirm sends give_order RELEASE for the stage the release word binds to. */
 function releaseQuestion(binds: ReleaseBinding): Question {
   return {
-    text: `Release ${binds.sprint} ${binds.stage}?`,
+    text: `Release R${binds.stage} now?`,
+    confirm: 'Release',
     detail: releaseDetail(binds),
     command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } },
   };

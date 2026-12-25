@@ -137,7 +137,7 @@ test('(7) the startup-name title is the sentence, and its click calls onOpen onc
   } finally { v.dispose(); }
 });
 
-test('(8) a click on startup-more opens a startup-menu with one entry that opens the path once and closes the menu; a right click opens the same menu; no entry says "Cut into"', async () => {
+test('(8) a click on startup-more opens a startup-menu with the entry Cut into sprints again and the entry that opens the path once and closes the menu; a right click opens the same menu', async () => {
   const opened = [];
   const v = await drawWith(snapshotWith([sprintOf('28a', 'plans/start-up.md')]), { onOpen: (p) => opened.push(p) });
   try {
@@ -148,7 +148,8 @@ test('(8) a click on startup-more opens a startup-menu with one entry that opens
     assert.equal(entries.length, 1, 'the menu holds exactly one entry');
     assert.equal(entries[0].textContent, 'Open the document', 'the entry reads "Open the document"');
     assert.equal(entries[0].getAttribute('title'), ENTRY_TITLE, 'the entry carries its mouseover');
-    assert.ok(!/Cut into/.test(menus[0].textContent), 'no entry reads "Cut into"');
+    assert.equal(menus[0].querySelectorAll('[data-role="startup-cut-again-entry"]').length, 1, 'the cut entry is drawn once, by its role');
+    assert.equal(menus[0].querySelectorAll('button').length, 2, 'the menu holds two buttons: the cut entry and the open entry');
     await v.click(entries[0]);
     assert.deepEqual(opened, ['plans/start-up.md'], 'the entry opens the path once');
     assert.equal(v.$$('[data-role="startup-menu"]').length, 0, 'the click closes the menu');

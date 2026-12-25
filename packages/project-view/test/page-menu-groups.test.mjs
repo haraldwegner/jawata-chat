@@ -160,7 +160,7 @@ test('(4) each opened menu draws one separator before every group but the first,
   }
 });
 
-test('(5) the start-up document row: the name is a span, not a button; the cut text is green; its menu holds only Open the document', async () => {
+test('(5) the start-up document row: the name is a span, not a button; the cut text is green; its menu holds Cut into sprints again and Open the document', async () => {
   const v = await drawWith(fixture('closed-startup-missing.json'));
   try {
     const row = v.$('[data-role="startup-document"]');
@@ -177,7 +177,8 @@ test('(5) the start-up document row: the name is a span, not a button; the cut t
     const menu = v.$('[data-role="startup-menu"]');
     assert.equal(menu !== null, true, 'the start-up menu is open');
     assert.equal(menu.querySelectorAll('[data-role="startup-open-entry"]').length, 1, 'the menu holds Open the document once');
-    assert.equal(menu.querySelectorAll('button').length, 1, 'the menu holds no other entry');
+    assert.equal(menu.querySelectorAll('[data-role="startup-cut-again-entry"]').length, 1, 'the menu holds the cut entry once, by its role');
+    assert.equal(menu.querySelectorAll('button').length, 2, 'the menu holds the cut entry and the open entry, and no other button');
   } finally {
     v.dispose();
   }

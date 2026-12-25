@@ -282,9 +282,15 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 <span data-role="startup-name" title="The first description of what you want." style={NAME_CELL}>Start-up document</span>
                 <span data-role="startup-cut" title="The sprints this document was cut into." style={{ color: 'var(--jc-ok, #89d185)', marginLeft: '0.5em' }}>{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
                 <RowMenu menuKey={key} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="startup-more" moreTitle="The start-up document's menu: opening it." menuRole="startup-menu">
+                  {typeof snapshot.orderWords?.CUT_AGAIN === 'string' && snapshot.orderWords.CUT_AGAIN.length > 0 && (
+                    <MenuGroup label="asks jawata in the chat">
+                      <button type="button" data-role="startup-cut-again-entry" title="Asks jawata in the chat to cut this start-up document into sprints again, adding the sprints the record lacks. You are asked first." onClick={() => { setOpenMenu(null); asks.ask(key, { text: 'Cut this start-up document into sprints again?', command: { name: 'give_order', arguments: { kind: 'CUT_AGAIN', subject: path } } }); }}>Cut into sprints again</button>
+                    </MenuGroup>
+                  )}
                   <button type="button" data-role="startup-open-entry" title="Opens the start-up document in the editor." onClick={() => { setOpenMenu(null); onOpen(path); }}>Open the document</button>
                 </RowMenu>
                 </div>
+                <Ask where={key} asks={asks} />
               </li>
             );
           })}

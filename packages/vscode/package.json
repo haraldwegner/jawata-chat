@@ -219,6 +219,18 @@
       {
         "command": "jawataChat.importExistingSprints",
         "title": "Import existing sprints…"
+      },
+      {
+        "command": "jawataChat.openPlansFolder",
+        "title": "Open the plans folder"
+      },
+      {
+        "command": "jawataChat.changePlansFolder",
+        "title": "Change the plans folder…"
+      },
+      {
+        "command": "jawataChat.openWorkflowFile",
+        "title": "Open the workflow file"
       }
     ],
     "menus": {
@@ -232,6 +244,21 @@
           "command": "jawataChat.refreshProjectRunning",
           "when": "view == jawataChat.project && jawataChat.refreshRunning",
           "group": "navigation"
+        },
+        {
+          "command": "jawataChat.openPlansFolder",
+          "when": "view == jawataChat.project",
+          "group": "folders@1"
+        },
+        {
+          "command": "jawataChat.changePlansFolder",
+          "when": "view == jawataChat.project",
+          "group": "folders@2"
+        },
+        {
+          "command": "jawataChat.openWorkflowFile",
+          "when": "view == jawataChat.project",
+          "group": "folders@3"
         },
         {
           "command": "jawataChat.importExistingSprints",
@@ -312,6 +339,18 @@
         },
         {
           "command": "jawataChat.importExistingSprints",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.openPlansFolder",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.changePlansFolder",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.openWorkflowFile",
           "when": "false"
         }
       ]

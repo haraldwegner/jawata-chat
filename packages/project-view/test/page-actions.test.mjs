@@ -228,13 +228,13 @@ test('New start-up document on the empty page opens its question and sends no pr
 
 const withoutPlansFolder = () => { const s = structuredClone(fixture('empty.json')); s.plansFolder = null; return s; };
 
-// the choose entry is read from the header menu: the more button opens it, then the change entry is clicked
-const openChange = async (v) => { await v.click(v.$('[data-role="header-more"]')); await v.click(v.$('[data-role="change-plans-folder"]')); };
+// the choose question is opened by the page's own plans-folder-change button, which the plans-folder line draws
+const openChange = async (v) => { await v.click(v.$('[data-role="plans-folder-change"]')); };
 
 test('Choose plans folder… sends nothing; resolved with a path it shows the chosen line with the last segment', async () => {
-  const { source, state } = stubSource(withoutPlansFolder());
+  const { source, state } = stubSource({ ...withoutPlansFolder(), plansFolder: '/p/plans' });
   let asked = 0;
-  source.choosePlansFolder = async () => { asked++; return '/home/me/plans/jawata-plans'; };
+  source.choosePlansFolder = async () => { asked++; return { path: '/home/me/plans/jawata-plans', refusal: null }; };
   const v = await mount(source);
   try {
     await openChange(v);
@@ -250,8 +250,8 @@ test('Choose plans folder… sends nothing; resolved with a path it shows the ch
 
 test('the chosen line takes the last segment of a path ending in "/" or of a backslash path', async () => {
   for (const [path, name] of [['/home/me/plans/my-plans/', 'my-plans'], ['C:\\work\\my-plans', 'my-plans']]) {
-    const { source } = stubSource(withoutPlansFolder());
-    source.choosePlansFolder = async () => path;
+    const { source } = stubSource({ ...withoutPlansFolder(), plansFolder: '/p/plans' });
+    source.choosePlansFolder = async () => ({ path, refusal: null });
     const v = await mount(source);
     try {
       await openChange(v);
@@ -262,7 +262,7 @@ test('the chosen line takes the last segment of a path ending in "/" or of a bac
 });
 
 test('a chooser resolved with null changes nothing: no chosen line', async () => {
-  const { source } = stubSource(withoutPlansFolder());
+  const { source } = stubSource({ ...withoutPlansFolder(), plansFolder: '/p/plans' });
   source.choosePlansFolder = async () => null;
   const v = await mount(source);
   try {

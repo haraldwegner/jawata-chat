@@ -33,7 +33,7 @@ const withHeader = (plansFolder, pushState) => {
   return snapshot;
 };
 
-test('T1: an open menu closes when a new snapshot arrives', async () => {
+test('T1: the header draws no more button and no header menu', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -41,13 +41,8 @@ test('T1: an open menu closes when a new snapshot arrives', async () => {
   const first = withHeader(FOLDER, { state: 'not published', reason: '', commit: '', retry: false });
   await act(async () => { root.render(createElement(ProjectView, { snapshot: first, ...props })); });
   try {
-    const more = container.querySelector('[data-role="header-more"]');
-    assert.ok(more, 'the header draws a more button (data-role header-more)');
-    await act(async () => { more.click(); });
-    assert.ok(container.querySelector('[data-role="header-menu"]'), 'the menu is open before the new snapshot');
-    const next = withHeader(FOLDER, { state: 'not published', reason: '', commit: '', retry: false });
-    await act(async () => { root.render(createElement(ProjectView, { snapshot: next, ...props })); });
-    assert.equal(container.querySelector('[data-role="header-menu"]'), null, 'a new snapshot closes the open menu');
+    assert.equal(container.querySelector('[data-role="header-more"]'), null, 'the header draws no more button');
+    assert.equal(container.querySelector('[data-role="header-menu"]'), null, 'no header menu is drawn');
   } finally {
     act(() => root.unmount());
     container.remove();

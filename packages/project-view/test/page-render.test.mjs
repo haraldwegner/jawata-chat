@@ -106,7 +106,7 @@ test('the empty page draws Set up this project → chat and New start-up documen
   } finally { v.dispose(); }
 });
 
-test('the change entry of the header menu is drawn with a chooser (null folder or path), and not without a chooser', async () => {
+test('the plans-folder change button is drawn beside a named plans folder when a chooser is given, and not without a chooser or with no plans folder named', async () => {
   const nullFolder = structuredClone(fixture('empty.json'));
   nullFolder.plansFolder = null;
   const chooser = async () => null;
@@ -115,14 +115,12 @@ test('the change entry of the header menu is drawn with a chooser (null folder o
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => { root.render(createElement(ProjectView, { snapshot, onChoosePlansFolder, onCommand() {}, onOpen() {} })); });
-    const more = container.querySelector('[data-role="header-more"]');
-    if (more) { await act(async () => { more.click(); }); }
-    const found = container.querySelector('[data-role="change-plans-folder"]');
+    const found = container.querySelector('[data-role="plans-folder-change"]');
     act(() => root.unmount()); container.remove();
     return found !== null;
   };
-  assert.equal(await drawn(nullFolder, chooser), true, 'null plans folder and a chooser: drawn');
-  assert.equal(await drawn(fixture('empty.json'), chooser), true, 'a plans folder path and a chooser: the change entry is drawn');
+  assert.equal(await drawn(nullFolder, chooser), false, 'null plans folder and a chooser: not drawn; the editor title bar offers the choice then');
+  assert.equal(await drawn(fixture('empty.json'), chooser), true, 'a named plans folder and a chooser: the change button is drawn');
   assert.equal(await drawn(nullFolder, undefined), false, 'no chooser given: not drawn');
 });
 

@@ -34,21 +34,82 @@ after(() => {
 });
 
 /** Stand-in deps: each call is recorded; the options set what the plans folder, the confirm and the snapshot give. */
-function deps({ plans = '/p/plans', confirmAnswer = true, snapshot = () => Promise.resolve({ refresh: { state: 'done' } }) } = {}) {
+function deps({ plans = '/p/plans', confirmAnswer = true, chooserAnswer = '/p/chosen', snapshot = () => Promise.resolve({ refresh: { state: 'done' } }) } = {}) {
   const commands = [];
   const confirms = [];
   const running = [];
+  const opened = [];
+  const choosers = [];
   return {
     commands,
     confirms,
     running,
+    opened,
+    choosers,
     plansFolder: () => plans,
     command: (c) => { commands.push(c); return Promise.resolve({ ok: true }); },
     confirm: (question, button) => { confirms.push([question, button]); return Promise.resolve(confirmAnswer); },
     snapshot,
     setRefreshRunning: (value) => { running.push(value); },
+    open: (file) => { opened.push(file); },
+    choosePlansFolder: () => { choosers.push(true); return Promise.resolve(chooserAnswer); },
   };
 }
+
+describe('openPlansFolderNow', () => {
+  it('opens the plans folder once when it ends in no slash', () => {
+    const d = deps({ plans: '/p/plans' });
+    titleBar.openPlansFolderNow(d);
+    assert.deepEqual(d.opened, ['/p/plans']);
+  });
+
+  it('opens the plans folder with the trailing slashes removed when it ends in a slash', () => {
+    const d = deps({ plans: '/p/plans/' });
+    titleBar.openPlansFolderNow(d);
+    assert.deepEqual(d.opened, ['/p/plans']);
+  });
+
+  it('opens nothing while no plans folder is named, null or the empty string', () => {
+    const none = deps({ plans: null });
+    titleBar.openPlansFolderNow(none);
+    const empty = deps({ plans: '' });
+    titleBar.openPlansFolderNow(empty);
+    assert.equal(none.opened.length, 0);
+    assert.equal(empty.opened.length, 0);
+  });
+});
+
+describe('openWorkflowFileNow', () => {
+  it('opens project-control.json in the plans folder once, for a plans folder with and without a trailing slash', () => {
+    const slash = deps({ plans: '/p/plans/' });
+    titleBar.openWorkflowFileNow(slash);
+    assert.deepEqual(slash.opened, ['/p/plans/project-control.json']);
+    const bare = deps({ plans: '/p/plans' });
+    titleBar.openWorkflowFileNow(bare);
+    assert.deepEqual(bare.opened, ['/p/plans/project-control.json']);
+  });
+
+  it('opens nothing while no plans folder is named', () => {
+    const none = deps({ plans: null });
+    titleBar.openWorkflowFileNow(none);
+    assert.equal(none.opened.length, 0);
+  });
+});
+
+describe('changePlansFolderNow', () => {
+  it('calls the chooser once and sends no command', async () => {
+    const d = deps();
+    await titleBar.changePlansFolderNow(d);
+    assert.equal(d.choosers.length, 1);
+    assert.equal(d.commands.length, 0);
+  });
+
+  it('resolves when the chooser answers null, the person having cancelled', async () => {
+    const d = deps({ chooserAnswer: null });
+    await titleBar.changePlansFolderNow(d);
+    assert.equal(d.choosers.length, 1);
+  });
+});
 
 describe('refreshProjectNow', () => {
   it('sends exactly one give_order of kind REFRESH with the plans folder the engine named', () => {
@@ -121,6 +182,9 @@ describe('the exports', () => {
     assert.equal(typeof titleBar.refreshProjectNow, 'function');
     assert.equal(typeof titleBar.importExistingSprintsNow, 'function');
     assert.equal(typeof titleBar.readRefreshRunning, 'function');
+    assert.equal(typeof titleBar.openPlansFolderNow, 'function');
+    assert.equal(typeof titleBar.changePlansFolderNow, 'function');
+    assert.equal(typeof titleBar.openWorkflowFileNow, 'function');
     assert.equal(titleBar.releaseNow, undefined);
     assert.equal(titleBar.readReleaseBound, undefined);
   });

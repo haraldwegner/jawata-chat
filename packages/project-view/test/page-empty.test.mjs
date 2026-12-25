@@ -41,22 +41,22 @@ async function drawWith(snapshot, props = {}) {
 const chooser = async () => null;
 const buttonTexts = (v) => v.$$('button').map(b => b.textContent);
 
-test('empty page with no plans folder and a chooser draws the header ⋯, the set-up button and the two start buttons', async () => {
+test('empty page with no plans folder and a chooser draws the set-up button and the two start buttons', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = null;
   const v = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.deepEqual(new Set(buttonTexts(v)), new Set(['⋯', 'Set up this project → chat', 'New start-up document → chat']));
-    assert.equal(buttonTexts(v).length, 3);
+    assert.deepEqual(new Set(buttonTexts(v)), new Set(['Set up this project → chat', 'New start-up document → chat']));
+    assert.equal(buttonTexts(v).length, 2);
   } finally { v.dispose(); }
 });
 
-test('empty page with a named plans folder and a chooser draws the header ⋯, the set-up button and the two start buttons', async () => {
+test('empty page with a named plans folder and a chooser draws the set-up button, the two start buttons and the Change… button', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = '/home/me/jawata-plans';
   const v = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.deepEqual(buttonTexts(v), ['⋯', 'Set up this project → chat', 'New start-up document → chat', 'Change…']);
+    assert.deepEqual(buttonTexts(v), ['Set up this project → chat', 'New start-up document → chat', 'Change…']);
   } finally { v.dispose(); }
 });
 

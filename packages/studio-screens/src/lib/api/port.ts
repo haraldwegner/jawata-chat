@@ -110,10 +110,10 @@ export function fieldStatus(): Promise<FieldStatus> {
 }
 
 /** Switches the failure reminders. The port has no nudges switch, so the wrapper refuses one: it rejects a nudges value rather than drop it silently. */
-export function fieldSetSilence(workspace: string, nudges: boolean | null, silenced: boolean | null): Promise<FieldStatus> {
+export function fieldSetSilence(nudges: boolean | null, silenced: boolean | null): Promise<FieldStatus> {
   if (nudges !== null) return Promise.reject(new Error("fieldSetSilence: the port has no nudges switch, so nudges must be null"));
   if (silenced === null) return Promise.reject(new Error("fieldSetSilence: silenced must be given"));
-  return typed(current().port.fieldSetSilence(workspace, silenced));
+  return typed(current().port.fieldSetSilence(silenced));
 }
 
 export function seatsView(): Promise<SeatsView> {

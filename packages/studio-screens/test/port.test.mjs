@@ -94,19 +94,19 @@ test('experienceVerb(workspace, kind, args) calls the port once with the kind an
   assert.deepEqual(args, { limit: 200 });
 });
 
-test('fieldSetSilence(workspace, null, silenced) calls the port once with the silenced switch and returns the answer', async () => {
+test('fieldSetSilence(null, silenced) calls the port once with the silenced switch only and returns the answer', async () => {
   const calls = [];
   const stub = {
     experienceVerb: (...a) => { calls.push({ name: 'experienceVerb', a }); return { answered: 'experienceVerb' }; },
     fieldSetSilence: (...a) => { calls.push({ name: 'fieldSetSilence', a }); return { answered: 'fieldSetSilence' }; },
   };
   port.setHost({ port: stub, on: () => Promise.resolve(() => {}), openFolders: async () => null });
-  const answer = await port.fieldSetSilence('w1', null, true);
-  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: ['w1', true] }]);
+  const answer = await port.fieldSetSilence(null, true);
+  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: [true] }]);
   assert.deepEqual(answer, { answered: 'fieldSetSilence' });
   calls.length = 0;
-  await port.fieldSetSilence('w1', null, false);
-  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: ['w1', false] }]);
+  await port.fieldSetSilence(null, false);
+  assert.deepEqual(calls, [{ name: 'fieldSetSilence', a: [false] }]);
 });
 
 test('fieldSetSilence rejects with an Error naming nudges when a nudges switch is set, and naming silenced when silenced is missing, without calling the port', async () => {
@@ -116,8 +116,8 @@ test('fieldSetSilence rejects with an Error naming nudges when a nudges switch i
     fieldSetSilence: (...a) => { calls.push({ name: 'fieldSetSilence', a }); return { answered: 'fieldSetSilence' }; },
   };
   port.setHost({ port: stub, on: () => Promise.resolve(() => {}), openFolders: async () => null });
-  await assert.rejects(() => port.fieldSetSilence('w1', true, null), (e) => e instanceof Error && /nudges/.test(e.message));
-  await assert.rejects(() => port.fieldSetSilence('w1', false, true), (e) => e instanceof Error && /nudges/.test(e.message));
-  await assert.rejects(() => port.fieldSetSilence('w1', null, null), (e) => e instanceof Error && /silenced/.test(e.message));
+  await assert.rejects(() => port.fieldSetSilence(true, null), (e) => e instanceof Error && /nudges/.test(e.message));
+  await assert.rejects(() => port.fieldSetSilence(false, true), (e) => e instanceof Error && /nudges/.test(e.message));
+  await assert.rejects(() => port.fieldSetSilence(null, null), (e) => e instanceof Error && /silenced/.test(e.message));
   assert.deepEqual(calls, []);
 });

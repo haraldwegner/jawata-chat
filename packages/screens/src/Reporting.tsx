@@ -63,7 +63,7 @@ export function Reporting({ port, handle }: ScreenProps): ReactElement {
     setBusy(true);
     setSilenceError('');
     try {
-      setStatus(await port.fieldSetSilence(null, silenced) as unknown as FieldStatus);
+      setStatus(await port.fieldSetSilence(silenced) as unknown as FieldStatus);
     } catch (error) {
       setSilenceError(error instanceof Error ? error.message : String(error));
     } finally {

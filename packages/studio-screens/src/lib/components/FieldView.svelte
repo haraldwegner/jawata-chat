@@ -92,9 +92,7 @@
     silenceBusy = true;
     silenceError = "";
     try {
-      for (const w of workspaces) {
-        status = await fieldSetSilence(w.workspace, null, checked);
-      }
+      status = await fieldSetSilence(null, checked);
     } catch (error) {
       silenceError = String(error);
     } finally {

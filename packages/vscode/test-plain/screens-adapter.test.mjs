@@ -93,9 +93,38 @@ describe('screensAdapter', () => {
       assert.equal(hits[0].owner, entry.owner, `${name} reached ${hits[0].owner}, not ${entry.owner}`);
       assert.deepEqual(hits[0].args, ['a1', 2]);
     }
-    assert.equal(stubs.manager.seen.length, 38);
-    assert.equal(stubs.engine.seen.length, 15);
+    assert.equal(stubs.manager.seen.length, 40);
+    assert.equal(stubs.engine.seen.length, 13);
     assert.equal(stubs.host.seen.length, 9);
+  });
+
+  it('resolutionStatus and engineVersions answer the manager list, and the engine sees neither call', async () => {
+    const stubs = freshStubs();
+    const list = [{ workspace: 'w1', marker: 'studio-list' }];
+    stubs.manager.call = (name, args) => {
+      stubs.manager.seen.push({ owner: 'manager', name, args });
+      return Promise.resolve(list);
+    };
+    stubs.engine.call = (name, args) => {
+      stubs.engine.seen.push({ owner: 'engine', name, args });
+      return Promise.resolve({ marker: 'engine-object' });
+    };
+    const adapter = build(stubs);
+    assert.deepEqual(await adapter.port.resolutionStatus(), list);
+    assert.deepEqual(await adapter.port.engineVersions(), list);
+    const engineNames = stubs.engine.seen.map((c) => c.name);
+    assert.equal(engineNames.includes('resolutionStatus'), false);
+    assert.equal(engineNames.includes('engineVersions'), false);
+  });
+
+  it('fieldSetSilence reaches the engine once with the silenced flag only and the manager sees no call', async () => {
+    const stubs = freshStubs();
+    const adapter = build(stubs);
+    await adapter.port.fieldSetSilence(true);
+    const engineCalls = stubs.engine.seen.filter((c) => c.name === 'fieldSetSilence');
+    assert.equal(engineCalls.length, 1);
+    assert.deepEqual(engineCalls[0].args, [true]);
+    assert.equal(stubs.manager.seen.filter((c) => c.name === 'fieldSetSilence').length, 0);
   });
 
   it('the adapter has no call of its own: its keys are the keys of PORT_CALLS, it serves 62 calls, and its source names no owner', () => {

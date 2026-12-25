@@ -20,12 +20,12 @@ export interface ScreensPort {
   experienceVerb(verb: string, args: Json): Promise<Json>;
   /** Changes the memory settings; the two kept on the page of Preferences are not sent here. */
   updateSettings(settings: Json): Promise<Json>;
-  /** Whether the engine answers and which projects it cannot read. */
+  /** Whether each running engine answers and which projects it cannot read: a list, one row per workspace, from the manager. */
   resolutionStatus(): Promise<Json>;
   /** The failures the engine recorded on this machine. */
   fieldStatus(): Promise<Json>;
-  /** Switches the failure reminders on or off. The workspace names the engine the switch is for; a host with one engine takes null. */
-  fieldSetSilence(workspace: string | null, silenced: boolean): Promise<Json>;
+  /** Switches the failure reminders on or off, on the engine the host reaches; a host with several engines sets it on each, inside its own answer. */
+  fieldSetSilence(silenced: boolean): Promise<Json>;
   /** The seats with their settings. */
   seatsView(): Promise<Json>;
   /** Proposes a change to one seat; held until the page's Apply. */
@@ -149,7 +149,7 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   knowledgeStatus: { kind: 'promise', owner: 'engine' },
   experienceVerb: { kind: 'promise', owner: 'engine' },
   updateSettings: { kind: 'promise', owner: 'manager' },
-  resolutionStatus: { kind: 'promise', owner: 'engine' },
+  resolutionStatus: { kind: 'promise', owner: 'manager' },
   fieldStatus: { kind: 'promise', owner: 'engine' },
   fieldSetSilence: { kind: 'promise', owner: 'engine' },
   seatsView: { kind: 'promise', owner: 'engine' },
@@ -202,7 +202,7 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   eclipseWorkspaces: { kind: 'promise', owner: 'manager' },
   forgetEclipseWorkspace: { kind: 'promise', owner: 'manager' },
   editorTheme: { kind: 'promise', owner: 'host' },
-  engineVersions: { kind: 'promise', owner: 'engine' },
+  engineVersions: { kind: 'promise', owner: 'manager' },
   brainConnect: { kind: 'promise', owner: 'engine' },
   seatConfigSave: { kind: 'promise', owner: 'engine' },
   seatConfigApply: { kind: 'promise', owner: 'engine' },

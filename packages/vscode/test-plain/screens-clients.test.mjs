@@ -156,19 +156,21 @@ describe('(4) the engine client posts each call, opens the stream once and settl
     assert.equal(t.streams.length, 1);
   });
 
-  it('posts fieldSetSilence with exactly the workspace and silenced keys, the workspace as given or null', async () => {
+  it('posts fieldSetSilence with exactly the silenced key and no workspace key', async () => {
     const t = fakeTransport();
     const client = engine.createEngineClient({ locate: async () => ({ url: 'http://e', key: 'K' }), transport: t, connectionId: 'c1' });
-    client.call('fieldSetSilence', ['w1', true]);
+    client.call('fieldSetSilence', [true]);
     await tick();
     assert.equal(t.posts.length, 1);
     const reqA = JSON.parse(t.posts[0].body);
     assert.equal(reqA.method, 'fieldSetSilence');
-    assert.deepEqual(reqA.params, { workspace: 'w1', silenced: true });
-    client.call('fieldSetSilence', [null, false]);
+    assert.deepEqual(reqA.params, { silenced: true });
+    assert.equal('workspace' in reqA.params, false);
+    client.call('fieldSetSilence', [false]);
     await tick();
     const reqB = JSON.parse(t.posts[1].body);
-    assert.deepEqual(reqB.params, { workspace: null, silenced: false });
+    assert.deepEqual(reqB.params, { silenced: false });
+    assert.equal('workspace' in reqB.params, false);
   });
 });
 

@@ -27,6 +27,7 @@ import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfter
 import { createProjectChoosers } from './host/projectChoosers';
 import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvider';
 import { createScreensOwners } from './host/screensOwners';
+import { recordingOwnersFromEnv } from './host/screensRecorder';
 import { createScreensHost } from './host/screensHost';
 import { windowDialogs } from './host/screensHostDialogs';
 import { fetchTransport } from './host/screensTransport';
@@ -144,6 +145,11 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     connectionId: vscode.env.sessionId,
     host: createScreensHost({ dialogs: windowDialogs(), version: String(context.extension.packageJSON.version), editorTheme: () => null }),
   });
+  // a run that sets JAWATA_SCREENS_RECORD gets the answers its screens received written to that file (28l C4 fix, F1); otherwise these are the same owners
+  const screensSeen = recordingOwnersFromEnv(screensOwners, process.env, {
+    makeDir: folder => { fs.mkdirSync(folder, { recursive: true }); },
+    writeFile: (file, text) => { fs.writeFileSync(file, text); },
+  });
 
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
   void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
@@ -172,7 +178,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       chat.attachPanel(new WebviewViewPort(host));
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
-    registerScreensView(vscode.window, new ScreensViewProvider(context.extensionUri, screensOwners)),
+    registerScreensView(vscode.window, new ScreensViewProvider(context.extensionUri, screensSeen)),
     { dispose: () => { screensOwners.dispose(); } },
     new StatusBar(sessionManager),
     ...Object.entries(chatCommands({ chat, showChat }))

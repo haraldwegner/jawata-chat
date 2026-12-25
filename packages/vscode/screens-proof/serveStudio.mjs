@@ -46,6 +46,8 @@ function main(argv) {
     if (argv[i] === '--editor-folder' && argv[i + 1]) {
       folders.push(resolve(argv[i + 1]));
       i += 1;
+    } else if (['--editor-window', '--editor-pid', '--editor-seq', '--plans-folder'].includes(argv[i]) && argv[i + 1] !== undefined) {
+      i += 1;
     } else {
       process.stderr.write('usage: serveStudio.mjs <handoffDir> <serve.json> --editor-folder <folder> [...]\n');
       process.exit(2);

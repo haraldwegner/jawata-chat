@@ -2,7 +2,7 @@
 # The screens record (F1, 28l S7): an isolated editor window opens the screens view against the REAL engine and the REAL studio door,
 # which the studio's own row live-serve has started and described in the serve.json file. The window clicks every tab of the page and
 # the recorder (JAWATA_SCREENS_RECORD) writes the answers; nothing is compared here beyond the tab count and the record count.
-# Usage (repository root):  bash packages/vscode/screens-proof/screens-record.sh <serve.json path> <answers file path>
+# Usage (repository root):  bash packages/vscode/screens-proof/screens-record.sh <serve.json path> <answers file path> [fixtures folder]
 # Prints one PASS screens-record line or one FAIL screens-record line. Exit: 0 = PASS, 1 = FAIL (the window ran and the result says
 # otherwise), 2 = could not run. It starts no engine and no door, and it never touches the engine, the studio or /tmp/c4-live: on exit it
 # kills only the stand-in studio it started (the pid it wrote) and the editor processes found by its profile folder, then removes its
@@ -11,7 +11,9 @@ set -uo pipefail
 
 SERVE_ARG="${1:-}"
 ANSWERS_ARG="${2:-}"
-[ -n "$SERVE_ARG" ] && [ -n "$ANSWERS_ARG" ] || { echo "usage: bash packages/vscode/screens-proof/screens-record.sh <serve.json path> <answers file path> (exit 2)"; exit 2; }
+FIXTURES="${3:-}"                                  # optional: the fixtures folder; empty = no replay
+STUDIO_ANSWERS="${JAWATA_SCREENS_STUDIO_ANSWERS:-/tmp/live-screens-answers.json}"
+[ -n "$SERVE_ARG" ] && [ -n "$ANSWERS_ARG" ] || { echo "usage: bash packages/vscode/screens-proof/screens-record.sh <serve.json path> <answers file path> [fixtures folder] (exit 2)"; exit 2; }
 [ -f "$SERVE_ARG" ] || { echo "serve.json is missing: $SERVE_ARG (exit 2)"; exit 2; }
 SERVE="$(cd "$(dirname "$SERVE_ARG")" && pwd)/$(basename "$SERVE_ARG")"
 mkdir -p "$(dirname "$ANSWERS_ARG")" || { echo "the folder of the answers file could not be made: $ANSWERS_ARG (exit 2)"; exit 2; }
@@ -100,9 +102,9 @@ PY
 (
     cd "$VSC" && exec xvfb-run -a bash -c '
         env -i DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" HOME="$0" PATH="$1" LANG=C.UTF-8 \
-            JAWATA_SCREENS_OUT="$2" SCREENS_USER_DATA="$3" SCREENS_EXTENSIONS="$4" SCREENS_FOLDER="$5" JAWATA_SCREENS_RECORD="$8" \
+            JAWATA_SCREENS_OUT="$2" SCREENS_USER_DATA="$3" SCREENS_EXTENSIONS="$4" SCREENS_FOLDER="$5" JAWATA_SCREENS_RECORD="$8" JAWATA_SCREENS_FIXTURES="$9" JAWATA_SCREENS_STUDIO_ANSWERS="${10}" \
             "$6" "$7" --config .vscode-test.screens-record.mjs --label screens-record
-    ' "$T/home" "$PATH" "$OUT" "$T/user-data" "$T/extensions" "$T/window" "$NODE" "$CLI" "$ANSWERS"
+    ' "$T/home" "$PATH" "$OUT" "$T/user-data" "$T/extensions" "$T/window" "$NODE" "$CLI" "$ANSWERS" "$FIXTURES" "$STUDIO_ANSWERS"
 ) > "$T/window.log" 2>&1 &
 WPID=$!
 

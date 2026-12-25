@@ -27,6 +27,7 @@ import { forgetWindow, handOnEveryFolderChange, launchWithPlansFolder, lookAfter
 import { createProjectChoosers } from './host/projectChoosers';
 import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvider';
 import { createScreensOwners } from './host/screensOwners';
+import type { ScreensOwners } from './host/screensAdapter';
 import { recordingOwnersFromEnv } from './host/screensRecorder';
 import { createScreensHost } from './host/screensHost';
 import { windowDialogs } from './host/screensHostDialogs';
@@ -50,6 +51,8 @@ export interface JawataChatApi {
   readyPlaces: readonly Place[];
   /** Settles when the chat's connect at start is over, whether it connected or said why not; at once when it did not connect at start. */
   started: Promise<void>;
+  /** The screens owners, unrecorded: the window run replays the studio's answers through them (F1b). */
+  screensOwners: ScreensOwners;
 }
 
 /** Opens a file the project page names: a relative path is taken from the first workspace folder; a file that is not there says so, and nothing is thrown. */
@@ -200,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     : Promise.resolve();
 
   log('jawata chat extension activated.');
-  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started } : undefined;
+  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners } : undefined;
 }
 
 /** @public called by the editor */

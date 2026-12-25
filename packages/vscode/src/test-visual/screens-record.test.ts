@@ -3,6 +3,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Devtools, pageWhere } from './devtools';
+import { PORT_CALLS, PORT_EVENTS } from '@jawata/screens-port';
+import { createScreensAdapter } from '../host/screensAdapter';
+import { replayStudioCalls, type ReplayIo, type ReplayRouter } from './screensReplay';
+import type { JawataChatApi } from '../extension';
 
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
 
@@ -41,6 +45,20 @@ suite('Visual: the screens view records its answers against the real engine and 
 			}
 			await pause(5000);
 		} finally { devtools.close(); }
+
+		const fixtures = process.env.JAWATA_SCREENS_FIXTURES ?? '';
+		if (fixtures) {
+			const api = await vscode.extensions.getExtension<JawataChatApi>('jawata.jawata-chat')!.activate();
+			const replayIo: ReplayIo = {
+				readFile: file => fs.readFileSync(file, 'utf8'),
+				listJsonFiles: folder => fs.readdirSync(folder).filter(f => f.endsWith('.json')),
+				makeDir: folder => fs.mkdirSync(folder, { recursive: true }),
+				writeFile: (file, text) => fs.writeFileSync(file, text),
+			};
+			const router = createScreensAdapter({ calls: PORT_CALLS, events: PORT_EVENTS }, api.screensOwners).port as unknown as ReplayRouter;
+			const studioAnswers = fs.readFileSync(process.env.JAWATA_SCREENS_STUDIO_ANSWERS ?? '/tmp/live-screens-answers.json', 'utf8');
+			await replayStudioCalls(router, studioAnswers, fixtures, recordFile, replayIo);
+		}
 
 		assert.ok(recordFile && fs.existsSync(recordFile) && fs.statSync(recordFile).size > 0, `the recorder file is absent or empty: ${recordFile}`);
 		const record = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as Record<string, unknown>;

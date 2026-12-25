@@ -6,11 +6,11 @@ import * as vscode from 'vscode';
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
 
 /**
- * Visual: the Jawata Project Manager as a category of the Explorer (28i R1.1, row 28i-UX-1), screenshotted to JAWATA_VISUAL_OUT for a
+ * Visual: the Jawata Sprint Manager as a category of the Explorer (28i R1.1, row 28i-UX-1), screenshotted to JAWATA_VISUAL_OUT for a
  * person to look at: evidence, not a gate. The picture is to show the category among the Explorer's own and no icon of the Project
  * Manager in the activity bar. What the page itself draws depends on the engine this window reaches and is not this picture's subject.
  */
-suite('Visual: the Jawata Project Manager in the Explorer', () => {
+suite('Visual: the Jawata Sprint Manager in the Explorer', () => {
 	test('the category is on screen in the Explorer', async () => {
 		const out = process.env.JAWATA_VISUAL_OUT;
 		assert.ok(out, 'JAWATA_VISUAL_OUT is set');

@@ -1,4 +1,4 @@
-// The Jawata Project Manager's page takes its look from the chat's one stylesheet (28i R1.1 page repair P2, ledger row 28i-UX-2).
+// The Jawata Sprint Manager's page takes its look from the chat's one stylesheet (28i R1.1 page repair P2, ledger row 28i-UX-2).
 // Until 0.2.30 the page loaded no style at all: its html carried one script, its entry a margin reset, so every button was the
 // browser's bare button and nothing followed the editor's theme ("This is fucking ugly.").
 // The built bundle (dist/project-webview.js) is run in a page with no vscode host and answered as the bridge answers it; then the
@@ -79,7 +79,7 @@ function bareButtons(v) {
   return v.buttons().filter(b => A_BUTTONS_LOOK.some(name => !givenTo(b, rules).has(name))).map(say);
 }
 
-describe('the Jawata Project Manager\'s page takes the chat\'s stylesheet', () => {
+describe('the Jawata Sprint Manager\'s page takes the chat\'s stylesheet', () => {
   it('its entry installs the chat\'s stylesheet, whole and once, and puts the stylesheet\'s scope on the page\'s root', async () => {
     const v = await laidOut({ snapshot: JSON.parse(fs.readFileSync(path.join(fixtureDir, 'empty.json'), 'utf8')) });
     try {

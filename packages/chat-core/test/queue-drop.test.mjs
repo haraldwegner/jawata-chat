@@ -1,5 +1,5 @@
 // A prompt that waits behind the running turn can be taken out before it is sent (28i R1.1 D25, ledger row 28i-UX-6; his words after
-// two buttons of the Jawata Project Manager had sent their prompts while a turn ran: "If a prompt is in the queue I cannot cancel it.",
+// two buttons of the Jawata Sprint Manager had sent their prompts while a turn ran: "If a prompt is in the queue I cannot cancel it.",
 // "There should be a cross for cancellin"). Each waiting prompt has a number; the page asks with `dropQueued` and that number, the
 // core takes that one out, says `promptDropped`, and the agent never gets it. The agent is the slow fake of queue.test.mjs.
 import { test } from 'node:test';

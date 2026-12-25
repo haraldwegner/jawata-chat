@@ -25,13 +25,13 @@ const files = [
   packageJsonPath,
 ];
 
-const NEW_NAME = ['Jawata', 'Project', 'Manager'].join(' ');
+const NEW_NAME = ['Jawata', 'Sprint', 'Manager'].join(' ');
 const OLD_PATTERN = new RegExp(
-  ['Project', 'Control'].join(' ') + '|' + ['jawata', 'project(?! manager)'].join(' '),
+  ['Project', 'Control'].join(' ') + '|' + ['jawata', 'project'].join(' '),
   'i',
 );
 
-test('package.json description names the view Jawata Project Manager', () => {
+test('package.json description names the view Jawata Sprint Manager', () => {
   const pkg = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   assert.equal(pkg.description.includes(NEW_NAME), true);
   assert.equal(pkg.description.includes(['project', 'control', 'page'].join(' ')), false);

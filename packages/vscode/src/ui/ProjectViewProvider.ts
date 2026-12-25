@@ -6,7 +6,7 @@ import { themeCss } from './theme';
 import { postToPage } from './ViewPort';
 
 /**
- * The project page, one category of the Explorer (Jawata Project Manager): a webview that loads the built project-view bundle, and answers its messages through the bridge over the
+ * The project page, one category of the Explorer (Jawata Sprint Manager): a webview that loads the built project-view bundle, and answers its messages through the bridge over the
  * host's ProjectSource. The bridge is made when the view is resolved and let go when the view is disposed.
  */
 export class ProjectViewProvider implements vscode.WebviewViewProvider {

@@ -88,12 +88,12 @@ const MARKED_LABELS = `(() => {
 })()`;
 
 /**
- * Visual, 28i R1.2-3 round 2, T1: the rows of the Jawata Project Manager are laid out as one line each, the state words and the ⋯ keep
+ * Visual, 28i R1.2-3 round 2, T1: the rows of the Jawata Sprint Manager are laid out as one line each, the state words and the ⋯ keep
  * one right edge, the fold ▾ of a sprint is before its name, and an open row menu is a pop-up over the rows below it, in three labelled
  * groups. The window is started with a debugging port (`.vscode-test.project-rows.mjs`). Writes a picture to JAWATA_ROWS_OUT; it does
  * nothing when the run does not ask for it.
  */
-suite('Visual: the rows of the Jawata Project Manager are laid out in lines', function () {
+suite('Visual: the rows of the Jawata Sprint Manager are laid out in lines', function () {
   this.timeout(240000);
   let folder: string | undefined;
 

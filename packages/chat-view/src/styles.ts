@@ -293,7 +293,7 @@ const RULES: Rule[] = [
   ['.side-thread.side-panel', 'flex: 1; min-height: 0; max-height: none; height: 100%; margin: 0; border: 0; border-radius: 0;'],
   ['.side-panel .side-entries', 'flex: 1;'],
   ['.consult-agent', 'font-size: 11px; color: var(--jc-quiet);'],
-  // the quiet button; every button of the Jawata Project Manager's page is one, whatever class it has, so none there can keep the browser's look
+  // the quiet button; every button of the Jawata Sprint Manager's page is one, whatever class it has, so none there can keep the browser's look
   ['.tool-btn, .project-view button, .project-note button', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.tool-btn:hover, .project-view button:hover, .project-note button:hover', 'background: var(--jc-mine);'],
   ['.tool-btn:disabled, .project-view button:disabled, .project-note button:disabled', 'opacity: 0.5; cursor: default;'],
@@ -338,7 +338,7 @@ const RULES: Rule[] = [
   ['.load-overlay.visible', 'display: flex;'],
   ['.page-failed', 'display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; color: var(--jc-text);'],
 
-  // the Jawata Project Manager's page (packages/project-view), one category of the Explorer: the same tokens as the chat, no colour of its own.
+  // the Jawata Sprint Manager's page (packages/project-view), one category of the Explorer: the same tokens as the chat, no colour of its own.
   // Its root scrolls by a rule of its own element; here it is given its place under a line the page says above it, and its room.
   ['.project-view', 'flex: 1 1 auto; min-height: 0; padding: var(--jc-gap) var(--jc-pad);'],
   ['.project-note', 'flex: none; margin: 0; padding: var(--jc-gap) var(--jc-pad);'],
@@ -374,7 +374,7 @@ export const CHAT_CSS = `${hostRule}\n${scoped(RULES)}\n${MOTION}\n`;
 
 /**
  * Puts the stylesheet into a page's head and returns its element, which the one who put it there takes out again. Every page of ours
- * gets its look this way, the chat's and the Jawata Project Manager's, so there is one stylesheet and no second one beside it.
+ * gets its look this way, the chat's and the Jawata Sprint Manager's, so there is one stylesheet and no second one beside it.
  */
 export function installStyle(page: Document): HTMLStyleElement {
   const style = page.createElement('style');

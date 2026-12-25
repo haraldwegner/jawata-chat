@@ -47,7 +47,7 @@ suite('Visual: the cross on a waiting prompt (28i R1.1 D25)', function () {
 		// the turn that runs; its end is not waited for
 		void vscode.commands.executeCommand('jawataChat.sendPrompt', 'Reply with exactly the one word: done');
 		await pause(3000);
-		// sent the way a button outside the chat sends (the Jawata Project Manager's): by the chat's own command, while the turn runs
+		// sent the way a button outside the chat sends (the Jawata Sprint Manager's): by the chat's own command, while the turn runs
 		for (const text of WAITING) { await vscode.commands.executeCommand('jawataChat.sendPrompt', text); }
 		await pause(2000);
 

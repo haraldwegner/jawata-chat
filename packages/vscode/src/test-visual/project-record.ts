@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-/** The project record a picture test has the Jawata Project Manager draw: the one the page's own tests draw, with sprints, stages and audits in it. */
+/** The project record a picture test has the Jawata Sprint Manager draw: the one the page's own tests draw, with sprints, stages and audits in it. */
 const FIXTURES = path.join(__dirname, '..', '..', '..', 'project-view', 'test', 'fixtures');
 
 /**

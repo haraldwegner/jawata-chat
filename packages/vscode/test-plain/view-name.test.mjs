@@ -1,4 +1,4 @@
-// The project view's name is Jawata Project Manager everywhere in packages/vscode: no file of the package's source, plain tests or
+// The project view's name is Jawata Sprint Manager everywhere in packages/vscode: no file of the package's source, plain tests or
 // package.json still uses an old name, and the view with the id jawataChat.project carries the new name in its contribution.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ const PACKAGE = fileURLToPath(new URL('..', import.meta.url));
 
 // The old names are joined from parts at run time, so this file does not contain them itself.
 const OLD_CONTROL = new RegExp(['Project', 'Control'].join(' '), 'i');
-const OLD_JAWATA = new RegExp(`${['jawata', 'project'].join(' ')}(?! manager)`, 'i');
+const OLD_JAWATA = new RegExp(['jawata', 'project'].join(' '), 'i');
 
 const SKIPPED = new Set(['node_modules', 'dist', 'out']);
 
@@ -39,10 +39,10 @@ test('no file of packages/vscode (src, test-plain, package.json) uses an old nam
   assert.deepEqual(offending, [], `files that still use an old name: ${offending.join(', ')}`);
 });
 
-test('the view jawataChat.project, in any group of contributes.views, is named Jawata Project Manager', () => {
+test('the view jawataChat.project, in any group of contributes.views, is named Jawata Sprint Manager', () => {
   const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8'));
   const views = Object.values(manifest.contributes.views ?? {}).flat();
   const view = views.find(v => v.id === 'jawataChat.project');
   assert.ok(view, 'a view with the id jawataChat.project');
-  assert.equal(view.name, 'Jawata Project Manager');
+  assert.equal(view.name, 'Jawata Sprint Manager');
 });

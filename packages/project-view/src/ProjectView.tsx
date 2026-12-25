@@ -291,11 +291,13 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             const key = `startup/${path}`;
             return (
               <li key={path} data-role="startup-document" data-path={path} onContextMenu={e => { e.preventDefault(); setOpenMenu(key); }}>
-                <button type="button" data-role="startup-name" title="The first description of what you want. Click to open it." onClick={() => onOpen(path)}>Start-up document</button>{' '}
-                <span data-role="startup-cut">{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
+                <div style={ROW_LINE}>
+                <span data-role="startup-name" title="The first description of what you want." style={NAME_CELL}>Start-up document</span>{' '}
+                <span data-role="startup-cut" title="The sprints this document was cut into." style={{ color: 'var(--jc-ok, #89d185)' }}>{`cut into ${count} ${count === 1 ? 'sprint' : 'sprints'}`}</span>{' '}
                 <RowMenu menuKey={key} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="startup-more" moreTitle="The start-up document's menu: opening it." menuRole="startup-menu">
                   <button type="button" data-role="startup-open-entry" title="Opens the start-up document in the editor." onClick={() => { setOpenMenu(null); onOpen(path); }}>Open the document</button>
                 </RowMenu>
+                </div>
               </li>
             );
           })}
@@ -372,6 +374,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 )}
               </span>
               <RowMenu menuKey={inHead} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="sprint-more" moreTitle="The sprint's menu: marking its open stages to be done." menuRole="sprint-menu">
+                <MenuGroup label="your mark, acts here">
                 {sprint.stages.some(s => !s.mark) && (
                   <button type="button" data-role="mark-sprint-entry" title={`Marks every open stage of ${sprint.name} to be done. Marking only selects: nothing starts until you run the marked stages. The mark is kept in the engine's record of the plan, not in this view, so every editor shows the same mark.`}
                     onClick={() => onCommand({ name: 'mark', arguments: { sprint: sprint.name } })}>Mark the whole sprint to be done</button>
@@ -380,6 +383,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   <button type="button" data-role="unmark-sprint-entry" title="Takes every mark off this sprint's stages."
                     onClick={() => onCommand({ name: 'unmark', arguments: { sprint: sprint.name } })}>Unmark the sprint</button>
                 )}
+                </MenuGroup>
                 {sprintSpec !== '' && (
                   <button type="button" data-role="open-sprint-document-entry" title="Opens the sprint's spec document in the editor."
                     onClick={() => { setOpenMenu(null); onOpen(sprintSpec); }}>Open the sprint document</button>
@@ -453,7 +457,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                         {w.phase === undefined ? 'Approve plan…' : `Approve plan of phase ${w.phase}…`}
                       </button>
                     ))}
-                    {p.document !== '' && (
+                    {p.document !== '' && p.documentMissing !== true && (
                       <button type="button" data-role="doc-open-entry" title={openTitle} onClick={() => { onOpen(p.document); setOpenMenu(null); }}>Open the document</button>
                     )}
                   </RowMenu>
@@ -493,16 +497,20 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                       <>
                         {' '}
                         <RowMenu menuKey={relKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="release-more" moreTitle="The release's menu: your release word, no release here, the plan." menuRole="release-menu">
+                          <MenuGroup label="your decision, acts here">
                           {relBinds !== null && (
                             <button type="button" data-role="release-row-release-entry"
                               title={`Your release word for R${relBinds.stage}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
                               onClick={() => { asks.ask(relKey, releaseQuestion(relBinds)); setOpenMenu(null); }}>Release…</button>
-                          )}{' '}
+                          )}
+                          </MenuGroup>
+                          <MenuGroup label="its release">
                           {relBinds !== null && (
                             <button type="button" data-role="release-row-no-entry"
                               title={`${relBinds.stage} gets no release of its own: R${relBinds.stage} goes, and the work ships with the next release in the plan.`}
                               onClick={() => { onCommand({ name: 'release_no', arguments: { sprint: relBinds.sprint, stage: relBinds.stage } }); setOpenMenu(null); }}>No release here</button>
-                          )}{' '}
+                          )}
+                          </MenuGroup>
                           {relPath !== null && (
                             <button type="button" data-role="release-row-open-entry" title="Opens the plan at this release."
                               onClick={() => { onOpen(relPath); setOpenMenu(null); }}>Open the release in the plan</button>
@@ -577,10 +585,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             <div key={found.name} data-role="found-sprint" onContextMenu={e => { e.preventDefault(); setOpenMenu(`found/${found.name}`); }}>
               <div style={ROW_LINE}>
               <span style={NAME_CELL}>{found.name}</span>{' '}
-              <span>{`${found.stageCount} stages`}</span>{' '}
-              <span>{`${found.progress.passed} of ${found.progress.entered} steps`}</span>{' '}
-              {found.unread.length > 0 && <span data-role="unread">{`Could not read: ${found.unread.join(', ')}`}</span>}{' '}
-              {(found.otherHeadings ?? 0) > 0 && <span data-role="found-other-headings" title={otherHeadingsWords(found.otherHeadings ?? 0).title}>{otherHeadingsWords(found.otherHeadings ?? 0).text}</span>}{' '}
+              <span style={{ marginLeft: '0.5em' }}>{`${found.stageCount} stages`}</span>{' '}
+              <span style={{ marginLeft: '0.5em' }}>{`${found.progress.passed} of ${found.progress.entered} steps`}</span>{' '}
+              {found.unread.length > 0 && <span data-role="unread" style={{ marginLeft: '0.5em' }}>{`Could not read: ${found.unread.join(', ')}`}</span>}{' '}
+              {(found.otherHeadings ?? 0) > 0 && <span data-role="found-other-headings" title={otherHeadingsWords(found.otherHeadings ?? 0).title} style={{ marginLeft: '0.5em' }}>{otherHeadingsWords(found.otherHeadings ?? 0).text}</span>}{' '}
               <RowMenu menuKey={`found/${found.name}`} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="found-more" moreTitle="The found sprint's menu: taking it into the record." menuRole="found-menu">
                 <button type="button" data-role="import-sprint" title="Brings this sprint into the record from its files. You are asked first." onClick={() => asks.ask(`found/${found.name}`, { text: `Import ${found.name}?`, command: { name: 'import_sprint', arguments: { sprint: found.name } } })}>Take into the record → chat</button>
               </RowMenu>
@@ -822,22 +830,16 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
       <span data-role="bar-count" style={COUNT_CELL}>{`${stage.bar.passed} of ${stage.bar.entered}`}</span>{' '}
       <span style={{ flex: 'none', display: 'inline-block', width: '1.2em', textAlign: 'center' }}>{stage.checkpoint !== '' && <span data-role="checkpoint-mark" title={checkpointTitle}>{warned ? '◇' : '◆'}</span>}</span>{' '}
       <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="stage-more" moreTitle="The stage's menu: its mark, its run and its release." menuRole="stage-menu">
-        {planPath !== '' && (
-          <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."
-            onClick={() => { setOpenMenu(null); onOpen(planPath); }}>Open the stage in the plan</button>
-        )}
-        {stage.findings && (
-          <button type="button" data-role="open-stage-findings-entry" title="Opens the findings of this stage in the editor."
-            onClick={() => { setOpenMenu(null); onOpen(findingsFile); }}>{`Open its findings (${stage.findings.count})`}</button>
-        )}
         <MenuGroup label="asks jawata in the chat">
+          {stage.mark && (
+            <button type="button" data-role="run-marked-entry" title={`Starts the work on the ${marked} marked stages, once, in the chat. A stage you mark while it runs joins that run. Asks once more before it does.`} onClick={onRunMarked}>{`Run the marked stages (${marked}) → chat`}</button>
+          )}
+        </MenuGroup>
+        <MenuGroup label="your decision, acts here">
           {binds !== null && binds.sprint === sprint && binds.stage === stage.id && (
             <button type="button" data-role="release-entry"
               title={`Your release word for R${stage.id}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
               onClick={() => { asks.ask(menuKey, releaseQuestion(binds)); setOpenMenu(null); }}>Release…</button>
-          )}
-          {stage.mark && (
-            <button type="button" data-role="run-marked-entry" title={`Starts the work on the ${marked} marked stages, once, in the chat. A stage you mark while it runs joins that run. Asks once more before it does.`} onClick={onRunMarked}>{`Run the marked stages (${marked}) → chat`}</button>
           )}
         </MenuGroup>
         <MenuGroup label="your mark, acts here">
@@ -848,9 +850,17 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
           )}
         </MenuGroup>
         <MenuGroup label="its release">
-          <button type="button" data-role="release-yes" data-current={stage.release.row ? 'true' : undefined} title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}>Gets a release</button>
-          <button type="button" data-role="release-no" data-current={stage.release.row ? undefined : 'true'} title={`${stage.id} gets no release of its own: its work ships with the next release in the plan, and the row R${stage.id} goes.`} onClick={() => onCommand({ name: 'release_no', arguments: args })}>No release</button>
+          <button type="button" data-role="release-yes" data-current={stage.release.row ? 'true' : undefined} title={`${stage.id} is followed by a release of its own (R${stage.id}), which waits for your sign-off. Stages before it that have no release of their own ship with it.`} onClick={() => onCommand({ name: 'release_yes', arguments: args })}><span>{stage.release.row ? '●' : '○'}</span> Gets a release</button>
+          <button type="button" data-role="release-no" data-current={stage.release.row ? undefined : 'true'} title={`${stage.id} gets no release of its own: its work ships with the next release in the plan, and the row R${stage.id} goes.`} onClick={() => onCommand({ name: 'release_no', arguments: args })}><span>{stage.release.row ? '○' : '●'}</span> No release</button>
         </MenuGroup>
+        {planPath !== '' && (
+          <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."
+            onClick={() => { setOpenMenu(null); onOpen(planPath); }}>Open the stage in the plan</button>
+        )}
+        {stage.findings && (
+          <button type="button" data-role="open-stage-findings-entry" title="Opens the findings of this stage in the editor."
+            onClick={() => { setOpenMenu(null); onOpen(findingsFile); }}>{`Open its findings (${stage.findings.count})`}</button>
+        )}
       </RowMenu>
       </div>
       <Ask where={menuKey} asks={asks} />

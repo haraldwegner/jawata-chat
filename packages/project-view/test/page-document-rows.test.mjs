@@ -95,7 +95,7 @@ test('every drawn document row has a ⋯ button, and a right click on a row open
   const { snapshot } = withSteps();
   const v = await drawWith(snapshot);
   try {
-    for (const step of ['BRAINSTORM', 'SPEC', 'DESIGN', 'PLAN']) {
+    for (const step of ['BRAINSTORM', 'SPEC', 'PLAN']) {
       assert.ok(rowOf(v, step).querySelector('[data-role="document-more"]'), `the ${step} row holds a ⋯ button`);
     }
     await v.contextMenu(rowOf(v, 'BRAINSTORM'));
@@ -146,12 +146,12 @@ test('with a signOff row for the spec the spec menu holds Sign off…, its click
   } finally { w.dispose(); }
 });
 
-test('a row whose document is empty opens its menu and holds no open entry', async () => {
+test('a row whose document is empty draws no menu and holds no open entry', async () => {
   const { snapshot } = withSteps();
   const v = await drawWith(snapshot);
   try {
     await v.contextMenu(rowOf(v, 'DESIGN'));
-    assert.equal(v.$$('[data-role="document-menu"]').length, 1, 'the DESIGN menu opens');
+    assert.equal(v.$$('[data-role="document-menu"]').length, 0, 'the DESIGN row, with an empty document, draws no menu');
     assert.ok(rowOf(v, 'DESIGN').querySelector('[data-role="doc-open-entry"]') === null, 'the empty DESIGN row holds no open entry');
   } finally { v.dispose(); }
 });

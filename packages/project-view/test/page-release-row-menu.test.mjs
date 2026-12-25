@@ -67,7 +67,7 @@ async function drawWith(snapshot) {
 const releaseLi = (v) => v.$('[data-role="progress-row"][data-row="release"]');
 
 test('(1) the release progress row holds one release-more, and a click opens exactly one release-menu in it', async () => {
-  const v = await drawWith(snap());
+  const v = await drawWith(snap({ binds: BOUND }));
   try {
     const more = releaseLi(v).querySelectorAll('[data-role="release-more"]');
     assert.equal(more.length, 1, 'the release row holds one release-more button');
@@ -77,7 +77,7 @@ test('(1) the release progress row holds one release-more, and a click opens exa
 });
 
 test('(1b) a right click on the release row opens its release-menu', async () => {
-  const v = await drawWith(snap());
+  const v = await drawWith(snap({ binds: BOUND }));
   try {
     v.rightClick(releaseLi(v));
     assert.equal(releaseLi(v).querySelectorAll('[data-role="release-menu"]').length, 1, 'a right click opens the release-menu inside the release row');
@@ -137,13 +137,13 @@ test('(3) with the release word bound to 2a, the menu holds No release here, and
 test('(4) with no release word bound, or bound to a stage the row does not hold, the menu holds neither entry', async () => {
   const none = await drawWith(snap({ binds: null }));
   try {
-    none.click(releaseLi(none).querySelector('[data-role="release-more"]'));
+    assert.ok(releaseLi(none).querySelector('[data-role="release-more"]') === null, 'no release-more is drawn when the menu would hold no entry');
     assert.ok(none.$('[data-role="release-row-release-entry"]') === null, 'no Release… entry without a bound stage');
     assert.ok(none.$('[data-role="release-row-no-entry"]') === null, 'no No release here entry without a bound stage');
   } finally { none.dispose(); }
   const other = await drawWith(snap({ binds: { sprint: '28i', stage: '2b' } }));
   try {
-    other.click(releaseLi(other).querySelector('[data-role="release-more"]'));
+    assert.ok(releaseLi(other).querySelector('[data-role="release-more"]') === null, 'no release-more is drawn when the bound stage is not in the row');
     assert.ok(other.$('[data-role="release-row-release-entry"]') === null, 'no Release… entry when the bound stage is not in the row');
     assert.ok(other.$('[data-role="release-row-no-entry"]') === null, 'no No release here entry when the bound stage is not in the row');
   } finally { other.dispose(); }
@@ -166,7 +166,7 @@ test('(5) with a PLAN document path, the menu holds Open the release in the plan
 test('(5b) with an empty PLAN document there is no open-in-the-plan entry', async () => {
   const v = await drawWith(snap({ plan: '' }));
   try {
-    v.click(releaseLi(v).querySelector('[data-role="release-more"]'));
+    assert.ok(releaseLi(v).querySelector('[data-role="release-more"]') === null, 'no release-more is drawn without a PLAN document, since its menu would be empty');
     assert.ok(v.$('[data-role="release-row-open-entry"]') === null, 'no open entry without a PLAN document');
   } finally { v.dispose(); }
 });

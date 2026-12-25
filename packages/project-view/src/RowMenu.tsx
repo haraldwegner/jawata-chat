@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 /**
  * The layout of a row: one line that never wraps; the name takes the room it needs and may be cut with an ellipsis; the
@@ -13,10 +13,22 @@ export const STATE_CELL = { flex: '0 1 auto', minWidth: 0, textAlign: 'right', m
 export const COUNT_CELL = { flex: 'none', textAlign: 'right', marginLeft: '0.5em', whiteSpace: 'nowrap' } as const;
 
 /**
+ * Whether a menu's children hold at least one entry: a React element counts, text such as the spaces between buttons does
+ * not, and a nested MenuGroup counts only when its own children hold an element. One helper, used by MenuGroup and RowMenu.
+ */
+export function holdsEntry(children: ReactNode): boolean {
+  return Children.toArray(children).some((child) => {
+    if (!isValidElement(child)) { return false; }
+    const element = child as ReactElement<{ children?: ReactNode }>;
+    return element.type !== MenuGroup || holdsEntry(element.props.children);
+  });
+}
+
+/**
  * A group of entries in a row menu, with its label above them. The label shows only when the group has entries.
  */
 export function MenuGroup(props: { label: string; children: ReactNode }) {
-  if (Children.toArray(props.children).length === 0) { return null; }
+  if (!holdsEntry(props.children)) { return null; }
   return (
     <div data-role="menu-group" style={{ display: 'flex', flexDirection: 'column' }}>
       <div data-role="menu-group-label" className="menu-group-label" style={{ opacity: 0.7, padding: '0.2em 0.8em', fontSize: '0.9em' }}>
@@ -25,6 +37,29 @@ export function MenuGroup(props: { label: string; children: ReactNode }) {
       {props.children}
     </div>
   );
+}
+
+const SEPARATOR = { borderTop: '1px solid var(--jc-edge, #454545)', margin: '0.25em 0' } as const;
+
+function isGroup(child: ReactNode): boolean {
+  return isValidElement(child) && child.type === MenuGroup;
+}
+
+/**
+ * The entries of a menu as drawn: its groups that hold an entry, and its Open entries after them. A separator goes before
+ * every group but the first drawn element, and before the first Open entry when a group stands before it.
+ */
+function menuItems(children: ReactNode): ReactNode[] {
+  const drawn = Children.toArray(children).filter(child =>
+    isValidElement(child) && (!isGroup(child) || holdsEntry((child as ReactElement<{ children?: ReactNode }>).props.children)));
+  const items: ReactNode[] = [];
+  drawn.forEach((child, i) => {
+    if (i > 0 && (isGroup(child) || isGroup(drawn[i - 1]))) {
+      items.push(<div key={`sep-${i}`} data-role="menu-separator" style={SEPARATOR} />);
+    }
+    items.push(child);
+  });
+  return items;
 }
 
 /**
@@ -41,6 +76,7 @@ export function RowMenu(props: {
   menuRole: string;
   children: ReactNode;
 }) {
+  if (!holdsEntry(props.children)) { return null; }
   const open = props.openMenu === props.menuKey;
   return (
     <span data-role="row-menu-wrap" style={{ display: 'inline-block', position: 'relative', flex: 'none', marginLeft: 'auto', paddingLeft: '0.5em' }}>
@@ -62,7 +98,7 @@ export function RowMenu(props: {
             boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
           }}
         >
-          {props.children}
+          {menuItems(props.children)}
         </div>
       )}
     </span>

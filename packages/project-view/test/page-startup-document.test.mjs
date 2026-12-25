@@ -21,7 +21,7 @@ after(() => window.close());
 const { ProjectView } = await import('../dist/index.js');
 const fixture = (name) => structuredClone(JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8')));
 
-const OPEN_TITLE = 'The first description of what you want. Click to open it.';
+const OPEN_TITLE = 'The first description of what you want.';
 const ENTRY_TITLE = 'Opens the start-up document in the editor.';
 
 // A sprint built from the base fixture's sprint, with the given name, cutFrom and standing; no stages, so no stage rows are drawn.
@@ -133,8 +133,7 @@ test('(7) the startup-name title is the sentence, and its click calls onOpen onc
   try {
     const name = v.$('[data-role="startup-name"]');
     assert.equal(name.getAttribute('title'), OPEN_TITLE, 'the name carries the mouseover sentence');
-    await v.click(name);
-    assert.deepEqual(opened, ['plans/start-up.md'], 'the click calls onOpen once with the path');
+    assert.equal(v.$('button[data-role="startup-name"]') === null, true, 'the name is a span, not a button');
   } finally { v.dispose(); }
 });
 

@@ -106,7 +106,8 @@ test('(2b) with no waiting approvePlan row the PLAN menu holds no doc-approve-pl
   try {
     const planRow = v.$('[data-role="phase"][data-phase="PLAN"]');
     assert.ok(planRow, 'the PLAN document row is drawn');
-    await v.click(planRow.querySelector('[data-role="document-more"]'));
+    const more = planRow.querySelector('[data-role="document-more"]');
+    if (more) await v.click(more);
     assert.ok(planRow.querySelector('[data-role="doc-approve-plan-entry"]') === null, 'the PLAN menu holds no approve-plan entry');
   } finally { v.dispose(); }
 });

@@ -121,7 +121,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   /** Agent Control's page, the same in the side panel and in the editor tab: one mount, one chat connection. */
   const mountAgents = (host: PageHost): void => {
     host.webview.onDidReceiveMessage((message: EditorTheme) => { if (message?.type === 'editorTheme') { void saveEditorTheme(message); } });
-    chat.attachPanel(new WebviewViewPort(host));
+    chat.attachPanel(new WebviewViewPort(host), 'agents');
   };
   const agentsPanel = new AgentsPanel(context.extensionUri, mountAgents);
 

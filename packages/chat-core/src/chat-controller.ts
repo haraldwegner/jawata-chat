@@ -52,6 +52,8 @@ export class ChatController {
   private port?: ViewPort;
   /** The pages beside the chat (Agent Control, the side discussion). */
   private readonly panels = new Set<ViewPort>();
+  /** What each panel beside the chat draws: 'all' is told every message, 'agents' is not told the streamed words. */
+  private readonly panelDrawing = new Map<ViewPort, 'all' | 'agents'>();
   /** The bytes of attached pictures, by the path shown for them, until the prompt that carries them is sent. */
   private readonly images = new Map<string, PromptImage>();
   private pastedCount = 0;
@@ -176,16 +178,24 @@ export class ChatController {
   }
 
   /**
-   * Another page beside the chat (the Agent Control panel, the side discussion): told everything the chat is told, and what it asks is
-   * handled like the chat's own. It does not take the chat's seat.
+   * Another page beside the chat (the Agent Control panel, the side discussion). A panel attached as 'all' (the default) is told
+   * every message the chat is told. A panel attached as 'agents' is told every message except the streamed words (agent message and
+   * thought chunks and side-thread updates); it still gets the team, hire, prompt and turn-boundary messages. What it asks is handled
+   * like the chat's own. It does not take the chat's seat.
    */
-  attachPanel(port: ViewPort): Disposable {
+  attachPanel(port: ViewPort, drawing: 'all' | 'agents' = 'all'): Disposable {
     this.panels.add(port);
+    this.panelDrawing.set(port, drawing);
     const subscriptions = [
       port.onMessage(message => this.hearPanel(port, message)),
-      port.onDispose(() => { this.panels.delete(port); }),
+      port.onDispose(() => { this.forgetPanel(port); }),
     ];
-    return { dispose: () => { subscriptions.forEach(s => s.dispose()); this.panels.delete(port); } };
+    return { dispose: () => { subscriptions.forEach(s => s.dispose()); this.forgetPanel(port); } };
+  }
+
+  private forgetPanel(port: ViewPort): void {
+    this.panels.delete(port);
+    this.panelDrawing.delete(port);
   }
 
   private async hearPanel(port: ViewPort, message: unknown): Promise<void> {
@@ -194,9 +204,15 @@ export class ChatController {
     await this.handle(message);
   }
 
-  /** Tell the panels beside the chat; one that cannot be reached must not fail the others or the conversation. */
+  /**
+   * Tell the panels beside the chat. A panel attached as 'agents' is not told the streamed words (an agent message or thought chunk,
+   * or a side-thread update); every other message reaches it. One that cannot be reached must not fail the others or the conversation.
+   */
   private tellPanels(message: ViewMessage): void {
+    const streamed = message.type === 'sideUpdate'
+      || (message.type === 'sessionUpdate' && (message.update.sessionUpdate === 'agent_message_chunk' || message.update.sessionUpdate === 'agent_thought_chunk'));
     for (const panel of this.panels) {
+      if (streamed && this.panelDrawing.get(panel) === 'agents') { continue; }
       try {
         panel.post(message);
       } catch (e) {

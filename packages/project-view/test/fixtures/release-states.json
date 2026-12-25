@@ -351,6 +351,7 @@
             "passed" : 1
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2a",
           "mark" : false,
           "noPlan" : "28t 2a has no plan yet",
@@ -382,6 +383,7 @@
       "stagesDone" : 1,
       "stagesTotal" : 1,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -503,6 +505,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2a",
           "mark" : false,
           "noPlan" : "28v 2a has no plan yet",
@@ -534,6 +537,7 @@
       "stagesDone" : 0,
       "stagesTotal" : 1,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -655,6 +659,7 @@
             "passed" : 1
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2a",
           "mark" : false,
           "noPlan" : "28u 2a has no plan yet",
@@ -686,6 +691,7 @@
       "stagesDone" : 1,
       "stagesTotal" : 1,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -699,6 +705,27 @@
     }
   ],
   "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28t"
+    },
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28v"
+    },
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28u"
+    },
     {
       "kind" : "release",
       "sprint" : "28u",

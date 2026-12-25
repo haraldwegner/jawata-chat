@@ -143,6 +143,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "findings" : {
             "count" : 4,
             "file" : "/home/me/fixture/findings-ledger/findings-28s.tsv"
@@ -173,6 +174,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "findings" : {
             "count" : 2,
             "file" : "/home/me/fixture/findings-ledger/findings-28s.tsv"
@@ -203,6 +205,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "3",
           "mark" : false,
           "noPlan" : "28s 3 has no plan yet",
@@ -227,6 +230,7 @@
       "stagesDone" : 0,
       "stagesTotal" : 3,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -239,5 +243,13 @@
       }
     }
   ],
-  "waitingForYou" : [ ]
+  "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28s"
+    }
+  ]
 }

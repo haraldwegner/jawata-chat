@@ -164,6 +164,7 @@
             "passed" : 5
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "1",
           "mark" : false,
           "noPlan" : "28w 1 has no plan yet",
@@ -195,6 +196,7 @@
       "stagesDone" : 0,
       "stagesTotal" : 1,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -207,5 +209,13 @@
       }
     }
   ],
-  "waitingForYou" : [ ]
+  "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28w"
+    }
+  ]
 }

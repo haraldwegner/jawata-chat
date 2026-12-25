@@ -1,6 +1,6 @@
 // The checkpoint mark of a reached stage is a click target: it opens the checkpoint's summary document (its title says so),
 // Enter does the same, a stage whose summary is null keeps its plain mark, and a stage without a checkpoint draws no mark.
-// The recorded state is fixtures/contract-checkpoint-summary.json.
+// The recorded state is the engine's own: fixtures/checkpoint-summary.json (its stage at line 244 carries the summary, line 280 holds null).
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -23,8 +23,8 @@ after(() => window.close());
 const { ProjectPage, isProjectSnapshot } = await import('../dist/index.js');
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
-const contract = () => fixture('contract-checkpoint-summary.json');
-const SUMMARY = '/plans/sprint-28/c1b2-checkpoint-summary.md';
+const contract = () => fixture('checkpoint-summary.json');
+const SUMMARY = '/home/me/fixture/checkpoint-summary/plans/28f-evidence/c1b2-checkpoint-summary.md';
 const REACHED = 'Its checkpoint: reached. Click to open its summary.';
 const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 
@@ -65,7 +65,7 @@ async function mount(source) {
 }
 
 const marks = (v) => v.$$('[data-role="checkpoint-mark"]');
-const reachedMark = (v) => marks(v).find(m => (m.getAttribute('title') ?? '').startsWith(REACHED));
+const reachedMark = (v) => marks(v).find(m => m.getAttribute('title') === REACHED);
 const plainMark = (v) => marks(v).find(m => (m.getAttribute('title') ?? '').startsWith('Ends in checkpoint'));
 
 test('the reached stage checkpoint mark has the reached title and role button', async () => {
@@ -98,7 +98,11 @@ test('pressing Enter on the reached mark opens its summary', async () => {
 });
 
 test('a stage whose summary is null keeps its plain mark: no role, and a click opens nothing', async () => {
-  const { source, state } = stubSource(contract());
+  // The recorded state's only null summary sits on a stage without a checkpoint (it draws no mark), so the test sets the summary of
+  // each stage that has a checkpoint to null, in memory only.
+  const snap = contract();
+  for (const sp of snap.sprints) { for (const st of sp.stages) { if (st.checkpoint) { st.checkpointSummary = null; } } }
+  const { source, state } = stubSource(snap);
   const v = await mount(source);
   try {
     const mark = plainMark(v);

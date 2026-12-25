@@ -124,6 +124,7 @@
       "stagesDone" : 0,
       "stagesTotal" : 0,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -214,6 +215,7 @@
       "stagesDone" : 0,
       "stagesTotal" : 0,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -226,5 +228,20 @@
       }
     }
   ],
-  "waitingForYou" : [ ]
+  "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28p"
+    },
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28q"
+    }
+  ]
 }

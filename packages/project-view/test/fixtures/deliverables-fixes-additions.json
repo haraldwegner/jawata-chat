@@ -269,6 +269,7 @@
             "passed" : 4
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "1",
           "mark" : false,
           "noPlan" : "28m 1 has no plan yet",
@@ -302,6 +303,7 @@
             "passed" : 1
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2",
           "mark" : false,
           "noPlan" : "28m 2 has no plan yet",
@@ -335,6 +337,7 @@
             "passed" : 2
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "3",
           "mark" : false,
           "noPlan" : "28m 3 has no plan yet",
@@ -368,6 +371,7 @@
             "passed" : 3
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "4",
           "mark" : false,
           "noPlan" : "28m 4 has no plan yet",
@@ -399,6 +403,7 @@
       "stagesDone" : 1,
       "stagesTotal" : 4,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -411,5 +416,13 @@
       }
     }
   ],
-  "waitingForYou" : [ ]
+  "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28m"
+    }
+  ]
 }

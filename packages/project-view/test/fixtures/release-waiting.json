@@ -288,6 +288,7 @@
             "passed" : 3
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "1",
           "mark" : false,
           "noPlan" : "28j 1 has no plan yet",
@@ -321,6 +322,7 @@
             "passed" : 1
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2",
           "mark" : false,
           "noPlan" : "28j 2 has no plan yet",
@@ -354,6 +356,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "3",
           "mark" : false,
           "noPlan" : "28j 3 has no plan yet",
@@ -378,6 +381,7 @@
       "stagesDone" : 1,
       "stagesTotal" : 3,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -391,6 +395,13 @@
     }
   ],
   "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28j"
+    },
     {
       "kind" : "release",
       "sprint" : "28j",

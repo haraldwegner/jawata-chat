@@ -332,6 +332,7 @@
             "passed" : 4
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "1",
           "mark" : true,
           "noPlan" : "28j 1 has no plan yet",
@@ -365,6 +366,7 @@
             "passed" : 2
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "2",
           "mark" : false,
           "noPlan" : "28j 2 has no plan yet",
@@ -407,6 +409,7 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 1",
+          "checkpointSummary" : null,
           "id" : "3",
           "lock" : "Checkpoint checkpoint 1 of 28j waits for its audit: not audited. Type /override 28j checkpoint 3 to let it through.",
           "lockHire" : {
@@ -439,6 +442,7 @@
             "passed" : 0
           },
           "checkpoint" : "",
+          "checkpointSummary" : null,
           "id" : "4",
           "mark" : true,
           "noPlan" : "28j 4 has no plan yet",
@@ -474,6 +478,7 @@
             "passed" : 0
           },
           "checkpoint" : "checkpoint 2",
+          "checkpointSummary" : null,
           "id" : "5",
           "lock" : "Checkpoint checkpoint 2 of 28j waits for its audit: not audited. Type /override 28j checkpoint 5 to let it through.",
           "lockHire" : {
@@ -504,6 +509,7 @@
       "stagesDone" : 1,
       "stagesTotal" : 5,
       "standing" : "open",
+      "statePhrase" : "back at its brainstorm",
       "unplaced" : [ ],
       "unread" : [ ],
       "whole" : {
@@ -516,5 +522,13 @@
       }
     }
   ],
-  "waitingForYou" : [ ]
+  "waitingForYou" : [
+    {
+      "documentStep" : "BRAINSTORM",
+      "gateWord" : "Brainstorm",
+      "kind" : "decisions",
+      "needWord" : "decisions",
+      "sprint" : "28j"
+    }
+  ]
 }

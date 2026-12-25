@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TITLE_ENTRIES } from '@jawata/acp-contract';
 
 const PACKAGE = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8'));
@@ -91,11 +92,14 @@ test('Import existing sprints… is contributed with its title and sits in the t
   assert.strictEqual(palette.when, 'false');
 });
 
-const FOLDER_COMMANDS = [
-  ['jawataChat.openPlansFolder', 'Open the plans folder', 'folders@1'],
-  ['jawataChat.changePlansFolder', 'Change the plans folder…', 'folders@2'],
-  ['jawataChat.openWorkflowFile', 'Open the workflow file', 'folders@3'],
-];
+// The plug contract declares the three title entries once (@jawata/acp-contract, TITLE_ENTRIES: id and words); this host adds only the menu group of each, which is its own chrome.
+const FOLDER_GROUPS = ['folders@1', 'folders@2', 'folders@3'];
+const FOLDER_COMMANDS = TITLE_ENTRIES.map((entry, i) => [entry.id, entry.title, FOLDER_GROUPS[i]]);
+
+test('the per-host contract test runs over the three entries of the plug contract, none left out', () => {
+  assert.strictEqual(FOLDER_COMMANDS.length, 3);
+  assert.deepStrictEqual(FOLDER_COMMANDS.map(([id]) => id), ['jawataChat.openPlansFolder', 'jawataChat.changePlansFolder', 'jawataChat.openWorkflowFile']);
+});
 
 test('the three folder commands are contributed with exactly their titles', () => {
   for (const [id, title] of FOLDER_COMMANDS) {

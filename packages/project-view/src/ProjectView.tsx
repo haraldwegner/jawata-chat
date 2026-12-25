@@ -333,6 +333,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         const ownPlan = sprint.documentSteps.find(r => r.documentStep === 'PLAN')?.document ?? '';
         const firstPhasePlan = sprint.phases.find(p => p.plan !== '')?.plan ?? '';
         const sprintPlan = ownPlan !== '' ? ownPlan : firstPhasePlan;
+        const sprintFindingsFile = sprint.findings?.file ?? '';
         const planPathOf = (stage: Stage) => {
           const phasePlan = sprint.phases.find(p => p.name === stage.phase)?.plan ?? '';
           return phasePlan !== '' ? phasePlan : ownPlan;
@@ -380,6 +381,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                 {sprintPlan !== '' && (
                   <button type="button" data-role="open-sprint-plan-entry" title="Opens the sprint's plan in the editor."
                     onClick={() => { setOpenMenu(null); onOpen(sprintPlan); }}>Open the plan</button>
+                )}
+                {sprint.findings && (
+                  <button type="button" data-role="open-sprint-findings-entry" title="Opens the findings of this sprint in the editor."
+                    onClick={() => { setOpenMenu(null); onOpen(sprintFindingsFile); }}>Open the findings</button>
                 )}
               </RowMenu>
               </div>
@@ -769,6 +774,7 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
   const warned = stage.checkpoint !== '' && !!stage.audit && WARNING_STATES.includes(stage.audit.state);
   const checkpointTitle = `Ends in checkpoint ${stage.checkpoint}: audited before its release.` + (warned && stage.audit ? ` ${stage.audit.text}` : '');
   const barTitle = `${stage.bar.passed} of ${stage.bar.entered} steps passed` + (importedDone ? `. Read from the plan's files at import. jawata did not see these checks run.` : '');
+  const findingsFile = stage.findings?.file ?? '';
   return (
     <li data-role="stage-row" data-stage-id={stage.id} data-marked={stage.mark ? 'true' : undefined}
       style={stage.mark ? { borderLeft: '3px solid #3794ff', background: 'rgba(55, 148, 255, 0.10)' } : undefined}
@@ -794,6 +800,10 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         {planPath !== '' && (
           <button type="button" data-role="open-stage-plan-entry" title="Opens the plan of this stage's phase in the editor."
             onClick={() => { setOpenMenu(null); onOpen(planPath); }}>Open the stage in the plan</button>
+        )}
+        {stage.findings && (
+          <button type="button" data-role="open-stage-findings-entry" title="Opens the findings of this stage in the editor."
+            onClick={() => { setOpenMenu(null); onOpen(findingsFile); }}>{`Open its findings (${stage.findings.count})`}</button>
         )}
         <MenuGroup label="asks jawata in the chat">
           {binds !== null && binds.sprint === sprint && binds.stage === stage.id && (

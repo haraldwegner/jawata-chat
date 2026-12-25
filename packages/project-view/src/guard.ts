@@ -38,12 +38,18 @@ function isPlan(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isText(v.name) && isNumber(v.passed) && isNumber(v.entered);
 }
 
+/** A findings object: a whole count not below least and a text file. Callers accept an absent key and refuse a null one. */
+function isFindings(v: unknown, least: number): boolean {
+  return isRecord(v) && typeof v.count === 'number' && Number.isInteger(v.count) && v.count >= least && isText(v.file);
+}
+
 function isStage(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isNumber(v.order) && isText(v.title) && isText(v.origin) && isText(v.checkpoint)
     && typeof v.mark === 'boolean' && isText(v.phase) && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
     && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
-    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'));
+    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
+    && (v.findings === undefined || isFindings(v.findings, 1));
 }
 
 const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];
@@ -123,6 +129,7 @@ function isSprint(v: unknown): boolean {
   if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
   if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
   if (v.otherHeadings !== undefined && !isWholeCount(v.otherHeadings)) { return false; }
+  if (v.findings !== undefined && !isFindings(v.findings, 0)) { return false; }
   if (v.stagesDone !== undefined && !isWholeCount(v.stagesDone)) { return false; }
   if (v.stagesTotal !== undefined && !isWholeCount(v.stagesTotal)) { return false; }
   if (v.additions !== undefined && !isWholeCount(v.additions)) { return false; }

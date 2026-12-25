@@ -112,6 +112,8 @@ export interface HisPhaseRow {
 }
 
 export interface Sprint {
+  /** The findings ledger of the sprint: its data row count and the file's absolute path. Absent when the sprint has no ledger file. */
+  findings?: { count: number; file: string };
   name: string;
   /** The document steps of the sprint, in the engine's order. */
   documentSteps: DocumentStepRow[];
@@ -241,6 +243,8 @@ export interface DocumentStepRow {
 }
 
 export interface Stage {
+  /** The findings homed in the stage: their count (at least 1) and the sprint's ledger file. Absent when no finding is homed here. */
+  findings?: { count: number; file: string };
   id: string;
   order: number;
   title: string;

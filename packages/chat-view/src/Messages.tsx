@@ -189,13 +189,19 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
   const measured = useRef({ height: 0 });
   const book = useRef<KeyBook>({ entries: [], base: 0, shift: 0 });
   useMemo(() => { keepKeys(book.current, state.entries); }, [state.entries]);
-  const [view, setView] = useState({ top: 0, size: 0 });
+  const [view, setViewState] = useState({ top: 0, size: 0 });
   const [, setRemeasure] = useState(0);
 
   const base = book.current.base;
   const heightsSeen = [...heights.current.values()];
   const mean = heightsSeen.length > 0 ? heightsSeen.reduce((sum, h) => sum + h, 0) / heightsSeen.length : GUESS_HEIGHT;
   const heightOf = (i: number) => heights.current.get(base + i) ?? mean;
+  // The view the window is drawn from is taken over from the list only when it moved by more than one entry (the mean height), or when the list's size changed:
+  // the margins between entries are not in the heights, so moving the window by one entry changes the list's height by a few pixels, the browser clamps
+  // the position by the same, and without this band the window moves back and forth for ever (28i R1.2, React error #185).
+  const setView = (next: { top: number; size: number }) => {
+    if (Math.abs(next.top - view.top) > mean || next.size !== view.size) { setViewState(next); }
+  };
 
   // The entries near the screen are drawn, the others replaced by one spacer above and one below of the height they take, so the list keeps its
   // length and the person's position. The last entry is always drawn: it may be streaming.

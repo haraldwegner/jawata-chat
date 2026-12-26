@@ -12,5 +12,6 @@ if sh "$hook" "$tmp/trailer" 2>/dev/null; then echo "FAIL: an agent trailer was 
 echo "commit-msg hook: refuses the trailer, accepts a plain message"
 # The hook git actually runs is the versioned one (install-hooks.sh keeps them equal).
 installed="$(git -C "$(dirname "$0")/.." rev-parse --git-path hooks/commit-msg)"
-cmp -s "$hook" "$(dirname "$0")/../$installed" || { echo "FAIL: .git/hooks/commit-msg differs from scripts/commit-msg; run npm install"; exit 1; }
+case "$installed" in /*) target="$installed" ;; *) target="$(dirname "$0")/../$installed" ;; esac
+cmp -s "$hook" "$target" || { echo "FAIL: .git/hooks/commit-msg differs from scripts/commit-msg; run npm install"; exit 1; }
 echo "commit-msg hook: the installed hook is the versioned one"

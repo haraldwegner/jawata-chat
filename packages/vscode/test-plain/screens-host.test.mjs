@@ -1,6 +1,6 @@
 // The screens host owner (src/host/screensHost.ts) on its own: no vscode host. The file is compiled alone with the package's
 // TypeScript compiler into a fresh folder, and the compiled module is imported and driven with injected stand-ins.
-import { before, after, describe, it } from 'node:test';
+import { before, beforeEach, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,19 +13,40 @@ const pkgRoot = path.resolve(here, '..');
 const repoRoot = path.resolve(pkgRoot, '..', '..');
 const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
 
+/** Node's ESM loader needs the .js extension on a relative import; the compiled file's relative imports have none. */
+function addJsExtensions(source) {
+  return source.replace(/(from\s+|import\s+)(['"])(\.{1,2}\/[^'"]*?)\2/g, (m, kw, q, spec) => (path.extname(spec) ? m : `${kw}${q}${spec}.js${q}`));
+}
+
 let screensHost;
+let screensHostDialogs;
+let vscodeStub;
 let outDir;
+
+/** A stand-in for the vscode module: Uri.file, a workspace whose folders the tests set, and a window that records the open dialog's options. */
+const VSCODE_STUB = `export const Uri = { file(p) { return { scheme: 'file', fsPath: p, toString() { return 'file://' + p; } }; } };
+export const workspace = { workspaceFolders: undefined };
+export const window = { shown: [], async showOpenDialog(options) { window.shown.push(options); return undefined; } };
+`;
 
 before(async () => {
   outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'screenshost-'));
   fs.writeFileSync(path.join(outDir, 'package.json'), JSON.stringify({ type: 'module' }));
   const run = spawnSync(process.execPath, [
-    tsc, path.join(pkgRoot, 'src', 'host', 'screensHost.ts'),
-    '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck',
+    tsc, path.join(pkgRoot, 'src', 'host', 'screensHost.ts'), path.join(pkgRoot, 'src', 'host', 'screensHostDialogs.ts'), path.join(pkgRoot, 'src', 'host', 'dialogTrace.ts'),
+    '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck', '--typeRoots', path.join(repoRoot, 'node_modules', '@types'), '--types', 'node',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
   ], { encoding: 'utf8', cwd: outDir });
   assert.equal(run.status, 0, `tsc failed:\n${run.stdout}${run.stderr}`);
+  const stubDir = path.join(outDir, 'node_modules', 'vscode');
+  fs.mkdirSync(stubDir, { recursive: true });
+  fs.writeFileSync(path.join(stubDir, 'package.json'), JSON.stringify({ type: 'module', main: 'index.js' }));
+  fs.writeFileSync(path.join(stubDir, 'index.js'), VSCODE_STUB);
+  const dialogsJs = path.join(outDir, 'vscode', 'src', 'host', 'screensHostDialogs.js');
+  fs.writeFileSync(dialogsJs, addJsExtensions(fs.readFileSync(dialogsJs, 'utf8')));
+  vscodeStub = await import(pathToFileURL(path.join(stubDir, 'index.js')).href);
   screensHost = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'host', 'screensHost.js')).href);
+  screensHostDialogs = await import(pathToFileURL(path.join(outDir, 'vscode', 'src', 'host', 'screensHostDialogs.js')).href);
 });
 
 after(() => {
@@ -191,5 +212,38 @@ describe('screens host owner', () => {
     await owner(dialogs({ save: '/o.md' }), { notify }).call('saveDialog', [{}]);
     await owner(dialogs({ save: undefined }), { notify }).call('saveDialog', [{}]);
     assert.deepEqual(shown, []);
+  });
+});
+
+describe('window open dialog start folder', () => {
+  beforeEach(() => {
+    vscodeStub.window.shown.length = 0;
+    vscodeStub.workspace.workspaceFolders = undefined;
+  });
+
+  it('(a) with no workspace folder, the open dialog starts in the home folder', async () => {
+    await screensHostDialogs.windowDialogs().open({});
+    assert.equal(vscodeStub.window.shown[0].defaultUri.fsPath, os.homedir());
+  });
+
+  it('(b) with workspace folders, the open dialog starts in the first one', async () => {
+    vscodeStub.workspace.workspaceFolders = [{ uri: vscodeStub.Uri.file('/work/one') }, { uri: vscodeStub.Uri.file('/work/two') }];
+    await screensHostDialogs.windowDialogs().open({});
+    assert.equal(vscodeStub.window.shown[0].defaultUri.fsPath, '/work/one');
+  });
+
+  it('(c) the other options are unchanged: a file open carries its flags, title and filter; a directory open carries no start folder', async () => {
+    await screensHostDialogs.windowDialogs().open({ title: 'T', multiple: true, extensions: ['md'] });
+    const files = vscodeStub.window.shown[0];
+    assert.equal(files.canSelectFolders, false);
+    assert.equal(files.canSelectFiles, true);
+    assert.equal(files.canSelectMany, true);
+    assert.equal(files.title, 'T');
+    assert.deepEqual(files.filters, { Files: ['md'] });
+    await screensHostDialogs.windowDialogs().open({ directory: true });
+    const folders = vscodeStub.window.shown[1];
+    assert.equal(folders.canSelectFolders, true);
+    assert.equal(folders.canSelectFiles, false);
+    assert.equal('defaultUri' in folders, false);
   });
 });

@@ -44,9 +44,21 @@ function modelLayout(list) {
       queueMicrotask(() => list.dispatchEvent(new globalThis.window.Event('scroll')));
     }
   };
+  const realStyle = globalThis.window.getComputedStyle;
+  const styleOf = (el, ...rest) => (el === list ? { rowGap: `${FLEX_GAP}px` } : realStyle.call(globalThis.window, el, ...rest));
+  globalThis.window.getComputedStyle = styleOf;
+  globalThis.getComputedStyle = styleOf;
   Object.defineProperty(globalThis.window.HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
-    get() { return this.dataset?.entry === undefined ? 0 : ENTRY_HEIGHT; },
+    get() { return heightOfChild(this); },
+  });
+  Object.defineProperty(globalThis.window.HTMLElement.prototype, 'offsetTop', {
+    configurable: true,
+    get() {
+      const kids = this.parentElement ? [...this.parentElement.children] : [this];
+      const index = kids.indexOf(this);
+      return kids.slice(0, index).reduce((sum, child) => sum + heightOfChild(child), 0) + FLEX_GAP * index;
+    },
   });
   Object.defineProperty(list, 'clientHeight', { configurable: true, get: () => VIEWPORT });
   Object.defineProperty(list, 'scrollHeight', { configurable: true, get: () => { const h = contentHeight(); settle(); return h; } });

@@ -289,7 +289,7 @@ export interface ReleaseRow {
   sprint: string;
   stage: string;
   state: 'ordered' | 'ready' | 'waiting';
-  /** The engine's flag: true on at most one release row of the record, the one whose sprint and stage are the last marked stage of the record's walk; false on every other release row, and on all when no stage is marked. The page draws 'run stops here' on the sprint's progress release row that lists this stage. Absent in an older state. */
+  /** The engine's flag: true on at most one release row of the record, the first release row at or after the first marked stage it ships or follows; false on every other release row, and on all when no stage is marked. The page draws 'run stops here' on the sprint's progress release row that lists this stage. Absent in an older state. */
   runStopsHere?: boolean;
 }
 

@@ -184,8 +184,12 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
   // The list follows the output only while the person is at its bottom: once he scrolls up to read, new output leaves him where he is (28h S19-3).
   const following = useRef(true);
   const shown = useRef(0);
-  // the heights of the entries as they were drawn, by key, and the list's height at the last render
+  // the slots of the entries as they were measured, by key: the entry's height plus the list's flex gap
   const heights = useRef(new Map<number, number>());
+  /** The flex gap of the list at the last measurement, in pixels; 0 before the first one. */
+  const gapRef = useRef(0);
+  /** The first visible entry of the last layout: its key and its offsetTop then, which the next layout compares with its offsetTop now. */
+  const anchor = useRef<{ key: number; top: number } | null>(null);
   const measured = useRef({ height: 0 });
   const book = useRef<KeyBook>({ entries: [], base: 0, shift: 0 });
   useMemo(() => { keepKeys(book.current, state.entries); }, [state.entries]);
@@ -196,20 +200,18 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
   const heightsSeen = [...heights.current.values()];
   const mean = heightsSeen.length > 0 ? heightsSeen.reduce((sum, h) => sum + h, 0) / heightsSeen.length : GUESS_HEIGHT;
   const heightOf = (i: number) => heights.current.get(base + i) ?? mean;
-  // The view the window is drawn from is taken over from the list only when it moved by more than one entry (the mean height), or when the list's size changed:
-  // the margins between entries are not in the heights, so moving the window by one entry changes the list's height by a few pixels, the browser clamps
-  // the position by the same, and without this band the window moves back and forth for ever (28i R1.2, React error #185).
-  const setView = (next: { top: number; size: number }) => {
-    if (Math.abs(next.top - view.top) > mean || next.size !== view.size) { setViewState(next); }
-  };
+  // The heights are slots: an entry's height plus the flex gap of the list (styles.ts), so a spacer that stands for k entries is the sum of k slots
+  // less one gap, which the spacer takes itself in the list's column.
 
   // The entries near the screen are drawn, the others replaced by one spacer above and one below of the height they take, so the list keeps its
   // length and the person's position. The last entry is always drawn: it may be streaming.
   const n = state.entries.length;
+  // the gap the slots were measured with: a spacer is one gap less than the slots it stands for
+  const gap = gapRef.current;
   let from = 0;
   let to = Math.max(n - 1, 0);
-  let topGap = 0;
-  let bottomGap = 0;
+  let topSpacer = 0;
+  let bottomSpacer = 0;
   if (n > WHOLE_UP_TO) {
     // a prepend that the person does not follow moves the list down by what came before: the window is taken from where it will be
     const growth = book.current.shift > 0 ? Array.from({ length: book.current.shift }, (_, i) => heightOf(i)).reduce((sum, h) => sum + h, 0) : 0;
@@ -226,8 +228,8 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
       to = Math.min(n - 1, from + AT_LEAST);
       from = Math.max(0, to - AT_LEAST);
     }
-    topGap = tops[from];
-    bottomGap = tops[n - 1] - tops[to];
+    topSpacer = from > 0 ? tops[from] - gap : 0;
+    bottomSpacer = to < n - 1 ? tops[n - 1] - tops[to] - gap : 0;
   }
 
   // asks the core for the older turns, unless there are none or an ask is already open
@@ -248,22 +250,51 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
     const list = el.current;
     if (!list) { return; }
     let measuredNow = false;
+    // the list's flex gap is read once per run; slots measured with another gap are dropped and measured again
+    const parsedGap = parseFloat(getComputedStyle(list).rowGap);
+    const rowGap = Number.isNaN(parsedGap) ? 0 : parsedGap;
+    if (rowGap !== gapRef.current) {
+      if (heights.current.size > 0) { heights.current.clear(); measuredNow = true; }
+      gapRef.current = rowGap;
+    }
+    let anchorNode: HTMLElement | undefined;
     for (const child of Array.from(list.children)) {
-      const key = (child as HTMLElement).dataset.entry;
+      const node = child as HTMLElement;
+      const key = node.dataset.entry;
       if (key === undefined) { continue; }
-      const h = (child as HTMLElement).offsetHeight;
-      if (h > 0 && heights.current.get(Number(key)) !== h) { heights.current.set(Number(key), h); measuredNow = true; }
+      const h = node.offsetHeight;
+      if (h <= 0) { continue; }
+      const k = Number(key);
+      const slot = h + rowGap;
+      if (heights.current.get(k) !== slot) { heights.current.set(k, slot); measuredNow = true; }
+      if (anchor.current && anchor.current.key === k) { anchorNode = node; }
+    }
+    // The first visible entry is the anchor: what moved it since the last layout (a slot measured above it, a spacer that stands for undrawn entries at
+    // the mean slot, older entries put before) moved the person's text, so the list is moved by the same amount. Only the difference of two offsetTop
+    // readings of the same node is used, so the list's own place in the page cancels, and the person's own scrolling, which leaves offsetTop alone, is not corrected.
+    const anchored = anchorNode !== undefined;
+    if (anchorNode && anchor.current && !following.current) {
+      const delta = anchorNode.offsetTop - anchor.current.top;
+      if (delta !== 0) { list.scrollTop += delta; }
     }
     const count = state.entries.length;
     const last = state.entries.at(-1);
     // his own message takes him to the bottom, where the answer comes; so does a conversation that is shorter than the one before (another one opened)
     if (count < shown.current || (count > shown.current && last?.kind === 'user')) { following.current = true; }
-    if (book.current.shift > 0 && !following.current) { list.scrollTop += list.scrollHeight - measured.current.height; }
+    // older entries put before move the anchor by their height, which the anchor correction above has already taken; without an anchor the list's growth is used
+    if (book.current.shift > 0 && !following.current && !anchored) { list.scrollTop += list.scrollHeight - measured.current.height; }
     book.current.shift = 0;
     shown.current = count;
     if (following.current) { list.scrollTop = list.scrollHeight; }
     measured.current.height = list.scrollHeight;
-    if (list.scrollTop !== view.top || list.clientHeight !== view.size) { setView({ top: list.scrollTop, size: list.clientHeight }); }
+    // the first entry whose bottom is below the list's top edge is the anchor of the next layout
+    anchor.current = null;
+    for (const child of Array.from(list.children)) {
+      const node = child as HTMLElement;
+      if (node.dataset.entry === undefined || node.offsetHeight <= 0) { continue; }
+      if (node.offsetTop + node.offsetHeight > list.scrollTop) { anchor.current = { key: Number(node.dataset.entry), top: node.offsetTop }; break; }
+    }
+    if (list.scrollTop !== view.top || list.clientHeight !== view.size) { setViewState({ top: list.scrollTop, size: list.clientHeight }); }
     if (measuredNow) { setRemeasure(r => r + 1); }
   });
 
@@ -271,7 +302,7 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
     const list = el.current;
     if (!list) { return; }
     following.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_THE_BOTTOM;
-    setView({ top: list.scrollTop, size: list.clientHeight });
+    setViewState({ top: list.scrollTop, size: list.clientHeight });
     if (list.scrollTop <= NEAR_TOP) { askOlderIfWanted(); }
   };
   const earlierNote = state.olderAsking
@@ -281,11 +312,11 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
     <div className="messages" ref={el} onScroll={noticeScroll}>
       {!state.session && n === 0 && !state.loading ? <EmptyState onConnect={onConnect} onConfigure={onConfigure} onHistory={onHistory} /> : null}
       {state.earlierTurns > 0 ? <div className="earlier-turns">{earlierNote}</div> : null}
-      {topGap > 0 ? <div className="entry-gap" style={{ height: topGap }} /> : null}
+      {topSpacer > 0 ? <div className="entry-gap" style={{ height: topSpacer }} /> : null}
       {/* With nothing cut below the window the last entry stays in the same list as the others, so a finished answer is not moved to another list, and drawn again, when a new entry comes after it (28h z66). */}
-      <EntryList entries={state.entries.slice(from, bottomGap > 0 ? to : n)} processing={bottomGap > 0 ? false : state.processing} from={from} keyBase={base} />
-      {bottomGap > 0 ? <div className="entry-gap" style={{ height: bottomGap }} /> : null}
-      {bottomGap > 0 ? <EntryList entries={state.entries.slice(n - 1)} processing={state.processing} from={Math.max(n - 1, 0)} keyBase={base} /> : null}
+      <EntryList entries={state.entries.slice(from, to < n - 1 ? to : n)} processing={to < n - 1 ? false : state.processing} from={from} keyBase={base} />
+      {to < n - 1 && bottomSpacer > 0 ? <div className="entry-gap" style={{ height: bottomSpacer }} /> : null}
+      {to < n - 1 ? <EntryList entries={state.entries.slice(n - 1)} processing={state.processing} from={Math.max(n - 1, 0)} keyBase={base} /> : null}
     </div>
   );
 }

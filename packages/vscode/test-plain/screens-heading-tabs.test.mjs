@@ -81,3 +81,10 @@ test('(4) the page html still carries the editor theme css it was given', () => 
   const style = styleOf(page.screensPageHtml(PAGE));
   assert.ok(style.includes(PAGE.theme), 'the theme css is in the style');
 });
+
+test('(5) the built App component the webview types come from declares the title prop, so the compile of screens.ts knows title', () => {
+  const built = path.join(repoRoot, 'packages', 'studio-screens', 'dist', 'src', 'App.svelte');
+  assert.ok(fs.existsSync(built), 'the built App.svelte exists');
+  const text = fs.readFileSync(built, 'utf8');
+  assert.match(text, /export let title\s*=\s*'jawata-studio'/, 'the built App.svelte declares the title prop; if this fails, rebuild studio-screens with the row package-build-cores (npm run build --workspace packages/studio-screens)');
+});

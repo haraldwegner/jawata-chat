@@ -1,11 +1,11 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 /** The width of the ⋯ button in em: wide enough for the glyph and a click (r6-T2, 28i R1.2-3 round 6). */
-export const MORE_WIDTH_EM = 1.8;
+const MORE_WIDTH_EM = 1.8;
 /** The height of the ⋯ button in em: no taller than one text line of its row (r6-T2, 28i R1.2-3 round 6). */
-export const MORE_HEIGHT_EM = 1.2;
+const MORE_HEIGHT_EM = 1.2;
 /** The room a row line reserves on its right for the ⋯: the button's width plus 0.3 em (r6-T2, 28i R1.2-3 round 6). */
-export const MORE_RESERVE_EM = Math.round((MORE_WIDTH_EM + 0.3) * 10) / 10;
+const MORE_RESERVE_EM = Math.round((MORE_WIDTH_EM + 0.3) * 10) / 10;
 
 /**
  * The layout of a row: one line that never wraps; the name takes the room it needs and may be cut with an ellipsis; the
@@ -24,7 +24,7 @@ export const COUNT_CELL = { flex: 'none', textAlign: 'right', marginLeft: '0.5em
  * Whether a menu's children hold at least one entry: a React element counts, text such as the spaces between buttons does
  * not, and a nested MenuGroup counts only when its own children hold an element. One helper, used by MenuGroup and RowMenu.
  */
-export function holdsEntry(children: ReactNode): boolean {
+function holdsEntry(children: ReactNode): boolean {
   return Children.toArray(children).some((child) => {
     if (!isValidElement(child)) { return false; }
     const element = child as ReactElement<{ children?: ReactNode }>;

@@ -30,7 +30,7 @@ export interface DoneGroup {
 export interface EarlierRun { key: string; task: string; hires: HireView[]; cost: number; unreported: number }
 
 /** One ended observer check with the name of the hire it judged, as listed once under Earlier. */
-export interface EndedCheck { check: HireView; judged: string }
+interface EndedCheck { check: HireView; judged: string }
 
 /** Everything the Agent Control panel draws that is derived from the hires, the entries and the runs' turns. Plain data. */
 export interface AgentRows {
@@ -63,7 +63,7 @@ export interface AgentRows {
  * session) is that agent's new task, so each agent is shown once, by its latest task, with its earlier tasks newest first. A hire hired under an
  * earlier task of an agent stands under the agent.
  */
-export function agentsOf(hires: readonly HireView[]): { agents: HireView[]; earlier: Record<string, HireView[]> } {
+function agentsOf(hires: readonly HireView[]): { agents: HireView[]; earlier: Record<string, HireView[]> } {
   const tasksOf = new Map<string, HireView[]>();
   for (const h of hires) {
     const key = h.name ? `${h.seat}\n${h.name}` : `\n${h.planId}`;
@@ -87,7 +87,7 @@ export function agentsOf(hires: readonly HireView[]): { agents: HireView[]; earl
  * Splits the observers off the agents: an observer is a hire whose seat is 'observer'. Each observer is listed under the planId of the hire it
  * checks (its parentPlanId, already re-parented to the latest arrival of that agent), in the order of the list.
  */
-export function splitObservers(agents: readonly HireView[]): { others: HireView[]; checks: Record<string, HireView[]> } {
+function splitObservers(agents: readonly HireView[]): { others: HireView[]; checks: Record<string, HireView[]> } {
   const others: HireView[] = [];
   const checks: Record<string, HireView[]> = {};
   for (const h of agents) {
@@ -102,7 +102,7 @@ export function splitObservers(agents: readonly HireView[]): { others: HireView[
  * The WORKING observers whose agent is not among the shown hires, or that name no agent: each is drawn alone as `observer check` in the running
  * list, never under a blank name and never dropped (28hb-227). An ended one leaves the running list (8g): see endedChecks.
  */
-export function unshownChecks(agents: readonly HireView[], shown: readonly HireView[]): HireView[] {
+function unshownChecks(agents: readonly HireView[], shown: readonly HireView[]): HireView[] {
   const ids = new Set(shown.map(h => h.planId));
   return agents.filter(h => h.seat === 'observer' && isWorking(h) && (h.parentPlanId === undefined || !ids.has(h.parentPlanId)));
 }
@@ -113,7 +113,7 @@ export function unshownChecks(agents: readonly HireView[], shown: readonly HireV
  * else the words after `checks the steps of ` up to the first ` · ` of its task; else `an agent no longer shown`. Never undefined, null or blank.
  * These are listed once under Earlier (8f-c), not in the running list.
  */
-export function endedChecks(agents: readonly HireView[], shown: readonly HireView[], hires: readonly HireView[]): EndedCheck[] {
+function endedChecks(agents: readonly HireView[], shown: readonly HireView[], hires: readonly HireView[]): EndedCheck[] {
   const ids = new Set(shown.map(h => h.planId));
   const seen = new Set<string>();
   const out: EndedCheck[] = [];
@@ -149,7 +149,7 @@ function judgedName(check: HireView, hires: readonly HireView[]): string {
  * `others` whose planId is its parentPlanId, and it is not working). A failed hire of a principal (no lead among `others`) is not handled by the
  * second way.
  */
-export function unhandledFailed(others: readonly HireView[], ran: readonly HireView[], team: ReadonlySet<string>): Set<string> {
+function unhandledFailed(others: readonly HireView[], ran: readonly HireView[], team: ReadonlySet<string>): Set<string> {
   const position = new Map(ran.map((h, i) => [h.planId, i]));
   const out = new Set<string>();
   for (const h of others) {
@@ -168,7 +168,7 @@ export function unhandledFailed(others: readonly HireView[], ran: readonly HireV
  * The ended hires of the latest team that are not shown in Hires, one group per lead in the order each lead first appears. A hire belongs to
  * Done when it is in the team, is not working, and is not among the planIds shown in Hires.
  */
-export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<string>, team: ReadonlySet<string>, attempts: readonly HireView[] = []): DoneGroup[] {
+function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<string>, team: ReadonlySet<string>, attempts: readonly HireView[] = []): DoneGroup[] {
   const byId = new Map(others.map(h => [h.planId, h]));
   const groups = new Map<string | undefined, DoneGroup>();
   for (const h of others) {
@@ -206,7 +206,7 @@ export function doneGroups(others: readonly HireView[], shownIds: ReadonlySet<st
  * The latest team with the agents above each of its hires added (28h-bugfixes C2): the team holds the hires the principal made and those
  * under them, not the agents that hired those, so an ended agent whose hired agent is in the team stands in Done with its own lead.
  */
-export function teamWithAncestors(team: ReadonlySet<string>, hires: readonly HireView[]): Set<string> {
+function teamWithAncestors(team: ReadonlySet<string>, hires: readonly HireView[]): Set<string> {
   const parentOf = new Map(hires.map(h => [h.planId, h.parentPlanId]));
   const out = new Set(team);
   for (const id of team) {
@@ -229,7 +229,7 @@ export function firstWords(text: string): string {
  * The runs before the latest team, newest first: each turn that hired anyone, with the message of the person it answered and the hires under
  * them that have ended. A hire no turn of this conversation names (one a reloaded conversation brought back) forms a last run of its own.
  */
-export function earlierRuns(state: Pick<ViewState, 'hires' | 'entries' | 'runTurns'>, team: ReadonlySet<string>): EarlierRun[] {
+function earlierRuns(state: Pick<ViewState, 'hires' | 'entries' | 'runTurns'>, team: ReadonlySet<string>): EarlierRun[] {
   const byPlan = new Map(state.hires.map(h => [h.planId, h]));
   const taken = new Set<string>(team);
   const groups: { ids: Set<string>; asked: string }[] = [];

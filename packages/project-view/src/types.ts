@@ -178,7 +178,7 @@ export interface ProgressWhole {
 type SprintStanding = 'open' | 'imported' | 'closed';
 
 /** The gate an audit reads (Part 2: RAW_SPEC, SPEC_PLAN, CHECKPOINT). */
-export type AuditGate = 'RAW_SPEC' | 'SPEC_PLAN' | 'CHECKPOINT';
+type AuditGate = 'RAW_SPEC' | 'SPEC_PLAN' | 'CHECKPOINT';
 
 /** The verdict an audit reads from its text (Part 2). */
 type AuditVerdict = 'SIGN_OFF' | 'REFUSE' | 'NONE';
@@ -221,7 +221,7 @@ export interface FoundSprint {
 type AuditStateWord = 'signed' | 'refused' | 'missing' | 'otherVersion' | 'importedUnsigned' | 'imported' | 'overridden';
 
 /** The audit row of one step (design D19): what the engine says of the audit, and whether the page offers Override. An absent or null audit reads as "no audit". */
-export interface AuditState {
+interface AuditState {
   state: AuditStateWord;
   /** The engine's words, shown as they are. */
   text: string;

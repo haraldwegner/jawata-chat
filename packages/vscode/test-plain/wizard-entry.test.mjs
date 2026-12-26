@@ -90,12 +90,13 @@ test('ScreensViewProvider passes its screen to screensPageHtml and its construct
   assert.match(providerTs, /screensPageHtml\(\{[^}]*\bscreen\b/, 'resolveWebviewView passes screen to screensPageHtml');
 });
 
-test('the webview script mounts the wizard when the root asks for it, before the Svelte App mount', () => {
+test('the webview script gives the wizard flag of its root to the startup choice, which mounts the wizard before it asks for a problem or mounts the Svelte App', () => {
   const at = webviewScreens.indexOf("dataset.screen === 'wizard'");
   const app = webviewScreens.indexOf('mount(App');
   assert.ok(at >= 0, "the script tests root.dataset.screen === 'wizard'");
   assert.ok(app >= 0, 'the script still mounts App');
-  assert.ok(at < app, 'the wizard test comes before the App mount');
+  // the order is no longer the order of the text: screens.ts defines mountApp first and gives the wizard flag to startScreens, which mounts the wizard before it asks the startup problem or mounts the App (screensStart.ts, tested by screens-startup.test.mjs)
+  assert.match(webviewScreens, /startScreens\(\{\s*wizard: root\.dataset\.screen === 'wizard'/, 'the wizard flag of the root is the first thing the startup choice is given');
   assert.ok(webviewScreens.includes("mountScreen(root, host.port, 'wizard')"), "the wizard is mounted by mountScreen(root, host.port, 'wizard')");
 });
 

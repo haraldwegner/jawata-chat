@@ -41,8 +41,8 @@ export function createEngineClient(deps: EngineClientDeps): OwnerClient & { disp
       (frame: SseFrame) => settle(frame),
       () => endAll(),
     );
-    if (disposed) opened.close();
-    else handle = opened;
+    if (disposed) {opened.close();}
+    else {handle = opened;}
     return found;
   };
 
@@ -54,9 +54,9 @@ export function createEngineClient(deps: EngineClientDeps): OwnerClient & { disp
     } catch {
       return;
     }
-    if (typeof message.id !== 'number') return;
+    if (typeof message.id !== 'number') {return;}
     const entry = waiting.get(message.id);
-    if (entry === undefined) return;
+    if (entry === undefined) {return;}
     waiting.delete(message.id);
     if (message.error !== undefined) {
       entry.reject(new Error(String(message.error.message)));
@@ -76,7 +76,7 @@ export function createEngineClient(deps: EngineClientDeps): OwnerClient & { disp
 
   return {
     async call(name: string, args: readonly Json[]): Promise<Json> {
-      if (ended) throw new Error(`${name}: the engine event stream ended`);
+      if (ended) {throw new Error(`${name}: the engine event stream ended`);}
       session ??= startSession();
       const found = await session;
       const id = ++nextId;
@@ -87,9 +87,9 @@ export function createEngineClient(deps: EngineClientDeps): OwnerClient & { disp
         { Authorization: `Bearer ${found.key}`, 'Content-Type': 'application/json' },
         body,
       );
-      if (posted.status === 202) return answer;
+      if (posted.status === 202) {return answer;}
       waiting.delete(id);
-      if (posted.status === 401) throw new Error(`${name}: the engine refused the key`);
+      if (posted.status === 401) {throw new Error(`${name}: the engine refused the key`);}
       throw new Error(`${name}: the engine answered status ${posted.status}`);
     },
     subscribe(): () => void {

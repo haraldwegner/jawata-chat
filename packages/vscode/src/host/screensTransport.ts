@@ -42,7 +42,7 @@ export interface ScreensTransport {
  */
 export function sseFrames(buffer: string): { frames: SseFrame[]; rest: string } {
   const cut = buffer.lastIndexOf('\n\n');
-  if (cut < 0) return { frames: [], rest: buffer };
+  if (cut < 0) {return { frames: [], rest: buffer };}
   const complete = buffer.slice(0, cut);
   const rest = buffer.slice(cut + 2);
   const frames: SseFrame[] = [];
@@ -56,7 +56,7 @@ export function sseFrames(buffer: string): { frames: SseFrame[]; rest: string } 
         data.push(line.slice(5).replace(/^ /, ''));
       }
     }
-    if (data.length > 0) frames.push({ event, data: data.join('\n') });
+    if (data.length > 0) {frames.push({ event, data: data.join('\n') });}
   }
   return { frames, rest };
 }
@@ -73,14 +73,14 @@ async function fetchNamingCause(url: string, init: RequestInit): Promise<Respons
     return await fetch(url, init);
   } catch (error) {
     const cause = (error as { cause?: { code?: unknown; message?: unknown } | null }).cause;
-    if (!(error instanceof Error) || !cause) throw error;
+    if (!(error instanceof Error) || !cause) {throw error;}
     const detail =
       typeof cause.code === 'string' && cause.code !== ''
         ? cause.code
         : typeof cause.message === 'string' && cause.message !== ''
           ? cause.message
           : '';
-    if (detail === '') throw error;
+    if (detail === '') {throw error;}
     throw new Error(`${error.message}: ${detail}`, { cause: error });
   }
 }
@@ -111,11 +111,11 @@ export const fetchTransport: ScreensTransport = {
       try {
         for (;;) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done) {break;}
           pending += decoder.decode(value, { stream: true });
           const parsed = sseFrames(pending);
           pending = parsed.rest;
-          for (const frame of parsed.frames) onFrame(frame);
+          for (const frame of parsed.frames) {onFrame(frame);}
         }
       } catch {
         // The stream failed or was closed; onEnd below reports it.

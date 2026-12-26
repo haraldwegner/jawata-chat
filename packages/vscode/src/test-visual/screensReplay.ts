@@ -34,7 +34,7 @@ function inputsOf(io: ReplayIo, folder: string, name: string): Record<string, un
       continue;
     }
     const call = parsed.calls?.[name];
-    if (call) return call.inputs ?? {};
+    if (call) {return call.inputs ?? {};}
   }
   return {};
 }
@@ -45,7 +45,7 @@ function argsOf(io: ReplayIo, folder: string, name: string): unknown[] {
   const inputs = inputsOf(io, folder, name);
   let last = -1;
   keys.forEach((k, i) => {
-    if (Object.prototype.hasOwnProperty.call(inputs, k)) last = i;
+    if (Object.prototype.hasOwnProperty.call(inputs, k)) {last = i;}
   });
   return keys.slice(0, last + 1).map((k) => inputs[k]);
 }

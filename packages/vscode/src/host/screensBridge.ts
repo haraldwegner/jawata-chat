@@ -37,7 +37,7 @@ export function createScreensBridge(
   async function call(message: { id: number; name: string; args: Json[] }): Promise<void> {
     try {
       const fn = adapter.port[message.name];
-      if (!fn) throw new Error(`no port function named ${message.name}`);
+      if (!fn) {throw new Error(`no port function named ${message.name}`);}
       const value = await fn(...message.args);
       post({ type: 'answer', id: message.id, value });
     } catch (err) {
@@ -54,7 +54,7 @@ export function createScreensBridge(
         const created = {
           count: 1,
           owner: adapter.on(message.event, (payload) => {
-            if (subscriptions.has(message.event)) post({ type: 'event', event: message.event, payload });
+            if (subscriptions.has(message.event)) {post({ type: 'event', event: message.event, payload });}
           }),
           unsubscribeOwner: null as (() => void) | null,
         };
@@ -62,7 +62,7 @@ export function createScreensBridge(
         subscriptions.set(message.event, created);
         created.owner.then(
           (unsubscribeOwner) => { created.unsubscribeOwner = unsubscribeOwner; },
-          () => { if (subscriptions.get(message.event) === created) subscriptions.delete(message.event); },
+          () => { if (subscriptions.get(message.event) === created) {subscriptions.delete(message.event);} },
         );
       }
       await entry.owner;
@@ -74,13 +74,13 @@ export function createScreensBridge(
 
   /** Ends the owner subscription now if it is made, else as soon as it is made. */
   function endOwnerSubscription(entry: { owner: Promise<() => void>; unsubscribeOwner: (() => void) | null }): void {
-    if (entry.unsubscribeOwner) entry.unsubscribeOwner();
-    else entry.owner.then((unsubscribeOwner) => unsubscribeOwner(), () => {});
+    if (entry.unsubscribeOwner) {entry.unsubscribeOwner();}
+    else {entry.owner.then((unsubscribeOwner) => unsubscribeOwner(), () => {});}
   }
 
   function unsubscribe(event: string): void {
     const entry = subscriptions.get(event);
-    if (!entry) return;
+    if (!entry) {return;}
     entry.count -= 1;
     if (entry.count === 0) {
       subscriptions.delete(event);
@@ -116,7 +116,7 @@ export function createScreensBridge(
 
   /** Ends every subscription the page still holds; nothing is posted afterwards. */
   function dispose(): void {
-    for (const entry of subscriptions.values()) endOwnerSubscription(entry);
+    for (const entry of subscriptions.values()) {endOwnerSubscription(entry);}
     subscriptions.clear();
   }
 

@@ -83,7 +83,7 @@ export function namedArgs(name: string, args: readonly Json[]): Record<string, J
   }
   const out: Record<string, Json> = {};
   keys.forEach((key, i) => {
-    if (i < args.length) out[key] = args[i];
+    if (i < args.length) {out[key] = args[i];}
   });
   return out;
 }

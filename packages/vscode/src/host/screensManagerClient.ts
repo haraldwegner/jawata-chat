@@ -32,14 +32,14 @@ export function createManagerClient(deps: ManagerClientDeps): OwnerClient & { di
 
   const anyHandler = (): boolean => {
     for (const set of handlers.values()) {
-      if (set.size > 0) return true;
+      if (set.size > 0) {return true;}
     }
     return false;
   };
 
   // Ends the shared stream once no handler is left; the next subscribe opens a new one.
   const closeWhenIdle = (): void => {
-    if (anyHandler() || stream === undefined) return;
+    if (anyHandler() || stream === undefined) {return;}
     const closing = stream;
     stream = undefined;
     void closing.then((handle) => handle?.close());
@@ -47,21 +47,21 @@ export function createManagerClient(deps: ManagerClientDeps): OwnerClient & { di
 
   // Routes a frame to the handlers of its event name only.
   const route = (frame: SseFrame): void => {
-    if (frame.event === undefined) return;
+    if (frame.event === undefined) {return;}
     let payload: Json;
     try {
       payload = JSON.parse(frame.data);
     } catch {
       return;
     }
-    for (const handler of handlers.get(frame.event) ?? []) handler(payload);
+    for (const handler of handlers.get(frame.event) ?? []) {handler(payload);}
   };
 
   // Opens the shared stream once a door is found; a failure to find or open it ends in no throw.
   const openStream = async (): Promise<{ close(): void } | undefined> => {
     try {
       const door = await deps.locate();
-      if (door === undefined || door.key === '') return undefined;
+      if (door === undefined || door.key === '') {return undefined;}
       return await deps.transport.stream(
         `${door.url}/events`,
         { Authorization: `Bearer ${door.key}` },
@@ -78,17 +78,17 @@ export function createManagerClient(deps: ManagerClientDeps): OwnerClient & { di
   return {
     async call(name: string, args: readonly Json[]): Promise<Json> {
       const door = await deps.locate();
-      if (door === undefined) throw new Error(`${name}: the studio door was not found`);
-      if (door.key === '') throw new Error(`${name}: the studio door has an empty key`);
+      if (door === undefined) {throw new Error(`${name}: the studio door was not found`);}
+      if (door.key === '') {throw new Error(`${name}: the studio door has an empty key`);}
       const posted = await deps.transport.post(
         `${door.url}/call/${name}`,
         { Authorization: `Bearer ${door.key}`, 'Content-Type': 'application/json' },
         JSON.stringify(namedArgs(name, args)),
       );
-      if (posted.status === 401) throw new Error(`${name}: the studio door refused the key`);
-      if (posted.status !== 200) throw new Error(`${name}: the studio door answered status ${posted.status}`);
+      if (posted.status === 401) {throw new Error(`${name}: the studio door refused the key`);}
+      if (posted.status !== 200) {throw new Error(`${name}: the studio door answered status ${posted.status}`);}
       const answer = JSON.parse(posted.text) as { ok?: Json; err?: string };
-      if (answer.err !== undefined) throw new Error(String(answer.err));
+      if (answer.err !== undefined) {throw new Error(String(answer.err));}
       return answer.ok ?? null;
     },
     subscribe(event: string, handler: (payload: Json) => void): () => void {
@@ -127,15 +127,15 @@ export async function doorFromFile(
   } catch {
     return undefined;
   }
-  if (text === undefined) return undefined;
+  if (text === undefined) {return undefined;}
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return undefined;
   }
-  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  if (typeof parsed !== 'object' || parsed === null) {return undefined;}
   const { url, key } = parsed as { url?: unknown; key?: unknown };
-  if (typeof url !== 'string' || typeof key !== 'string') return undefined;
+  if (typeof url !== 'string' || typeof key !== 'string') {return undefined;}
   return { url, key };
 }

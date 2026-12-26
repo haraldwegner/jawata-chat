@@ -55,7 +55,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
   const engine = createEngineClient({
     locate: async () => {
       const outcome = await deps.studioOutcome;
-      if (outcome.engine === undefined) throw new Error(`the engine's address is not known: ${outcome.why}`);
+      if (outcome.engine === undefined) {throw new Error(`the engine's address is not known: ${outcome.why}`);}
       return outcome.engine;
     },
     transport: deps.transport,
@@ -64,7 +64,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
   const manager = createManagerClient({
     locate: async () => {
       const dir = deps.handoffDir();
-      if (dir === undefined || dir === '') return undefined;
+      if (dir === undefined || dir === '') {return undefined;}
       return doorFromFile(deps.readFile, dir);
     },
     transport: deps.transport,
@@ -86,7 +86,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
     async call(name: string, args: readonly Json[]): Promise<Json> {
       if (name === 'adapterInstall' && deps.commandRunner !== undefined) {
         const brain = args[0];
-        if (typeof brain !== 'string') throw new Error('adapterInstall: the brain must be a string');
+        if (typeof brain !== 'string') {throw new Error('adapterInstall: the brain must be a string');}
         return createAdapterInstall({ engine, runner: deps.commandRunner })(brain);
       }
       if (name === 'ideUpdate' && deps.ideUpdate !== undefined) {

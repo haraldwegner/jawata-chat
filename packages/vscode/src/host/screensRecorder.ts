@@ -22,7 +22,7 @@ interface AnswerSink {
 // The folder of a path, without node's path module (Windows and POSIX separators).
 function folderOf(path: string): string {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-  if (cut > 0) return path.slice(0, cut);
+  if (cut > 0) {return path.slice(0, cut);}
   return cut === 0 ? '/' : '.';
 }
 
@@ -104,6 +104,6 @@ export function recordingOwnersFromEnv(
   io: AnswersIo,
 ): ScreensOwners {
   const path = env.JAWATA_SCREENS_RECORD;
-  if (path === undefined || path === '') return owners;
+  if (path === undefined || path === '') {return owners;}
   return recordScreensOwners(owners, createAnswersFile(path, io));
 }

@@ -11,16 +11,25 @@ export interface ScreensHostDialogs {
   save(options: Json): Promise<string | undefined>;
 }
 
+/** The two document calls the owner serves; the extension host supplies them, backed by the file system. */
+export interface ScreensHostDocuments {
+  /** Reads the whole text of the file at the path. Rejects, naming the path, when it cannot be read. */
+  read(path: string): Promise<string>;
+  /** Writes the text to the file at the path only when the file holds `expected`. Rejects, naming the path, when it does not. */
+  write(path: string, text: string, expected: string): Promise<void>;
+}
+
 /**
  * Builds the host owner of the screens port. Its call answers the host calls the extension host can serve: openDialog, saveDialog,
- * openFolders (through the dialogs), version and editorTheme (from the values handed in), and startupProblem (always null). The
- * calls with no meaning in VS Code (setAutostartOnBoot, getQuitPromptContext, performQuitAction) reject with a named refusal. Any
- * other name rejects. callNow and subscribe are not built and throw.
- * @param deps the dialogs, the extension version, and the function that returns the editor theme
+ * openFolders (through the dialogs), readDocument and writeDocument (through the documents), version and editorTheme (from the values
+ * handed in), and startupProblem (always null). The calls with no meaning in VS Code (setAutostartOnBoot, getQuitPromptContext,
+ * performQuitAction) reject with a named refusal. Any other name rejects. callNow and subscribe are not built and throw.
+ * @param deps the dialogs, the documents, the extension version, and the function that returns the editor theme
  * @returns the host owner, which satisfies HostOwner
  */
-export function createScreensHost(deps: { dialogs: ScreensHostDialogs; version: string; editorTheme: () => Json }): HostOwner {
+export function createScreensHost(deps: { dialogs: ScreensHostDialogs; documents: ScreensHostDocuments; version: string; editorTheme: () => Json }): HostOwner {
   const notApplicable = (name: string): Error => new Error(`${name}: not applicable in this host`);
+  const badArgument = (name: string, argument: string): Error => new Error(`${name}: ${argument} must be a string`);
 
   return {
     async call(name: string, args: readonly Json[]): Promise<Json> {
@@ -41,6 +50,18 @@ export function createScreensHost(deps: { dialogs: ScreensHostDialogs; version: 
             multiple: options.multiple === true,
           });
           return chosen !== undefined ? [...chosen] : null;
+        }
+        case 'readDocument': {
+          if (typeof args[0] !== 'string') { throw badArgument(name, 'path'); }
+          return deps.documents.read(args[0]);
+        }
+        case 'writeDocument': {
+          const [path, text, expected] = args;
+          if (typeof path !== 'string') { throw badArgument(name, 'path'); }
+          if (typeof text !== 'string') { throw badArgument(name, 'text'); }
+          if (typeof expected !== 'string') { throw badArgument(name, 'expected'); }
+          await deps.documents.write(path, text, expected);
+          return null;
         }
         case 'version':
           return deps.version;

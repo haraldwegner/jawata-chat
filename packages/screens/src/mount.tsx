@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import type { FunctionComponent } from 'react';
 import type { ScreensPort } from '@jawata/screens-port';
 import { Memory } from './Memory.js';
+import { Comments } from './Comments.js';
 import { Reporting } from './Reporting.js';
 import { Seats } from './Seats.js';
 import { Workflow } from './Workflow.js';
@@ -11,7 +12,7 @@ import type { ScreenHandle, ScreenProps } from './screen.js';
 
 /** The screens by the name a host opens them with. */
 const SCREENS: ReadonlyMap<string, FunctionComponent<ScreenProps>> = new Map([
-  ['memory', Memory], ['reporting', Reporting], ['seats', Seats], ['workflow', Workflow], ['wizard', Wizard],
+  ['memory', Memory], ['reporting', Reporting], ['seats', Seats], ['workflow', Workflow], ['wizard', Wizard], ['comments', Comments],
 ]);
 
 /**

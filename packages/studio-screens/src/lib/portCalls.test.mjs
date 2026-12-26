@@ -17,8 +17,8 @@ const TAURI_CALLS = [
   'seatConfigSave', 'seatConfigApply', 'workflowView', 'editorUpdatePrompts', 'answerEditorUpdate',
 ];
 
-test('PORT_CALLS has 68 rows', () => {
-  assert.equal(Object.keys(PORT_CALLS).length, 68);
+test('PORT_CALLS has 70 rows', () => {
+  assert.equal(Object.keys(PORT_CALLS).length, 70);
 });
 
 test('every PORT_CALLS row is at-once or promise and has an owner of engine, manager or host', () => {

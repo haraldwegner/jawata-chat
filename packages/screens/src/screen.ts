@@ -80,4 +80,10 @@ html, body { margin: 0; padding: 0; min-height: 100%; background: var(--screen-b
 .wf-label { opacity: 0.8; font-size: 11px; }
 .wf-menu { position: fixed; z-index: 9; background: var(--screen-background); border: 1px solid currentColor; border-radius: 6px; padding: 7px; }
 .wf-menu select { display: block; margin: 4px 0 7px; }
+.comments-doc { white-space: pre-wrap; word-break: break-word; }
+.comments-actions { margin: 0 4px; }
+.comments-actions button { font-size: 85%; }
+.jawata-comment { background: #fff3b0; color: #1f1f1f; border: 1px solid #d9b800; border-radius: 3px; padding: 0 4px; font-size: 90%; }
+.jawata-addition { background: #d4f8d4; color: #1f1f1f; text-decoration: underline; }
+.jawata-removal { background: #ffd7d5; color: #1f1f1f; text-decoration: line-through; }
 `;

@@ -93,6 +93,7 @@ const hostScreens = {
   field: screenAction('reporting'),
   seats: screenAction('seats'),
   workflow: screenAction('workflow'),
+  comments: screenAction('comments'),
 };
 // the page may be asked for the wizard screen alone (its root carries data-screen="wizard"); otherwise it mounts the whole App as before
 if (root.dataset.screen === 'wizard') {

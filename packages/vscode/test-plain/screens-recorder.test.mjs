@@ -189,7 +189,7 @@ describe('screensRecorder', () => {
     assert.equal(io.writes.length, 0);
   });
 
-  it('through createScreensAdapter every one of the 68 names of PORT_CALLS is recorded once, under its owner source', async () => {
+  it('through createScreensAdapter every one of the 70 names of PORT_CALLS is recorded once, under its owner source', async () => {
     const io = fakeIo();
     const sink = rec.createAnswersFile(ANSWER_FILE, io);
     const engine = makeOwner();
@@ -203,7 +203,7 @@ describe('screensRecorder', () => {
     }
     const map = lastWritten(io);
     const names = Object.keys(PORT_CALLS);
-    assert.equal(names.length, 68);
+    assert.equal(names.length, 70);
     assert.deepEqual(Object.keys(map).sort(), [...names].sort());
     const sourceOf = { engine: 'engine', manager: 'studio', host: 'host' };
     for (const name of names) {
@@ -211,7 +211,7 @@ describe('screensRecorder', () => {
       assert.equal(map[name].ok, true, `${name} answered`);
     }
     const reached = [engine, manager, hostOwner].reduce((n, o) => n + o.seen.length, 0);
-    assert.equal(reached, 68);
+    assert.equal(reached, 70);
   });
 
   it('recordingOwnersFromEnv returns the same owners when the variable is absent or empty, and records to the named path when it is set', async () => {

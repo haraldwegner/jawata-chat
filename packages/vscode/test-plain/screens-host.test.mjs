@@ -42,8 +42,18 @@ function dialogs({ open, save } = {}) {
   };
 }
 
+/** Stand-in documents: each records the calls it is asked, and answers what the given functions answer. */
+function documents({ read = async () => '', write = async () => {} } = {}) {
+  const seen = { read: [], write: [] };
+  return {
+    seen,
+    read: async (path) => { seen.read.push(path); return read(path); },
+    write: async (path, text, expected) => { seen.write.push([path, text, expected]); return write(path, text, expected); },
+  };
+}
+
 function owner(d, extra = {}) {
-  return screensHost.createScreensHost({ dialogs: d, version: '1.2.3', editorTheme: () => null, ...extra });
+  return screensHost.createScreensHost({ dialogs: d, documents: documents(), version: '1.2.3', editorTheme: () => null, ...extra });
 }
 
 describe('screens host owner', () => {
@@ -104,5 +114,34 @@ describe('screens host owner', () => {
 
   it('(9) startupProblem answers null', async () => {
     assert.equal(await owner(dialogs()).call('startupProblem', []), null);
+  });
+
+  it('(10) readDocument with a string path answers exactly the text documents.read answers for it, and asks it once', async () => {
+    const d = documents({ read: async () => '# Plan\nÄrger 🚀' });
+    assert.equal(await owner(dialogs(), { documents: d }).call('readDocument', ['/p/plan.md']), '# Plan\nÄrger 🚀');
+    assert.deepEqual(d.seen.read, ['/p/plan.md']);
+  });
+
+  it('(11) writeDocument with a string path, text and expected asks documents.write once with those three values in that order, and answers null', async () => {
+    const d = documents();
+    assert.equal(await owner(dialogs(), { documents: d }).call('writeDocument', ['/p/plan.md', 'new', 'old']), null);
+    assert.deepEqual(d.seen.write, [['/p/plan.md', 'new', 'old']]);
+  });
+
+  it('(12) readDocument and writeDocument with an argument that is not a string reject with a message naming the call, and documents is not asked', async () => {
+    const d = documents();
+    const o = owner(dialogs(), { documents: d });
+    await assert.rejects(o.call('readDocument', [5]), (e) => e.message.includes('readDocument') && e.message.includes('path') && e.message.includes('string'));
+    await assert.rejects(o.call('writeDocument', [5, 'text', 'old']), (e) => e.message.includes('writeDocument') && e.message.includes('path') && e.message.includes('string'));
+    await assert.rejects(o.call('writeDocument', ['/p/plan.md', 7, 'old']), (e) => e.message.includes('writeDocument') && e.message.includes('text') && e.message.includes('string'));
+    await assert.rejects(o.call('writeDocument', ['/p/plan.md', 'text', null]), (e) => e.message.includes('writeDocument') && e.message.includes('expected') && e.message.includes('string'));
+    assert.deepEqual(d.seen.read, []);
+    assert.deepEqual(d.seen.write, []);
+  });
+
+  it('(13) a rejection of documents.read or documents.write reaches the caller unchanged', async () => {
+    const failure = new Error('the file is not readable');
+    await assert.rejects(owner(dialogs(), { documents: documents({ read: async () => { throw failure; } }) }).call('readDocument', ['/p/x.md']), failure);
+    await assert.rejects(owner(dialogs(), { documents: documents({ write: async () => { throw failure; } }) }).call('writeDocument', ['/p/x.md', 't', 'e']), failure);
   });
 });

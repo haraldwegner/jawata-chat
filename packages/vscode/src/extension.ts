@@ -30,6 +30,7 @@ import { createScreensOwners } from './host/screensOwners';
 import type { ScreensOwners } from './host/screensAdapter';
 import { recordingOwnersFromEnv } from './host/screensRecorder';
 import { createScreensHost } from './host/screensHost';
+import { dialogTrace } from './host/dialogTrace';
 import { terminalCommandRunner } from './host/screensAdapterInstall';
 import { fileDocuments } from './host/screensHostDocuments';
 import { windowDialogs } from './host/screensHostDialogs';
@@ -37,6 +38,11 @@ import { fetchTransport } from './host/screensTransport';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
+
+// THROWAWAY (slice R8c): the file the host trace lines are appended to; never committed.
+(globalThis as unknown as { __dialogTraceAppend?: (line: string) => void }).__dialogTraceAppend = (line: string): void => {
+  try { fs.appendFileSync('/tmp/28l-dialog-trace.log', `${line}\n`); } catch { /* the trace never throws */ }
+};
 
 /**
  * What the extension hands to the editor tests: the chat's controller, to which a recording port can be attached. Only in test mode: production hands out nothing.
@@ -148,7 +154,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
     transport: fetchTransport,
     connectionId: vscode.env.sessionId,
-    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { void vscode.window.showErrorMessage(message); } }),
+    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { dialogTrace(`DIALOGTRACE host-notify ${message}`); void vscode.window.showErrorMessage(message); } }),
     commandRunner: terminalCommandRunner(host.terminal),
     ideUpdate: {
       page: () => vscode.workspace.getConfiguration('jawataChat').get<string>('ideDownloadPage'),

@@ -45,6 +45,7 @@ export function createScreensHost(deps: {
     async call(name: string, args: readonly Json[]): Promise<Json> {
       switch (name) {
         case 'openDialog': {
+          try { console.error('DIALOGTRACE host-arrive openDialog'); (globalThis as unknown as { __dialogTraceAppend?: (line: string) => void }).__dialogTraceAppend?.('DIALOGTRACE host-arrive openDialog'); } catch { /* the trace never throws */ }
           let chosen: readonly string[] | undefined;
           try {
             chosen = await deps.dialogs.open(args[0] ?? {});

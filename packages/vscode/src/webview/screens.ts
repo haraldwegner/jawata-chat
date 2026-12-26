@@ -48,7 +48,14 @@ for (const name of Object.keys(PORT_CALLS)) {
   const entry = PORT_CALLS[name as keyof typeof PORT_CALLS];
   port[name] = entry.kind === 'at-once'
     ? () => theme()
-    : (...args: Json[]) => ask(id => ({ type: 'call', id, name, args }));
+    : (...args: Json[]) => {
+        if (name !== 'openDialog') { return ask(id => ({ type: 'call', id, name, args })); }
+        console.log('DIALOGTRACE page-call openDialog');
+        return ask(id => ({ type: 'call', id, name, args })).then(
+          (value) => { console.log('DIALOGTRACE page-answer success'); return value; },
+          (error: unknown) => { console.log(`DIALOGTRACE page-answer failure ${error instanceof Error ? error.message : String(error)}`); throw error; },
+        );
+      };
 }
 
 const host = {

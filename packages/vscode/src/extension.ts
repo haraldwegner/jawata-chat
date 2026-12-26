@@ -8,6 +8,7 @@ import { ProjectViewProvider, registerProjectView } from './ui/ProjectViewProvid
 import { connectsAtStart } from './startup';
 import { chatCommands } from './commands';
 import { createVscodeHost, SentPicturesState } from './host/vscodeHost';
+import { unwiredStudioDownload } from './host/screensStudioInstall';
 import { version as extensionVersion } from '../package.json';
 import { StatusBar } from './ui/StatusBar';
 import { ChatPanel } from './ui/ChatPanel';
@@ -153,6 +154,11 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     ideUpdate: {
       page: () => vscode.workspace.getConfiguration('jawataChat').get<string>('ideDownloadPage'),
       open: async (url: string) => vscode.env.openExternal(vscode.Uri.parse(url)),
+    },
+    studioInstall: {
+      download: unwiredStudioDownload,
+      read: async () => vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio'),
+      write: async setting => { await vscode.workspace.getConfiguration('jawataChat').update('studio', setting, vscode.ConfigurationTarget.Global); },
     },
   });
   // a run that sets JAWATA_SCREENS_RECORD gets the answers its screens received written to that file (28l C4 fix, F1); otherwise these are the same owners

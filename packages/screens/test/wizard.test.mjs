@@ -32,6 +32,7 @@ function wizardHost(over = {}) {
     brainsStatus: async () => [],
     downloadOrUpdateJawata: async () => { asked.push('downloadOrUpdateJawata'); return null; },
     ideUpdate: async () => { asked.push('ideUpdate'); return null; },
+    studioInstall: async () => { asked.push('studioInstall'); return null; },
     adapterInstall: async id => { asked.push(`adapterInstall:${id}`); return null; },
     brainProbe: async (id, model) => {
       asked.push(`brainProbe:${id}:${model}`);
@@ -143,6 +144,22 @@ test('the jawata part asks downloadOrUpdateJawata once and ideUpdate once, and t
   await until(() => root.textContent.includes('Done.'), 'Done.');
   assert.equal(host.asked.filter(x => x === 'downloadOrUpdateJawata').length, 1);
   assert.equal(host.asked.filter(x => x === 'ideUpdate').length, 1);
+  handle.unmount();
+  root.remove();
+});
+
+test('the jawata part has an Install or update the studio button titled with its sentence; a click asks studioInstall once and shows Done., and asks neither downloadOrUpdateJawata nor ideUpdate', async () => {
+  const host = wizardHost();
+  const { root, handle } = mountWizard(host);
+  await until(() => buttonNamed(root, 'Install or update the studio'), 'the studio button');
+  const studio = buttonNamed(root, 'Install or update the studio');
+  assert.equal(studio.getAttribute('title'), 'Downloads the jawata studio for this computer, or updates it when it is already installed, and sets jawataChat.studio.');
+  studio.click();
+  await until(() => host.asked.includes('studioInstall'), 'the studio install call');
+  await until(() => root.textContent.includes('Done.'), 'Done.');
+  assert.equal(host.asked.filter(x => x === 'studioInstall').length, 1);
+  assert.equal(host.asked.includes('downloadOrUpdateJawata'), false, 'the studio click does not ask downloadOrUpdateJawata');
+  assert.equal(host.asked.includes('ideUpdate'), false, 'the studio click does not ask ideUpdate');
   handle.unmount();
   root.remove();
 });

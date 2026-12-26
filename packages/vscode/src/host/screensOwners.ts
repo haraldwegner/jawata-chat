@@ -1,12 +1,14 @@
 // The owners of the screens adapter, built in the extension host: the engine client and the studio door client are wired to the address
 // the studio gives and to the handoff folder. The host owner is the one given in deps.host; when none is given it is left unbuilt, and
-// the two port calls adapterInstall and ideUpdate are answered here when their deps are given. No vscode import, so the plain test can compile it.
+// the three port calls adapterInstall, ideUpdate and studioInstall are answered here when their deps are given. No vscode import, so the plain test can compile it.
 import type { Json } from '@jawata/screens-port';
 import type { HostOwner, OwnerClient, ScreensOwners } from './screensAdapter';
 import { createAdapterInstall } from './screensAdapterInstall.js';
 import type { CommandRunner } from './screensAdapterInstall.js';
 import { createIdeUpdate } from './screensIdeUpdate.js';
 import type { IdeUpdateDeps } from './screensIdeUpdate.js';
+import { createStudioInstall } from './screensStudioInstall.js';
+import type { StudioInstallDeps } from './screensStudioInstall.js';
 import { createEngineClient } from './screensEngineClient.js';
 import { createManagerClient, doorFromFile } from './screensManagerClient.js';
 import type { ScreensTransport } from './screensTransport';
@@ -29,6 +31,8 @@ export interface ScreensOwnersDeps {
   commandRunner?: CommandRunner;
   /** The editor's page and open-external calls the ideUpdate call uses; when absent that call goes to the host owner. */
   ideUpdate?: IdeUpdateDeps;
+  /** The download, read and write calls the studioInstall call uses; when absent that call goes to the host owner. */
+  studioInstall?: StudioInstallDeps;
 }
 
 /**
@@ -76,7 +80,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
       throw notBuilt(event);
     },
   } satisfies HostOwner;
-  // The host owner the port's calls reach: adapterInstall and ideUpdate are answered here when their deps are given, every other
+  // The host owner the port's calls reach: adapterInstall, ideUpdate and studioInstall are answered here when their deps are given, every other
   // call, callNow and subscribe go to the base host owner unchanged.
   const host: HostOwner = {
     async call(name: string, args: readonly Json[]): Promise<Json> {
@@ -87,6 +91,9 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
       }
       if (name === 'ideUpdate' && deps.ideUpdate !== undefined) {
         return createIdeUpdate(deps.ideUpdate)();
+      }
+      if (name === 'studioInstall' && deps.studioInstall !== undefined) {
+        return createStudioInstall(deps.studioInstall)();
       }
       return base.call(name, args);
     },

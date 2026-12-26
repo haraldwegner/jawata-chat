@@ -4,7 +4,7 @@ import type { Json } from '@jawata/screens-port';
 import type { ScreenProps } from './screen.js';
 import type { ProbeResult } from './seats-model.js';
 import { probeSentence } from './seats-model.js';
-import { INSTALL_JAWATA_TITLE, UPDATE_IDE_TITLE, agentRows, javaSentence, noEngineLine, prerequisiteSentence, themeName } from './wizard-model.js';
+import { INSTALL_JAWATA_TITLE, INSTALL_STUDIO_TITLE, UPDATE_IDE_TITLE, agentRows, javaSentence, noEngineLine, prerequisiteSentence, themeName } from './wizard-model.js';
 import type { AgentRow, JavaStatus, LanguageVerticals, LicenseStatus } from './wizard-model.js';
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -61,6 +61,7 @@ function JawataPart({ port }: { port: ScreenProps['port'] }): ReactElement {
     <Part heading="jawata" error={error}>
       <div className="screen-actions">
         <button type="button" title={INSTALL_JAWATA_TITLE} onClick={() => run(() => port.downloadOrUpdateJawata())}>Install or update jawata</button>
+        <button type="button" title={INSTALL_STUDIO_TITLE} onClick={() => run(() => port.studioInstall())}>Install or update the studio</button>
         <button type="button" title={UPDATE_IDE_TITLE} onClick={() => run(() => port.ideUpdate())}>Update the IDE</button>
       </div>
       {done ? <p>Done.</p> : null}

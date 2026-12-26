@@ -27,6 +27,36 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "walkthroughs": [
+      {
+        "id": "jawataJava.start",
+        "title": "Get started with jawata Java",
+        "description": "A short tour through the jawata Java views.",
+        "steps": [
+          {
+            "id": "jawataJava.start.openFolder",
+            "title": "Open a Java project folder",
+            "description": "Open the folder of a Java project. [Open a Java project folder](command:workbench.action.files.openFolder)",
+            "media": { "markdown": "media/walkthrough/open-folder.md" },
+            "completionEvents": ["onCommand:workbench.action.files.openFolder"]
+          },
+          {
+            "id": "jawataJava.start.projects",
+            "title": "See your Java projects",
+            "description": "See the Java projects the engine holds. [See your Java projects](command:jawataJava.projects.focus)",
+            "media": { "markdown": "media/walkthrough/projects.md" },
+            "completionEvents": ["onCommand:jawataJava.projects.focus"]
+          },
+          {
+            "id": "jawataJava.start.createProject",
+            "title": "Create a Java project",
+            "description": "Create a new Maven project with one class. [Create a Java project](command:jawataJava.createProject)",
+            "media": { "markdown": "media/walkthrough/create-project.md" },
+            "completionEvents": ["onCommand:jawataJava.createProject"]
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "jawataJava.showLog",
@@ -38,6 +68,15 @@
       },
       {
         "command": "jawataJava.refreshProjects",
+        "title": "Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "jawataJava.createProject",
+        "title": "jawata Java: Create Java Project"
+      },
+      {
+        "command": "jawataJava.refreshMaven",
         "title": "Refresh",
         "icon": "$(refresh)"
       },
@@ -115,13 +154,22 @@
           "id": "jawataJava.projects",
           "name": "Java Projects",
           "contextualTitle": "Java Projects"
+        },
+        {
+          "id": "jawataJava.maven",
+          "name": "Maven",
+          "contextualTitle": "Maven"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "jawataJava.projects",
-        "contents": "No Java project is loaded in this window's jawata workspace yet. Once one is, press Refresh above."
+        "contents": "No Java project is loaded in this window's jawata workspace yet. Once one is, press Refresh above.\n[Create Java Project](command:jawataJava.createProject)"
+      },
+      {
+        "view": "jawataJava.maven",
+        "contents": "No pom.xml is open in this window. [Create Java Project](command:jawataJava.createProject)"
       }
     ],
     "menus": {
@@ -129,6 +177,11 @@
         {
           "command": "jawataJava.refreshProjects",
           "when": "view == jawataJava.projects",
+          "group": "navigation"
+        },
+        {
+          "command": "jawataJava.refreshMaven",
+          "when": "view == jawataJava.maven",
           "group": "navigation"
         }
       ]

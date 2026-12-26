@@ -27,10 +27,10 @@ const OWNER_TABLE = {
   fieldSetSilence: 'engine', brainProbe: 'engine', conversationModels: 'engine', seatsView: 'engine',
   brainsStatus: 'engine', brainConnect: 'engine', seatChange: 'engine',
   seatConfigSave: 'engine', seatConfigApply: 'engine', conversationBrains: 'engine',
-  // host (13)
+  // host (14)
   startupProblem: 'host', setAutostartOnBoot: 'host', getQuitPromptContext: 'host', performQuitAction: 'host',
   editorTheme: 'host', openDialog: 'host', saveDialog: 'host', version: 'host', theme: 'host',
-  adapterInstall: 'host', ideUpdate: 'host',
+  adapterInstall: 'host', ideUpdate: 'host', studioInstall: 'host',
   readDocument: 'host', writeDocument: 'host',
 };
 
@@ -74,13 +74,13 @@ test('theme is the only PORT_CALLS row of kind at-once', () => {
   assert.deepEqual(atOnce, ['theme']);
 });
 
-test('PORT_CALLS has exactly 70 rows', () => {
-  assert.equal(rows.length, 70);
+test('PORT_CALLS has exactly 71 rows', () => {
+  assert.equal(rows.length, 71);
 });
 
-test('the rows per owner are manager 44, engine 13, host 13', () => {
+test('the rows per owner are manager 44, engine 13, host 14', () => {
   const count = (owner) => rows.filter(([, row]) => row.owner === owner).length;
-  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 44, engine: 13, host: 13 });
+  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 44, engine: 13, host: 14 });
 });
 
 test('the whole map of name to owner equals the table', () => {
@@ -90,6 +90,10 @@ test('the whole map of name to owner equals the table', () => {
 test('every one of the 57 names is a row of PORT_CALLS', () => {
   const missing = NAMES_57.filter((name) => !(name in port.PORT_CALLS));
   assert.deepEqual(missing, []);
+});
+
+test('studioInstall is a PORT_CALLS row of kind promise owned by host', () => {
+  assert.deepEqual(port.PORT_CALLS.studioInstall, { kind: 'promise', owner: 'host' });
 });
 
 test('every row except theme has kind promise', () => {

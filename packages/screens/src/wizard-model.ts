@@ -3,6 +3,9 @@
 /** The mouseover of the Install or update jawata button: what it does, in one sentence. */
 export const INSTALL_JAWATA_TITLE = 'Downloads the jawata engine, or updates it when it is already installed.';
 
+/** The mouseover of the Install or update the studio button: what it does, in one sentence. */
+export const INSTALL_STUDIO_TITLE = 'Downloads the jawata studio for this computer, or updates it when it is already installed, and sets jawataChat.studio.';
+
 /** The mouseover of the Update the IDE button: what it does, in one sentence. */
 export const UPDATE_IDE_TITLE = 'Opens the jawata-ide download page in your web browser.';
 

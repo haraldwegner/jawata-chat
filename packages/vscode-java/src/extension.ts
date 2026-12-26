@@ -6,6 +6,8 @@ import { refactorMiddleware } from './refactorPrompt';
 import { INSTALL_BUTTON, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
+import { MavenView } from './mavenView';
+import { createJavaProject } from './createProjectCommand';
 import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
@@ -174,8 +176,21 @@ interface ExtensionApi {
 /** @public called by the editor */
 export async function activate(context: vscode.ExtensionContext): Promise<ExtensionApi> {
   projects = new ProjectsView(() => client);
+  const maven = new MavenView(
+    () => vscode.workspace.findFiles('**/pom.xml', '**/{node_modules,target}/**'),
+    uri => vscode.workspace.fs.readFile(uri).then(bytes => Buffer.from(bytes).toString('utf8')),
+  );
+  // a pom.xml that appears, changes or goes away updates the Maven view
+  const pomWatcher = vscode.workspace.createFileSystemWatcher('**/pom.xml');
+  pomWatcher.onDidCreate(() => maven.refresh());
+  pomWatcher.onDidChange(() => maven.refresh());
+  pomWatcher.onDidDelete(() => maven.refresh());
   context.subscriptions.push(
     vscode.window.registerTreeDataProvider('jawataJava.projects', projects),
+    vscode.window.registerTreeDataProvider('jawataJava.maven', maven),
+    pomWatcher,
+    vscode.commands.registerCommand('jawataJava.refreshMaven', () => maven.refresh()),
+    vscode.commands.registerCommand('jawataJava.createProject', () => createJavaProject()),
     vscode.commands.registerCommand('jawataJava.refreshProjects', () => projects?.refresh()),
     libraryContent(),
     debuggerOf(() => vscode.workspace.getConfiguration('jawataJava').get<ServerSetting>('server'), () => engine),

@@ -5,8 +5,8 @@ import * as port from '../dist/index.js';
 
 const kindOf = (v) => typeof v === 'string' ? v : v.kind;
 
-test('PORT_CALLS has exactly 70 rows', () => {
-  assert.equal(Object.keys(port.PORT_CALLS).length, 70);
+test('PORT_CALLS has exactly 71 rows', () => {
+  assert.equal(Object.keys(port.PORT_CALLS).length, 71);
 });
 
 test('theme is the only PORT_CALLS row of kind at-once', () => {

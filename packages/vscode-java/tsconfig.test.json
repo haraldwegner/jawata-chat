@@ -12,6 +12,8 @@
     "src/profileHost.ts",
     "src/profileSource.ts",
     "src/refactorPrompt.ts",
+    "src/maven.ts",
+    "src/createProject.ts",
     "src/extension.ts"
   ]
 }

@@ -154,6 +154,7 @@ export interface ScreensPort {
   adapterInstall(brain: string): Promise<Json>;
   /** Installs or updates the IDE. */
   ideUpdate(): Promise<Json>;
+  studioInstall(): Promise<Json>;
 }
 
 /**
@@ -232,6 +233,7 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   clangdCheck: { kind: 'promise', owner: 'manager' },
   adapterInstall: { kind: 'promise', owner: 'host' },
   ideUpdate: { kind: 'promise', owner: 'host' },
+  studioInstall: { kind: 'promise', owner: 'host' },
 };
 
 /**

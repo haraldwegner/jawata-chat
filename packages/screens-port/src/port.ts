@@ -44,6 +44,10 @@ export interface ScreensPort {
   openDialog(options: Json): Promise<string | null>;
   /** Asks the person where to write a file; null when they cancelled. */
   saveDialog(options: Json): Promise<string | null>;
+  /** Reads a text file the person named; answers its whole text, and rejects, naming the path, when it cannot be read. */
+  readDocument(path: string): Promise<string>;
+  /** Writes a text file only when it still holds `expected`, so a change made meanwhile is never overwritten; rejects, naming the path, when it holds something else or cannot be written. */
+  writeDocument(path: string, text: string, expected: string): Promise<Json>;
   /** The product's version. */
   version(): Promise<string>;
   /** Whether the host is light or dark now; the one call answered at once, so a screen draws the right colours first time. */
@@ -161,6 +165,8 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   conversationModels: { kind: 'promise', owner: 'engine' },
   openDialog: { kind: 'promise', owner: 'host' },
   saveDialog: { kind: 'promise', owner: 'host' },
+  readDocument: { kind: 'promise', owner: 'host' },
+  writeDocument: { kind: 'promise', owner: 'host' },
   version: { kind: 'promise', owner: 'host' },
   theme: { kind: 'at-once', owner: 'host' },
   startupProblem: { kind: 'promise', owner: 'host' },

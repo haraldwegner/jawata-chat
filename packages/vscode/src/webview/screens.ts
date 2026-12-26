@@ -92,5 +92,6 @@ const hostScreens = {
   field: screenAction('reporting'),
   seats: screenAction('seats'),
   workflow: screenAction('workflow'),
+  comments: screenAction('comments'),
 };
 mount(App, { target: root, props: { hostScreens } });

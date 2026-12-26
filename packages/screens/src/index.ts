@@ -6,6 +6,8 @@ export { reportingView, WORTH_REPORTING_AT } from './reporting-model.js';
 export type { FailureShape, FieldStatus, ReportingView, StoreReading } from './reporting-model.js';
 export { formatBytes, LANE_HINTS, LANE_HINT_OTHER, memoryView, summarize } from './memory-model.js';
 export type { MemoryStatus, MemoryView, StoreStats, Titled } from './memory-model.js';
+export { accept, actionsOf, applyEdit, comment, commentsView, editFor, marks, reject, resolve, suggestChange } from './comments-model.js';
+export type { CommentsView, Edit, Mark, MarkKind, Segment } from './comments-model.js';
 export { MEMORY_TITLES } from './Memory.js';
 export { adapterNotice, brainOptions, canConnect, conversationOptions, firstSentence, probeSentence, seatGroups, seatName } from './seats-model.js';
 export type { BrainOption, BrainStatus, ConversationBrain, ProbeResult, SeatGroup, SeatRow, SeatsState } from './seats-model.js';

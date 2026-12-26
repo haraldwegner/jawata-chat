@@ -26,9 +26,10 @@ const OWNER_TABLE = {
   fieldSetSilence: 'engine', brainProbe: 'engine', conversationModels: 'engine', seatsView: 'engine',
   brainsStatus: 'engine', brainConnect: 'engine', seatChange: 'engine',
   seatConfigSave: 'engine', seatConfigApply: 'engine', conversationBrains: 'engine',
-  // host (9)
+  // host (11)
   startupProblem: 'host', setAutostartOnBoot: 'host', getQuitPromptContext: 'host', performQuitAction: 'host',
   editorTheme: 'host', openDialog: 'host', saveDialog: 'host', version: 'host', theme: 'host',
+  readDocument: 'host', writeDocument: 'host',
 };
 
 // The 57 calls of tauri.ts, plus the five named on the port that are not among them.
@@ -71,13 +72,13 @@ test('theme is the only PORT_CALLS row of kind at-once', () => {
   assert.deepEqual(atOnce, ['theme']);
 });
 
-test('PORT_CALLS has exactly 62 rows', () => {
-  assert.equal(rows.length, 62);
+test('PORT_CALLS has exactly 64 rows', () => {
+  assert.equal(rows.length, 64);
 });
 
-test('the rows per owner are manager 40, engine 13, host 9', () => {
+test('the rows per owner are manager 40, engine 13, host 11', () => {
   const count = (owner) => rows.filter(([, row]) => row.owner === owner).length;
-  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 40, engine: 13, host: 9 });
+  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 40, engine: 13, host: 11 });
 });
 
 test('the whole map of name to owner equals the table', () => {

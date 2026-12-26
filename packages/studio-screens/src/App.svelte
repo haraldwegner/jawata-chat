@@ -32,11 +32,11 @@
   const MIN_RIGHT_PANEL_WIDTH = 420;
   const SPLITTER_WIDTH = 12;
 
-  let currentView: "dashboard" | "memory" | "field" | "seats" | "workflow" | "settings" | "help" = "dashboard";
+  let currentView: "dashboard" | "memory" | "field" | "seats" | "workflow" | "comments" | "settings" | "help" = "dashboard";
   /** The seam of a host that shows its own copy of a tab: a host passes a function per tab it draws itself. The studio app passes none,
    * so every tab keeps its Svelte copy. */
-  export let hostScreens: Partial<Record<"memory" | "field" | "seats" | "workflow", (node: HTMLElement) => void | { destroy?: () => void }>> = {};
-  function hostMount(node: HTMLElement, name: "memory" | "field" | "seats" | "workflow") {
+  export let hostScreens: Partial<Record<"memory" | "field" | "seats" | "workflow" | "comments", (node: HTMLElement) => void | { destroy?: () => void }>> = {};
+  function hostMount(node: HTMLElement, name: "memory" | "field" | "seats" | "workflow" | "comments") {
     const action = hostScreens[name];
     return action ? action(node) : undefined;
   }
@@ -491,6 +491,15 @@
         >
           Workflow
         </button>
+        {#if hostScreens.comments}
+          <button
+            class="tab {currentView === 'comments' ? 'active' : ''}"
+            on:click={() => (currentView = 'comments')}
+            type="button"
+          >
+            Comments
+          </button>
+        {/if}
         <button
           class="tab {currentView === 'settings' ? 'active' : ''}"
           on:click={() => (currentView = 'settings')}
@@ -715,6 +724,10 @@
   {:else if currentView === 'workflow' && hostScreens.workflow}
     <section class="dashboard-main">
       <div use:hostMount={'workflow'}></div>
+    </section>
+  {:else if currentView === 'comments' && hostScreens.comments}
+    <section class="dashboard-main">
+      <div use:hostMount={'comments'}></div>
     </section>
   {:else if currentView === 'workflow'}
     <!-- Sprint 28h, S18a (D51): who hires whom. Written like a seat setting, then the seat part of

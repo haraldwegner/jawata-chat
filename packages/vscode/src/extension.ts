@@ -30,6 +30,7 @@ import { createScreensOwners } from './host/screensOwners';
 import type { ScreensOwners } from './host/screensAdapter';
 import { recordingOwnersFromEnv } from './host/screensRecorder';
 import { createScreensHost } from './host/screensHost';
+import { fileDocuments } from './host/screensHostDocuments';
 import { windowDialogs } from './host/screensHostDialogs';
 import { fetchTransport } from './host/screensTransport';
 
@@ -146,7 +147,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
     transport: fetchTransport,
     connectionId: vscode.env.sessionId,
-    host: createScreensHost({ dialogs: windowDialogs(), version: String(context.extension.packageJSON.version), editorTheme: () => null }),
+    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null }),
   });
   // a run that sets JAWATA_SCREENS_RECORD gets the answers its screens received written to that file (28l C4 fix, F1); otherwise these are the same owners
   const screensSeen = recordingOwnersFromEnv(screensOwners, process.env, {

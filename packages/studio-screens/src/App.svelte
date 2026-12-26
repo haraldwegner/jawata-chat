@@ -26,6 +26,7 @@
   import { confirmDestructive } from "./lib/dialog";
   import { LOGIN_FAILED_EVENT, loginFailures, type LoginFailure } from "./lib/loginFailures";
   import { loadPinned, savePinned } from "./lib/pinnedWorkspaces";
+  import { visibleError } from "./lib/noEngineBanner.ts";
 
   const appStore = createAppStore();
   let managerAppVersion = "";
@@ -520,9 +521,9 @@
     </div>
   </header>
 
-  {#if $appStore.error}
+  {#if visibleError($appStore.error) !== undefined}
     <div class="banner error">
-      <span>{$appStore.error}</span>
+      <span>{visibleError($appStore.error)}</span>
       <button on:click={() => appStore.clearError()} type="button">Dismiss</button>
     </div>
   {/if}

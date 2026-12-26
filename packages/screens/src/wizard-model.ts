@@ -1,5 +1,11 @@
 /** The installation wizard's answers and the pure decisions made from them: no port, no DOM, so the tests run them on plain values. */
 
+/** The mouseover of the Install or update jawata button: what it does, in one sentence. */
+export const INSTALL_JAWATA_TITLE = 'Downloads the jawata engine, or updates it when it is already installed.';
+
+/** The mouseover of the Update the IDE button: what it does, in one sentence. */
+export const UPDATE_IDE_TITLE = 'Opens the jawata-ide download page in your web browser.';
+
 /** The answer of javaStatus: whether Java is found, its version and folder (null when none), the minimum the engine names, and whether it is met. */
 export interface JavaStatus {
   readonly found: boolean;

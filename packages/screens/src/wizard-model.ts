@@ -1,9 +1,12 @@
 /** The installation wizard's answers and the pure decisions made from them: no port, no DOM, so the tests run them on plain values. */
 
-/** The answer of javaStatus: the Java found on this machine (null when none) and the minimum version the engine names. */
+/** The answer of javaStatus: whether Java is found, its version and folder (null when none), the minimum the engine names, and whether it is met. */
 export interface JavaStatus {
-  readonly found: string | null;
-  readonly minimum: string;
+  readonly found: boolean;
+  readonly version: string | null;
+  readonly folder: string | null;
+  readonly minimum: number | null;
+  readonly met: boolean;
 }
 
 /** The answer of licenseStatus: what the licence covers, as one sentence. */
@@ -11,12 +14,14 @@ export interface LicenseStatus {
   readonly summary: string;
 }
 
-/** A prerequisite a language vertical needs: met or not, and whether the wizard can install it. */
+/** A prerequisite a language vertical needs: met or not, the version and folder found (null when none), and what is missing (null when nothing). */
 export interface Prerequisite {
   readonly id: string;
   readonly label: string;
   readonly met: boolean;
-  readonly installable: boolean;
+  readonly version: string | null;
+  readonly folder: string | null;
+  readonly missing: string | null;
 }
 
 /** A language vertical, with the prerequisite it needs (null when it needs none). */
@@ -67,13 +72,17 @@ export function meetsMinimum(found: string | null, minimum: string): boolean {
  * @returns the sentence and whether Java is fine
  */
 export function javaSentence(java: JavaStatus): { ok: boolean; text: string } {
-  if (java.found === null) {
-    return { ok: false, text: `Java is missing; the minimum is ${java.minimum}.` };
+  if (!java.found) {
+    return { ok: false, text: java.minimum === null ? 'Java is missing.' : `Java is missing; the minimum is ${java.minimum}.` };
   }
-  if (meetsMinimum(java.found, java.minimum)) {
-    return { ok: true, text: `Java ${java.found} found; the minimum is ${java.minimum}.` };
+  const at = java.folder === null ? '' : ` at ${java.folder}`;
+  if (java.minimum === null) {
+    return { ok: true, text: `Java ${java.version} found${at}.` };
   }
-  return { ok: false, text: `Java ${java.found} is below the minimum ${java.minimum}.` };
+  if (java.met) {
+    return { ok: true, text: `Java ${java.version} found${at}; the minimum is ${java.minimum}.` };
+  }
+  return { ok: false, text: `Java ${java.version} found${at} is below the minimum ${java.minimum}.` };
 }
 
 /**
@@ -107,4 +116,20 @@ export function agentRows(
 export function themeName(theme: string | { readonly name: string } | null): string {
   if (theme === null) { return "the host's own"; }
   return typeof theme === 'string' ? theme : theme.name;
+}
+
+/**
+ * The sentence of one prerequisite of a language vertical: met with its version and folder, or not met with what is missing and the version found.
+ * @param prerequisite the prerequisite as languageVerticals answers it
+ * @returns the sentence and whether the prerequisite is met
+ */
+export function prerequisiteSentence(prerequisite: Prerequisite): { ok: boolean; text: string } {
+  const at = prerequisite.folder === null ? '' : ` at ${prerequisite.folder}`;
+  if (prerequisite.met) {
+    const version = prerequisite.version === null ? '' : `, version ${prerequisite.version}`;
+    return { ok: true, text: `${prerequisite.label}: met${version}${at}.` };
+  }
+  const missing = prerequisite.missing === null ? '' : ` ${prerequisite.missing}`;
+  const found = prerequisite.version === null ? '' : ` Found version ${prerequisite.version}${at}.`;
+  return { ok: false, text: `needs ${prerequisite.label}: not met.${missing}${found}` };
 }

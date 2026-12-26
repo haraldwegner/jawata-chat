@@ -142,14 +142,14 @@ export interface ScreensPort {
   editorUpdatePrompts(): Promise<Json>;
   /** Answers one editor workspace's question: update it, or not now. */
   answerEditorUpdate(id: string, update: boolean): Promise<Json>;
-  /** The Java found on this machine and the minimum version the engine's published version file names. */
+  /** The Java found on this machine against the minimum version the engine's published version file names. Answers { found, version, folder, minimum, met }: found and met are booleans, version and folder are null when none is found, minimum is a number or null. */
   javaStatus(): Promise<Json>;
   /** The licensing state: what the licence covers. */
   licenseStatus(): Promise<Json>;
-  /** The language verticals with the prerequisite each needs, and the other languages that have only the horizontal part. */
+  /** The language verticals with the prerequisite each needs, { id, label, met, version, folder, missing }, and the other languages that have only the horizontal part. */
   languageVerticals(): Promise<Json>;
-  /** Downloads a clangd of version 20 or newer, the prerequisite of the C++ vertical. */
-  clangdInstall(): Promise<Json>;
+  /** Checks for a clangd of version 20 or newer, the prerequisite of the C++ vertical; downloads nothing. Answers { found, version, folder, minimum, met, missing }. */
+  clangdCheck(): Promise<Json>;
   /** Installs or updates the adapter of one agent program, with the install command the conversation brains name for it. */
   adapterInstall(brain: string): Promise<Json>;
   /** Installs or updates the IDE. */
@@ -229,7 +229,7 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   javaStatus: { kind: 'promise', owner: 'manager' },
   licenseStatus: { kind: 'promise', owner: 'manager' },
   languageVerticals: { kind: 'promise', owner: 'manager' },
-  clangdInstall: { kind: 'promise', owner: 'manager' },
+  clangdCheck: { kind: 'promise', owner: 'manager' },
   adapterInstall: { kind: 'promise', owner: 'host' },
   ideUpdate: { kind: 'promise', owner: 'host' },
 };

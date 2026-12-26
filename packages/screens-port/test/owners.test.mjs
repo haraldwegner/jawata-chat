@@ -21,7 +21,7 @@ const OWNER_TABLE = {
   workspaceReadability: 'manager', eclipseWorkspaces: 'manager', forgetEclipseWorkspace: 'manager',
   workflowView: 'manager', editorUpdatePrompts: 'manager', answerEditorUpdate: 'manager',
   resolutionStatus: 'manager', engineVersions: 'manager',
-  javaStatus: 'manager', licenseStatus: 'manager', languageVerticals: 'manager', clangdInstall: 'manager',
+  javaStatus: 'manager', licenseStatus: 'manager', languageVerticals: 'manager', clangdCheck: 'manager',
   // engine (13)
   knowledgeStatus: 'engine', experienceVerb: 'engine', fieldStatus: 'engine',
   fieldSetSilence: 'engine', brainProbe: 'engine', conversationModels: 'engine', seatsView: 'engine',

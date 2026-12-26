@@ -64,7 +64,7 @@ export const SCREENS_ARG_KEYS: Readonly<Record<string, readonly string[]>> = {
   javaStatus: [],
   licenseStatus: [],
   languageVerticals: [],
-  clangdInstall: [],
+  clangdCheck: [],
 };
 
 /**

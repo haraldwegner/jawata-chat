@@ -13,18 +13,18 @@ const { mountScreen, probeSentence } = await import('../dist/index.js');
 const HEADINGS = ['jawata', 'Java', 'Agent programs', 'Licensing', 'Languages', 'Defaults'];
 
 /** A fake host that records what the screen asks; each answer can be changed by the test through `over`. */
+const UNMET_CLANGD = { id: 'clangd', label: 'clangd 20 or newer', met: false, version: null, folder: null, missing: 'Install clangd 20 or newer and put it on the PATH.' };
+
 function wizardHost(over = {}) {
   const asked = [];
-  const state = { clangd: false };
   const base = {
     asked,
     theme: () => 'light',
-    javaStatus: async () => ({ found: '21.0.2', minimum: '21' }),
+    javaStatus: async () => ({ found: true, version: '21.0.2', folder: '/usr/lib/jvm/java-21', minimum: 21, met: true }),
     licenseStatus: async () => ({ summary: 'Licensed under the MIT licence.' }),
     languageVerticals: async () => {
       asked.push('languageVerticals');
-      const prerequisite = { id: 'clangd', label: 'clangd 20 or newer', met: state.clangd, installable: true };
-      return { verticals: [{ id: 'cpp', label: 'C++', prerequisite }], others: [{ id: 'rust', label: 'Rust' }] };
+      return { verticals: [{ id: 'cpp', label: 'C++', prerequisite: UNMET_CLANGD }], others: [{ id: 'rust', label: 'Rust' }] };
     },
     editorTheme: async () => 'Dark Modern',
     getDashboard: async () => ({ workspaceRuntimeSettings: [{ workspaceName: 'alpha', plansFolder: null }] }),
@@ -37,7 +37,6 @@ function wizardHost(over = {}) {
       asked.push(`brainProbe:${id}:${model}`);
       return { brain: id, ok: true, answer: 'OK', modelsUsed: [], costUsd: null, seconds: 1, error: null, loginCommand: `${id} login` };
     },
-    clangdInstall: async () => { asked.push('clangdInstall'); state.clangd = true; return null; },
     setWorkspacePlansFolder: async (name, folder) => { asked.push(`setWorkspacePlansFolder:${name}:${folder}`); return null; },
   };
   return { ...base, ...over };
@@ -95,9 +94,9 @@ test('the jawata part asks downloadOrUpdateJawata once and ideUpdate once, and t
 
 test('the Java part shows the sentence for each answer, and marks the failing two as attention', async () => {
   const cases = [
-    [{ found: '21.0.2', minimum: '21' }, 'Java 21.0.2 found; the minimum is 21.', false],
-    [{ found: '17', minimum: '21' }, 'Java 17 is below the minimum 21.', true],
-    [{ found: null, minimum: '21' }, 'Java is missing; the minimum is 21.', true],
+    [{ found: true, version: '21.0.2', folder: '/usr/lib/jvm/java-21', minimum: 21, met: true }, 'Java 21.0.2 found at /usr/lib/jvm/java-21; the minimum is 21.', false],
+    [{ found: true, version: '17', folder: '/usr/lib/jvm/java-17', minimum: 21, met: false }, 'Java 17 found at /usr/lib/jvm/java-17 is below the minimum 21.', true],
+    [{ found: false, version: null, folder: null, minimum: 21, met: false }, 'Java is missing; the minimum is 21.', true],
   ];
   for (const [answer, sentence, attention] of cases) {
     const { root, handle } = mountWizard(wizardHost({ javaStatus: async () => answer }));
@@ -141,19 +140,18 @@ test('the Licensing part shows the summary of licenseStatus', async () => {
   root.remove();
 });
 
-test('the Languages part shows the unmet prerequisite, Download asks clangdInstall once and reads the verticals again, both checkbox groups exist, and ticking asks nothing', async () => {
-  const host = wizardHost();
+/** A host whose C++ vertical carries the given prerequisite answer. */
+const withPrerequisite = prerequisite => wizardHost({
+  languageVerticals: async () => ({ verticals: [{ id: 'cpp', label: 'C++', prerequisite }], others: [{ id: 'rust', label: 'Rust' }] }),
+});
+
+test('the Languages part with nothing found shows the unmet sentence with its missing text, both groups and two boxes, and ticking asks nothing', async () => {
+  const host = withPrerequisite(UNMET_CLANGD);
   const { root, handle } = mountWizard(host);
-  await until(() => buttonNamed(root, 'Download clangd 20 or newer'), 'the Download button');
-  assert.ok(root.textContent.includes('needs clangd 20 or newer: not met'), 'the unmet prerequisite is named');
+  const sentence = 'needs clangd 20 or newer: not met. Install clangd 20 or newer and put it on the PATH.';
+  await until(() => elementWithText(root, sentence), 'the unmet sentence');
   assert.ok(root.textContent.includes('Language verticals'), 'the verticals group is there');
   assert.ok(root.textContent.includes('Other languages (the horizontal part only)'), 'the other languages group is there');
-  const readsBefore = host.asked.filter(x => x === 'languageVerticals').length;
-  buttonNamed(root, 'Download clangd 20 or newer').click();
-  await until(() => host.asked.includes('clangdInstall'), 'the clangd call');
-  await until(() => !root.textContent.includes('needs clangd 20 or newer: not met'), 'the sentence gone');
-  assert.equal(host.asked.filter(x => x === 'clangdInstall').length, 1);
-  assert.ok(host.asked.filter(x => x === 'languageVerticals').length > readsBefore, 'languageVerticals is read again');
   const boxes = root.querySelectorAll('label input[type="checkbox"]');
   assert.equal(boxes.length, 2, 'one checkbox per vertical and per other language');
   const before = host.asked.length;
@@ -161,6 +159,41 @@ test('the Languages part shows the unmet prerequisite, Download asks clangdInsta
   assert.equal(host.asked.length, before, 'ticking asks nothing of the port');
   handle.unmount();
   root.remove();
+});
+
+test('the Languages part with an unmet version shows the sentence with the version found and its folder', async () => {
+  const host = withPrerequisite({ id: 'clangd', label: 'clangd 20 or newer', met: false, version: '19.1.0', folder: '/usr/bin/clangd', missing: 'clangd 19.1.0 is older than 20.' });
+  const { root, handle } = mountWizard(host);
+  const sentence = 'needs clangd 20 or newer: not met. clangd 19.1.0 is older than 20. Found version 19.1.0 at /usr/bin/clangd.';
+  await until(() => elementWithText(root, sentence), 'the version sentence');
+  handle.unmount();
+  root.remove();
+});
+
+test('the Languages part with a met prerequisite shows met with its version and folder, and no not met', async () => {
+  const host = withPrerequisite({ id: 'clangd', label: 'clangd 20 or newer', met: true, version: '20.1.0', folder: '/usr/bin/clangd', missing: null });
+  const { root, handle } = mountWizard(host);
+  const sentence = 'clangd 20 or newer: met, version 20.1.0 at /usr/bin/clangd.';
+  await until(() => elementWithText(root, sentence), 'the met sentence');
+  assert.ok(!root.textContent.includes('not met'), 'no not met is shown');
+  handle.unmount();
+  root.remove();
+});
+
+test('the Java and Languages sections have no button and no download or install wording, with the prerequisite unmet and met', async () => {
+  for (const host of [withPrerequisite(UNMET_CLANGD), withPrerequisite({ id: 'clangd', label: 'clangd 20 or newer', met: true, version: '20.1.0', folder: '/usr/bin/clangd', missing: null })]) {
+    const { root, handle } = mountWizard(host);
+    await until(() => root.textContent.includes('Other languages (the horizontal part only)'), 'the Languages part');
+    const sections = [...root.querySelectorAll('section')].filter(s => ['Java', 'Languages'].includes(s.querySelector('h3')?.textContent.trim()));
+    assert.equal(sections.length, 2, 'the Java and Languages sections are there');
+    for (const section of sections) {
+      assert.equal(section.querySelectorAll('button').length, 0, 'no button in the section');
+      assert.ok(!/download|install/i.test(section.textContent.replace(UNMET_CLANGD.missing, '')), "no download or install wording in the section outside the host's own missing sentence");
+    }
+    assert.ok(!host.asked.some(x => /^clangd/.test(x)), 'the host was never asked a clangd call');
+    handle.unmount();
+    root.remove();
+  }
 });
 
 test('the Defaults part shows the theme, the workspace plans folder, and Set plans folder asks with the typed text, or null when empty', async () => {
@@ -189,7 +222,7 @@ test('when licenseStatus fails the Licensing part shows its message and the othe
   const { root, handle } = mountWizard(host);
   await until(() => root.textContent.includes('Licensing: no licence file'), 'the licence failure');
   assert.ok(root.querySelector('.screen-error'), 'the failure is in a screen-error paragraph');
-  await until(() => root.textContent.includes('Java 21.0.2 found; the minimum is 21.'), 'the Java part');
+  await until(() => root.textContent.includes('Java 21.0.2 found at /usr/lib/jvm/java-21; the minimum is 21.'), 'the Java part');
   assert.deepEqual([...root.querySelectorAll('h3')].map(h => h.textContent.trim()), HEADINGS);
   handle.unmount();
   root.remove();

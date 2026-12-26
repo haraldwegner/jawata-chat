@@ -4,7 +4,7 @@ import type { Json } from '@jawata/screens-port';
 import type { ScreenProps } from './screen.js';
 import type { ProbeResult } from './seats-model.js';
 import { probeSentence } from './seats-model.js';
-import { agentRows, javaSentence, themeName } from './wizard-model.js';
+import { agentRows, javaSentence, prerequisiteSentence, themeName } from './wizard-model.js';
 import type { AgentRow, JavaStatus, LanguageVerticals, LicenseStatus } from './wizard-model.js';
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -119,36 +119,31 @@ function LicensingPart({ port, tick }: { port: ScreenProps['port']; tick: number
 }
 
 /**
- * Languages: the verticals with the prerequisite each needs (a button to install an installable one, then read again), and the other
+ * Languages: the verticals with the prerequisite each needs, shown met or unmet with its version and folder (nothing is downloaded), and the other
  * languages. Ticking a box changes the screen's own state only.
  */
 function LanguagesPart({ port, tick }: { port: ScreenProps['port']; tick: number }): ReactElement {
   const languages = useLoad(() => call<LanguageVerticals>(port.languageVerticals()), tick);
-  const [error, setError] = useState('');
   const [ticked, setTicked] = useState<Readonly<Record<string, boolean>>>({});
-  const install = (): void => {
-    setError('');
-    port.clangdInstall().then(() => languages.reload(), failure => setError(message(failure)));
-  };
   const toggle = (id: string): void => { setTicked(current => ({ ...current, [id]: !current[id] })); };
   const data = languages.value;
   return (
-    <Part heading="Languages" error={languages.error || error}>
+    <Part heading="Languages" error={languages.error}>
       {data ? (
         <>
           <p>Language verticals</p>
-          {data.verticals.map(vertical => (
-            <div key={vertical.id}>
-              <label>
-                <input type="checkbox" checked={!!ticked[vertical.id]} onChange={() => toggle(vertical.id)} />
-                {vertical.label}
-              </label>
-              {vertical.prerequisite && !vertical.prerequisite.met ? <span>{` needs ${vertical.prerequisite.label}: not met`}</span> : null}
-              {vertical.prerequisite && !vertical.prerequisite.met && vertical.prerequisite.installable ? (
-                <button type="button" onClick={install}>{`Download ${vertical.prerequisite.label}`}</button>
-              ) : null}
-            </div>
-          ))}
+          {data.verticals.map(vertical => {
+            const sentence = vertical.prerequisite ? prerequisiteSentence(vertical.prerequisite) : null;
+            return (
+              <div key={vertical.id}>
+                <label>
+                  <input type="checkbox" checked={!!ticked[vertical.id]} onChange={() => toggle(vertical.id)} />
+                  {vertical.label}
+                </label>
+                {sentence ? <span className={sentence.ok ? undefined : 'screen-attention'}>{sentence.text}</span> : null}
+              </div>
+            );
+          })}
           <p>Other languages (the horizontal part only)</p>
           {data.others.map(other => (
             <div key={other.id}>

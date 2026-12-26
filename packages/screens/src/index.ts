@@ -13,5 +13,5 @@ export { adapterNotice, brainOptions, canConnect, conversationOptions, firstSent
 export type { BrainOption, BrainStatus, ConversationBrain, ProbeResult, SeatGroup, SeatRow, SeatsState } from './seats-model.js';
 export { canDrop, failureTargets, helpers, nextRole, parts, placedSeats } from './workflow-model.js';
 export type { WorkflowRow, WorkflowState } from './workflow-model.js';
-export { agentRows, javaSentence, meetsMinimum, themeName } from './wizard-model.js';
+export { agentRows, javaSentence, meetsMinimum, prerequisiteSentence, themeName } from './wizard-model.js';
 export type { AgentRow, JavaStatus, LanguageVerticals, LicenseStatus, Prerequisite, Vertical } from './wizard-model.js';

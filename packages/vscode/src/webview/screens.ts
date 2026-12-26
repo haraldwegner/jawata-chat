@@ -99,5 +99,5 @@ const hostScreens = {
 if (root.dataset.screen === 'wizard') {
   mountScreen(root, host.port, 'wizard');
 } else {
-  mount(App, { target: root, props: { hostScreens } });
+  mount(App, { target: root, props: { hostScreens, title: 'jawata-ide' } });
 }

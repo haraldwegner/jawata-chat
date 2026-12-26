@@ -133,3 +133,15 @@ export function prerequisiteSentence(prerequisite: Prerequisite): { ok: boolean;
   const found = prerequisite.version === null ? '' : ` Found version ${prerequisite.version}${at}.`;
   return { ok: false, text: `needs ${prerequisite.label}: not met.${missing}${found}` };
 }
+
+/**
+ * The no-engine line: when javaStatus failed (its message is not empty), the line jawata is not installed or not running, and as its
+ * mouseover the raw message of javaStatus and of the other failed parts, one to a line. Null when javaStatus did not fail.
+ * @param javaMessage the failure message of javaStatus, or the empty string
+ * @param otherMessages the failure messages of the other parts
+ * @returns the line and its mouseover text, or null
+ */
+export function noEngineLine(javaMessage: string, otherMessages: readonly string[]): { readonly line: string; readonly title: string } | null {
+  if (javaMessage === '') { return null; }
+  return { line: 'jawata is not installed or not running', title: [javaMessage, ...otherMessages].join('\n') };
+}

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { Json } from '@jawata/screens-port';
 import type { ScreenProps } from './screen.js';
 import type { ProbeResult } from './seats-model.js';
 import { probeSentence } from './seats-model.js';
-import { agentRows, javaSentence, prerequisiteSentence, themeName } from './wizard-model.js';
+import { agentRows, javaSentence, noEngineLine, prerequisiteSentence, themeName } from './wizard-model.js';
 import type { AgentRow, JavaStatus, LanguageVerticals, LicenseStatus } from './wizard-model.js';
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -34,11 +34,16 @@ function useLoad<T>(load: () => Promise<T>, tick: number): { value: T | null; er
 }
 
 /** One part of the wizard: its heading, its own failure in a paragraph of its own, and its content. */
+/** Shared by the parts: whether the no-engine line is shown (which hides every part's error), and where each part reports its error. */
+const ReportContext = createContext<{ hidden: boolean; report: (heading: string, error: string) => void }>({ hidden: false, report: () => undefined });
+
 function Part({ heading, error, children }: { heading: string; error: string; children: ReactNode }): ReactElement {
+  const { hidden, report } = useContext(ReportContext);
+  useEffect(() => { report(heading, error); }, [heading, error, report]);
   return (
     <section className="screen-fold">
       <h3>{heading}</h3>
-      {error ? <p className="screen-error">{`${heading}: ${error}`}</p> : null}
+      {error && !hidden ? <p className="screen-error">{`${heading}: ${error}`}</p> : null}
       {children}
     </section>
   );
@@ -64,8 +69,7 @@ function JawataPart({ port }: { port: ScreenProps['port'] }): ReactElement {
 }
 
 /** Java: the sentence of the answer of javaStatus, marked as needing attention when Java is missing or below the minimum. */
-function JavaPart({ port, tick }: { port: ScreenProps['port']; tick: number }): ReactElement {
-  const java = useLoad(() => call<JavaStatus>(port.javaStatus()), tick);
+function JavaPart({ java }: { java: { value: JavaStatus | null; error: string } }): ReactElement {
   const sentence = java.value ? javaSentence(java.value) : null;
   return (
     <Part heading="Java" error={java.error}>
@@ -197,17 +201,27 @@ function DefaultsPart({ port, tick }: { port: ScreenProps['port']; tick: number 
  */
 export function Wizard({ port, handle }: ScreenProps): ReactElement {
   const [tick, setTick] = useState(0);
+  const java = useLoad(() => call<JavaStatus>(port.javaStatus()), tick);
+  const [failures, setFailures] = useState<Readonly<Record<string, string>>>({});
+  const report = useCallback((heading: string, error: string): void => {
+    setFailures(current => (current[heading] === error ? current : { ...current, [heading]: error }));
+  }, []);
   useEffect(() => {
     handle.refresh = (): Promise<void> => { setTick(t => t + 1); return Promise.resolve(); };
   }, [handle]);
+  const others = Object.entries(failures).filter(([heading, error]) => heading !== 'Java' && error !== '').map(([, error]) => error);
+  const noEngine = noEngineLine(java.error, others);
   return (
+    <ReportContext.Provider value={{ hidden: noEngine !== null, report }}>
     <div className="screen">
+      {noEngine ? <p className="screen-attention" title={noEngine.title}>{noEngine.line}</p> : null}
       <JawataPart port={port} />
-      <JavaPart port={port} tick={tick} />
+      <JavaPart java={java} />
       <AgentsPart port={port} tick={tick} />
       <LicensingPart port={port} tick={tick} />
       <LanguagesPart port={port} tick={tick} />
       <DefaultsPart port={port} tick={tick} />
     </div>
+    </ReportContext.Provider>
   );
 }

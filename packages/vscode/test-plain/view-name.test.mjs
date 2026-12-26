@@ -44,5 +44,5 @@ test('the view jawataChat.project, in any group of contributes.views, is named J
   const views = Object.values(manifest.contributes.views ?? {}).flat();
   const view = views.find(v => v.id === 'jawataChat.project');
   assert.ok(view, 'a view with the id jawataChat.project');
-  assert.equal(view.name, 'Jawata Project Manager');
+  assert.equal(view.name, 'Jawata Sprint Manager');
 });

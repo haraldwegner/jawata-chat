@@ -24,7 +24,7 @@ export function screensPageHtml({ scriptUri, cspSource, nonce, theme, screen }: 
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
-    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Screens</title><style>${theme}\n:root, :root[data-theme] { ${hostVariables.join('; ')}; }</style></head>`,
+    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Screens</title><style>${theme}\n:root, :root[data-theme] { ${hostVariables.join('; ')}; }\nbutton.tab { background: transparent; color: var(--vscode-foreground, var(--muted)); }\nbutton.tab.active { color: var(--vscode-textLink-foreground, var(--accent)); }</style></head>`,
     `<body>${screen === undefined ? '<div id="root"></div>' : `<div id="root" data-screen="${screen}"></div>`}<script nonce="${nonce}" src="${scriptUri}"></script></body>`,
     '</html>',
   ].join('\n');

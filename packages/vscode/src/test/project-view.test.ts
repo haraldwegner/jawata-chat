@@ -24,7 +24,7 @@ suite('The project view as a category of the Explorer', function () {
       viewsContainers: Record<string, { id: string }[]>;
     };
     const views = contributes.views.explorer ?? [];
-    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'Jawata Project Manager' && v.type === 'webview'), JSON.stringify(views));
+    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'Jawata Sprint Manager' && v.type === 'webview'), JSON.stringify(views));
     assert.strictEqual(contributes.views['jawata-project'], undefined, 'the view is still contributed to a container of its own');
     assert.deepStrictEqual(Object.values(contributes.viewsContainers).flat().filter(c => c.id === 'jawata-project'), [], 'a container jawata-project is still contributed');
   });

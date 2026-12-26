@@ -3,7 +3,7 @@ import { LanguageClient, type LanguageClientOptions, type ServerOptions, Transpo
 
 import { debuggerOf, refactoringOf, testingOf } from './features';
 import { refactorMiddleware } from './refactorPrompt';
-import { launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
+import { INSTALL_BUTTON, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
 import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
@@ -109,7 +109,13 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   const launch = launchOf(config.get<ServerSetting>('server'), studio.engine);
   if (!launch.ok) {
     log.appendLine(launch.why);
-    void vscode.window.showWarningMessage(launch.why);
+    if (launch.noEngine) {
+      void vscode.window.showWarningMessage(launch.why, INSTALL_BUTTON).then(answer => {
+        if (answer === INSTALL_BUTTON) { void vscode.commands.executeCommand('jawataChat.openWizard'); }
+      });
+    } else {
+      void vscode.window.showWarningMessage(launch.why);
+    }
     return;
   }
   const server: ServerOptions = {

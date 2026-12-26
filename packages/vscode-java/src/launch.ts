@@ -10,7 +10,13 @@ export interface ServerSetting {
 /** What to run for the language server, or the reason there is nothing to run, worded for the person who has to fix the setting. */
 export type Launch =
   | { readonly ok: true; readonly command: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>> }
-  | { readonly ok: false; readonly why: string };
+  | { readonly ok: false; readonly why: string; readonly noEngine?: true };
+
+/** The line the person sees when there is no jawata to start: the same line as the wizard's, which says what to do. */
+export const NO_ENGINE_LINE = 'jawata is not installed or not running';
+
+/** The button under that line: the same button as the wizard's install, which opens the wizard. */
+export const INSTALL_BUTTON = 'Install or update jawata';
 
 /** The one argument that makes the launcher forward a language client's messages; without it the program would be the agent's pipe or the engine itself. */
 const LSP_FLAG = '--lsp';
@@ -22,7 +28,7 @@ const LSP_FLAG = '--lsp';
 export function launchOf(setting: ServerSetting | undefined, engine?: EngineAnswer): Launch {
   const command = setting?.command?.trim() ?? '';
   if (command === '') {
-    return { ok: false, why: 'Set jawataJava.server.command to the program that runs the jawata launcher (for example java with -jar <jawata.jar> --lsp --url <the engine address>).' };
+    return { ok: false, why: NO_ENGINE_LINE, noEngine: true };
   }
   const args = setting?.args ?? [];
   if (!args.includes(LSP_FLAG)) {

@@ -8,7 +8,7 @@ export function projectPageHtml({ scriptUri, cspSource, nonce, theme }: { script
   return [
     '<!DOCTYPE html>',
     '<html lang="en">',
-    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Project Manager</title><style>${theme}</style></head>`,
+    `<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Content-Security-Policy" content="${policy};"><title>Jawata Sprint Manager</title><style>${theme}</style></head>`,
     `<body><div id="root"></div><script nonce="${nonce}" src="${scriptUri}"></script></body>`,
     '</html>',
   ].join('\n');

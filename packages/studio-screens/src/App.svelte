@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+
+  export let title = 'jawata-studio';
   import { followEditorTheme } from "./lib/editorTheme";
   import { onEvent as listen } from "./lib/api/port";
   import ContextMenu from "./lib/components/ContextMenu.svelte";
@@ -442,7 +444,7 @@
 </script>
 
 <svelte:head>
-  <title>jawata-studio</title>
+  <title>{title}</title>
 </svelte:head>
 
 <svelte:window on:contextmenu={handleGlobalContextMenu} />
@@ -451,7 +453,7 @@
   <header class="hero panel">
     <div class="header-content">
       <div>
-        <h1>jawata-studio</h1>
+        <h1>{title}</h1>
         <p class="title-subline muted" title={runtimeSubtitleTitle}>{runtimeSubtitle}</p>
         <p class="title-subline muted">{workspaceSubtitle}</p>
       </div>

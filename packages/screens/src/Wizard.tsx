@@ -37,12 +37,12 @@ function useLoad<T>(load: () => Promise<T>, tick: number): { value: T | null; er
 /** Shared by the parts: whether the no-engine line is shown (which hides every part's error), and where each part reports its error. */
 const ReportContext = createContext<{ hidden: boolean; report: (heading: string, error: string) => void }>({ hidden: false, report: () => undefined });
 
-function Part({ heading, error, children }: { heading: string; error: string; children: ReactNode }): ReactElement {
+function Part({ heading, error, empty, children }: { heading: string; error: string; empty?: boolean; children: ReactNode }): ReactElement {
   const { hidden, report } = useContext(ReportContext);
   useEffect(() => { report(heading, error); }, [heading, error, report]);
   return (
     <section className="screen-fold">
-      <h3>{heading}</h3>
+      {empty !== true ? <h3>{heading}</h3> : null}
       {error && !hidden ? <p className="screen-error">{`${heading}: ${error}`}</p> : null}
       {children}
     </section>
@@ -72,7 +72,7 @@ function JawataPart({ port }: { port: ScreenProps['port'] }): ReactElement {
 function JavaPart({ java }: { java: { value: JavaStatus | null; error: string } }): ReactElement {
   const sentence = java.value ? javaSentence(java.value) : null;
   return (
-    <Part heading="Java" error={java.error}>
+    <Part heading="Java" error={java.error} empty={sentence === null}>
       {sentence ? <p className={sentence.ok ? undefined : 'screen-attention'}>{sentence.text}</p> : null}
     </Part>
   );
@@ -99,7 +99,7 @@ function AgentsPart({ port, tick }: { port: ScreenProps['port']; tick: number })
     );
   };
   return (
-    <Part heading="Agent programs" error={rows.error || error}>
+    <Part heading="Agent programs" error={rows.error || error} empty={!rows.value || rows.value.length === 0}>
       <ul className="screen-list">
         {(rows.value ?? []).map(row => (
           <li key={row.id}>
@@ -119,7 +119,7 @@ function AgentsPart({ port, tick }: { port: ScreenProps['port']; tick: number })
 /** Licensing: the summary of licenseStatus. */
 function LicensingPart({ port, tick }: { port: ScreenProps['port']; tick: number }): ReactElement {
   const licence = useLoad(() => call<LicenseStatus>(port.licenseStatus()), tick);
-  return <Part heading="Licensing" error={licence.error}>{licence.value ? <p>{licence.value.summary}</p> : null}</Part>;
+  return <Part heading="Licensing" error={licence.error} empty={licence.value === null}>{licence.value ? <p>{licence.value.summary}</p> : null}</Part>;
 }
 
 /**
@@ -132,7 +132,7 @@ function LanguagesPart({ port, tick }: { port: ScreenProps['port']; tick: number
   const toggle = (id: string): void => { setTicked(current => ({ ...current, [id]: !current[id] })); };
   const data = languages.value;
   return (
-    <Part heading="Languages" error={languages.error}>
+    <Part heading="Languages" error={languages.error} empty={data === null}>
       {data ? (
         <>
           <p>Language verticals</p>

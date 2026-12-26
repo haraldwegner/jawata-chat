@@ -22,14 +22,12 @@
     performQuitAction,
     type UpdateSettingsInput
   } from "./lib/api/port";
-  import { formatManagerVersionForUi, getManagerAppVersion } from "./lib/appVersion";
   import { confirmDestructive } from "./lib/dialog";
   import { LOGIN_FAILED_EVENT, loginFailures, type LoginFailure } from "./lib/loginFailures";
   import { loadPinned, savePinned } from "./lib/pinnedWorkspaces";
   import { visibleError } from "./lib/noEngineBanner.ts";
 
   const appStore = createAppStore();
-  let managerAppVersion = "";
   const MIN_LEFT_PANEL_WIDTH = 260;
   const MAX_LEFT_PANEL_WIDTH = 560;
   const MIN_RIGHT_PANEL_WIDTH = 420;
@@ -203,30 +201,6 @@
     );
   }
   $: runtimeSource = $appStore.settings?.globalRuntimeSource;
-  $: runtimeSubtitle = (() => {
-    const ver =
-      managerAppVersion.length > 0
-        ? formatManagerVersionForUi(managerAppVersion)
-        : "…";
-    const prefix = `jawata-studio ${ver} | `;
-    if (runtimeSource?.kind === "localJar") {
-      const jarPath = runtimeSource.jarPath?.trim() ?? "";
-      if (!jarPath) {
-        return `${prefix}JAWATA local JAR (path not set)`;
-      }
-      const jarName = jarPath.split(/[\\/]/).pop() ?? jarPath;
-      return `${prefix}JAWATA local JAR ${jarName}`;
-    }
-
-    if ($appStore.installedRuntime?.version) {
-      return `${prefix}JAWATA ${$appStore.installedRuntime.version}${
-        $appStore.releaseStatus?.updateAvailable
-          ? ` (update: ${$appStore.releaseStatus.latestVersion ?? "available"})`
-          : ""
-      }`;
-    }
-    return `${prefix}JAWATA runtime not downloaded`;
-  })();
   // Sprint 10 v0.10.4: workspace + project count summary, shown next to
   // the runtime subtitle so the user sees managed scope at a glance.
   $: workspaceSubtitle = (() => {
@@ -235,10 +209,6 @@
     if (wsCount === 0 && projCount === 0) return "no workspaces yet";
     return `${wsCount} workspace${wsCount === 1 ? "" : "s"} · ${projCount} project${projCount === 1 ? "" : "s"}`;
   })();
-  $: runtimeSubtitleTitle =
-    runtimeSource?.kind === "localJar" && runtimeSource.jarPath?.trim()
-      ? runtimeSource.jarPath
-      : runtimeSubtitle;
 
   onMount(followEditorTheme);
   // A login can fail long after the Seats page was left: the app hears it, the page shows it.
@@ -249,9 +219,6 @@
     };
   });
   onMount(() => {
-    void getManagerAppVersion().then((v) => {
-      managerAppVersion = v;
-    });
     appStore.load();
     void subscribeQuitRequested();
 
@@ -455,7 +422,6 @@
     <div class="header-content">
       <div>
         <h1>{title}</h1>
-        <p class="title-subline muted" title={runtimeSubtitleTitle}>{runtimeSubtitle}</p>
         <p class="title-subline muted">{workspaceSubtitle}</p>
       </div>
       <nav class="nav-tabs">

@@ -68,13 +68,68 @@ function typeInto(element, value) {
   element.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 
-test('mounting the wizard shows the six headings in order', async () => {
+const SHOWN_WITHOUT_BRAIN = ['jawata', 'Java', 'Licensing', 'Languages', 'Defaults'];
+
+const headingsOf = root => [...root.querySelectorAll('h3')].map(h => h.textContent.trim());
+
+test('mounting the wizard with no agent program shows the five headings in order, without Agent programs', async () => {
   const { root, handle } = mountWizard(wizardHost());
   await until(() => root.textContent.includes('Theme: Dark Modern'), 'the Defaults part');
-  const headings = [...root.querySelectorAll('h3')].map(h => h.textContent.trim());
-  assert.deepEqual(headings, HEADINGS);
+  assert.deepEqual(headingsOf(root), SHOWN_WITHOUT_BRAIN);
   handle.unmount();
   root.remove();
+});
+
+test('with an agent program the six headings are in order, Agent programs included', async () => {
+  const host = wizardHost({
+    conversationBrains: async () => [{ id: 'claude', label: 'Claude Code', ready: true }],
+    brainsStatus: async () => [{ id: 'claude', loginCommand: null }],
+  });
+  const { root, handle } = mountWizard(host);
+  await until(() => buttonNamed(root, 'Test Claude Code'), 'the agent row');
+  await until(() => root.textContent.includes('Theme: Dark Modern'), 'the Defaults part');
+  assert.deepEqual(headingsOf(root), HEADINGS);
+  handle.unmount();
+  root.remove();
+});
+
+test('when licenseStatus and languageVerticals fail with no content, their headings are absent and each part still shows its message', async () => {
+  const host = wizardHost({
+    licenseStatus: async () => { throw new Error('licence probe broke'); },
+    languageVerticals: async () => { throw new Error('languages probe broke'); },
+  });
+  const { root, handle } = mountWizard(host);
+  await until(() => root.textContent.includes('Licensing: licence probe broke'), 'the licence message');
+  await until(() => root.textContent.includes('Languages: languages probe broke'), 'the languages message');
+  await until(() => root.textContent.includes('Theme: Dark Modern'), 'the Defaults part');
+  assert.deepEqual(headingsOf(root), ['jawata', 'Java', 'Defaults']);
+  handle.unmount();
+  root.remove();
+});
+
+test('when javaStatus fails with no content, the Java heading is absent and the no-engine line is shown', async () => {
+  const host = wizardHost({ javaStatus: async () => { throw new Error('java probe broke'); } });
+  const { root, handle } = mountWizard(host);
+  await until(() => root.textContent.includes('jawata is not installed or not running'), 'the no-engine line');
+  await until(() => root.textContent.includes('Theme: Dark Modern'), 'the Defaults part');
+  assert.equal(headingsOf(root).includes('Java'), false, 'no Java heading while Java has no content');
+  handle.unmount();
+  root.remove();
+});
+
+test('while licenseStatus has not answered the Licensing heading is absent, and once it has the heading is present', async () => {
+  const host = wizardHost({ licenseStatus: () => new Promise(() => {}) });
+  const { root, handle } = mountWizard(host);
+  await until(() => root.textContent.includes('Theme: Dark Modern'), 'the Defaults part');
+  assert.equal(headingsOf(root).includes('Licensing'), false, 'no Licensing heading while the licence is pending');
+  handle.unmount();
+  root.remove();
+
+  const loaded = mountWizard(wizardHost());
+  await until(() => loaded.root.textContent.includes('Licensed under the MIT licence.'), 'the licence summary');
+  assert.equal(headingsOf(loaded.root).includes('Licensing'), true, 'the Licensing heading is present once it has content');
+  loaded.handle.unmount();
+  loaded.root.remove();
 });
 
 test('the jawata part asks downloadOrUpdateJawata once and ideUpdate once, and then shows Done.', async () => {
@@ -223,7 +278,7 @@ test('when licenseStatus fails the Licensing part shows its message and the othe
   await until(() => root.textContent.includes('Licensing: no licence file'), 'the licence failure');
   assert.ok(root.querySelector('.screen-error'), 'the failure is in a screen-error paragraph');
   await until(() => root.textContent.includes('Java 21.0.2 found at /usr/lib/jvm/java-21; the minimum is 21.'), 'the Java part');
-  assert.deepEqual([...root.querySelectorAll('h3')].map(h => h.textContent.trim()), HEADINGS);
+  assert.deepEqual(headingsOf(root), ['jawata', 'Java', 'Languages', 'Defaults']);
   handle.unmount();
   root.remove();
 });

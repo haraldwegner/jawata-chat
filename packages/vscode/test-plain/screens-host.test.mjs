@@ -33,7 +33,7 @@ before(async () => {
   outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'screenshost-'));
   fs.writeFileSync(path.join(outDir, 'package.json'), JSON.stringify({ type: 'module' }));
   const run = spawnSync(process.execPath, [
-    tsc, path.join(pkgRoot, 'src', 'host', 'screensHost.ts'), path.join(pkgRoot, 'src', 'host', 'screensHostDialogs.ts'), path.join(pkgRoot, 'src', 'host', 'dialogTrace.ts'),
+    tsc, path.join(pkgRoot, 'src', 'host', 'screensHost.ts'), path.join(pkgRoot, 'src', 'host', 'screensHostDialogs.ts'),
     '--module', 'es2022', '--moduleResolution', 'bundler', '--target', 'es2022', '--skipLibCheck', '--typeRoots', path.join(repoRoot, 'node_modules', '@types'), '--types', 'node',
     '--rootDir', path.join(repoRoot, 'packages'), '--outDir', outDir,
   ], { encoding: 'utf8', cwd: outDir });
@@ -245,5 +245,22 @@ describe('window open dialog start folder', () => {
     assert.equal(folders.canSelectFolders, true);
     assert.equal(folders.canSelectFiles, false);
     assert.equal('defaultUri' in folders, false);
+  });
+});
+
+describe('no dialog diagnostic left in the sources', () => {
+  it('no dialog trace is left in the five sources and the trace file is gone', () => {
+    const sources = [
+      path.join(pkgRoot, 'src', 'extension.ts'),
+      path.join(pkgRoot, 'src', 'host', 'screensHostDialogs.ts'),
+      path.join(pkgRoot, 'src', 'host', 'screensHost.ts'),
+      path.join(pkgRoot, 'src', 'webview', 'screens.ts'),
+    ];
+    for (const file of sources) {
+      const text = fs.readFileSync(file, 'utf8');
+      assert.equal(text.includes('DIALOGTRACE'), false, `${path.basename(file)} still holds DIALOGTRACE`);
+      assert.equal(text.includes('dialogTrace'), false, `${path.basename(file)} still holds dialogTrace`);
+    }
+    assert.equal(fs.existsSync(path.join(pkgRoot, 'src', 'host', 'dialogTrace.ts')), false, 'dialogTrace.ts still exists');
   });
 });

@@ -4,7 +4,6 @@ import * as vscode from 'vscode';
 import * as os from 'node:os';
 import type { Json } from '@jawata/screens-port';
 import type { ScreensHostDialogs } from './screensHost';
-import { dialogTrace } from './dialogTrace';
 
 /** Reads a plain object's keys from a Json value, or an empty object when it is not one. */
 function asRecord(options: Json): Record<string, Json> {
@@ -22,10 +21,7 @@ export function windowDialogs(): ScreensHostDialogs {
   return {
     async open(options: Json): Promise<readonly string[] | undefined> {
       const o = asRecord(options);
-      let chosen: vscode.Uri[] | undefined;
-      try {
-        dialogTrace('DIALOGTRACE host-call showOpenDialog');
-        chosen = await vscode.window.showOpenDialog({
+      const chosen = await vscode.window.showOpenDialog({
         canSelectFolders: o.directory === true,
         canSelectFiles: o.directory !== true,
         canSelectMany: o.multiple === true,
@@ -37,11 +33,6 @@ export function windowDialogs(): ScreensHostDialogs {
           ? { filters: { Files: o.extensions as string[] } }
           : {}),
       });
-      } catch (error) {
-        dialogTrace(`DIALOGTRACE host-throw ${error instanceof Error ? error.message : String(error)}`);
-        throw error;
-      }
-      dialogTrace(chosen === undefined ? 'DIALOGTRACE host-result undefined' : `DIALOGTRACE host-result array ${chosen.length}`);
       return chosen?.map((uri) => uri.fsPath);
     },
     async save(options: Json): Promise<string | undefined> {

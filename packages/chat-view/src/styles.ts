@@ -61,7 +61,7 @@ const RULES: Rule[] = [
   ['.banner-btn:hover', 'background: var(--jc-mine);'],
 
   // the conversation
-  ['.messages', 'flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--jc-gap); padding: var(--jc-pad);'],
+  ['.messages', 'flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; display: flex; flex-direction: column; gap: var(--jc-gap); padding: var(--jc-pad);'],
   // the sentence above the first entry while older turns exist, and the spacers that stand for the entries not drawn (28i round 8, step 8c)
   ['.earlier-turns', 'align-self: center; font-size: 0.9em; opacity: 0.8; padding: 4px 8px;'],
   ['.entry-gap', 'flex: none;'],

@@ -50,7 +50,8 @@ function isStage(v: unknown): boolean {
     && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
   && (v.checkpointSummary === undefined || v.checkpointSummary === null || typeof v.checkpointSummary === 'string')
     && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
-    && (v.findings === undefined || isFindings(v.findings, 1));
+    && (v.findings === undefined || isFindings(v.findings, 1))
+    && (v.runEndsHere === undefined || typeof v.runEndsHere === 'boolean');
 }
 
 const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];

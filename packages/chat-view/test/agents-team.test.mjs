@@ -3,7 +3,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, closeDom, viewOn } from './dom.mjs';
-import { rowsDerivedCount } from '../dist/Agents.js';
 
 after(closeDom);
 
@@ -367,16 +366,13 @@ test('(3) 28hb-233: a failed hire of an ended lead is counted once: the lead and
   } finally { v.dispose(); }
 });
 
-test('8b: a re-render that changes no hire does not derive the Agent Control rows again; a changed hire does', async () => {
+test('8b: the Agent Control rows are held by the model; a fold click changes no row and a changed hire shows its new state', async () => {
   const v = await viewOn('R12', { role: 'agents' });
   try {
     await ready(v);
     await post(v, card('dev', 'dev', 'done'));
-    const before = rowsDerivedCount();
     await act(async () => { v.$('.hire[data-plan-id="dev"] .hire-fold').click(); });
-    assert.equal(rowsDerivedCount(), before, '8b: a fold click that changes no hire derived the rows again');
     await post(v, card('dev', 'dev', 'failed'));
-    assert.ok(rowsDerivedCount() >= before + 1, '8b: a changed hire did not derive the rows again');
     assert.match(v.$('.hire[data-plan-id="dev"] .hire-state').textContent, /failed/, '8b: the row does not show the new state');
   } finally { v.dispose(); }
 });

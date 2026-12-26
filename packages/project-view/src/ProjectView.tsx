@@ -376,7 +376,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
               </span>
               <span style={STATE_CELL}>
                 {phraseWords !== '' && (
-                  <span data-role="sprint-phrase" data-tone={phraseWords === 'back at its brainstorm' ? 'you' : 'quiet'}>{phraseWords}</span>
+                  <span data-role="sprint-phrase" data-tone={sprint.stateStep === 'BRAINSTORM' ? 'you' : 'quiet'}>{phraseWords}</span>
                 )}
                 {phraseWords !== '' && stateWords !== '' && ' · '}
                 {stateWords !== '' && (
@@ -498,7 +498,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     {row.row === 'release' && row.releaseState !== undefined && (
                       <>{' '}<span data-role="release-state" style={STATE_CELL}>{row.releaseState}</span></>
                     )}
-                    {row.row === 'release' && sprint.stages.some(s => s.mark && s.order === Math.max(...sprint.stages.filter(t => t.mark).map(t => t.order)) && row.stages.includes(s.id)) && (
+                    {row.row === 'release' && snapshot.releases.some(r => r.runStopsHere === true && r.sprint === sprint.name && row.stages.includes(r.stage)) && (
                       <>{' '}<span data-role="run-stops-here" style={STATE_CELL} title="A release is never marked: the run stops before it, and it waits for your sign-off.">run stops here</span></>
                     )}
                     {row.row === 'release' && (
@@ -840,6 +840,7 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         {stage.mark && <span data-role="mark-state" title="Marked to be done." style={{ whiteSpace: 'nowrap' }}>to do</span>}
         {stage.running && <span data-role="running" title={single ? 'Single: main works alone and hires only reviewers and, on your release word, the release manager.' : 'An agent is working on this stage now.'}>running</span>}
         {!stage.mark && !stage.running && stage.bar.entered > 0 && stage.bar.passed === stage.bar.entered && <span data-role="done-state">done</span>}
+        {stage.runEndsHere === true && <span data-role="run-ends-here" title="The marked stages end here: no release follows them in this run." style={{ whiteSpace: 'nowrap' }}>run ends here</span>}
       </span>
       {' '}
       <span data-role="bar" role="progressbar" aria-valuemin={0} aria-valuemax={stage.bar.entered} aria-valuenow={stage.bar.passed}

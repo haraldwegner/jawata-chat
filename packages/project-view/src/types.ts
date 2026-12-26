@@ -117,6 +117,8 @@ export interface Sprint {
   findings?: { count: number; file: string };
   /** The engine's state phrase of the sprint: what it waits at ('back at its brainstorm', 'spec not signed off', ...), drawn in its head; '' or absent draws nothing. */
   statePhrase?: string;
+  /** The engine's step of the sprint's state: one of BRAINSTORM, SPEC, AUDIT, SIGN_OFF, DESIGN, PLAN, or null when the sprint is CLOSED or all its steps are DONE; the engine sends it on every sprint row. The phrase's tone reads it. */
+  stateStep?: DocumentStepName | null;
   name: string;
   /** The document steps of the sprint, in the engine's order. */
   documentSteps: DocumentStepRow[];
@@ -270,6 +272,8 @@ export interface Stage {
   serves?: { deliverable: string | null; fix: boolean };
   /** The engine's sentence why the stage has no plan yet (null when an approved plan holds it); absent, null or empty draws nothing. */
   noPlan?: string | null;
+  /** The engine's flag: true on at most one stage row, the last marked stage when no release row holds run stops here; the page draws "run ends here" on it. Absent in an older state. */
+  runEndsHere?: boolean;
 }
 
 export interface PlanRow {
@@ -285,6 +289,8 @@ export interface ReleaseRow {
   sprint: string;
   stage: string;
   state: 'ordered' | 'ready' | 'waiting';
+  /** The engine's flag: true on at most one release row of the record, the one whose sprint and stage are the last marked stage of the record's walk; false on every other release row, and on all when no stage is marked. The page draws 'run stops here' on the sprint's progress release row that lists this stage. Absent in an older state. */
+  runStopsHere?: boolean;
 }
 
 /** A waiting row: a sign-off of a document step of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */

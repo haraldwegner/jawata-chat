@@ -12,8 +12,11 @@ export class PageFailed extends Component<{ transport: PageTransport; children?:
     return { error: error instanceof Error ? error.message : String(error) };
   }
 
-  override componentDidCatch(error: unknown): void {
-    this.props.transport.send({ type: 'pageFailed', message: error instanceof Error ? error.message : String(error) });
+  // The core is sent the message, then the first five lines of the component stack, so the host's log says which component broke (28i round 9).
+  override componentDidCatch(error: unknown, errorInfo?: { componentStack?: string | null }): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const stack = (errorInfo?.componentStack ?? '').split('\n').map((line) => line.trim()).filter((line) => line.length > 0).slice(0, 5);
+    this.props.transport.send({ type: 'pageFailed', message: stack.length > 0 ? [message, ...stack].join('\n') : message });
   }
 
   override render(): ReactNode {

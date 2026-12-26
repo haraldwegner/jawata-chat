@@ -121,16 +121,24 @@ test('the guard accepts the recorded sign-off state and refuses a decisions row 
   assert.equal(isProjectSnapshot(broken), false, 'a decisions row without documentStep is accepted by the guard');
 });
 
-test('clicking the decisions row unfolds its sprint 28h-bugfixes without sending a command', async () => {
-  const { source, state } = stubSource(bugfixes());
+test('clicking the decisions row unfolds its sprint 28i without sending a command', async () => {
+  // The recorded sign-off state keeps sprint 28i with no stages; the page draws its fold button only for a sprint with a stage,
+  // so the test gives 28i one stage (a copy of the first stage of 28h-bugfixes) and keeps the recorded BRAINSTORM step and decisions row.
+  const built = signOff();
+  const sprint28i = built.sprints.find(s => s.name === '28i');
+  const stage = structuredClone(bugfixes().sprints.find(s => s.name === '28h-bugfixes').stages[0]);
+  sprint28i.stages = [stage];
+  const { source, state } = stubSource(built);
   const v = await mount(source);
   try {
-    const sprintFold = () => v.$('[data-role="sprint"][data-sprint="28h-bugfixes"] [data-role="fold-sprint"]');
-    assert.ok(sprintFold(), 'no fold-sprint button for sprint 28h-bugfixes');
+    assert.equal(sprint28i.stateStep, 'BRAINSTORM', 'sprint 28i of the built state is not at BRAINSTORM');
+    assert.ok(rowWithText(v, '28i · Brainstorm  decisions'), 'the waiting list does not hold the 28i decisions row');
+    const sprintFold = () => v.$('[data-role="sprint"][data-sprint="28i"] [data-role="fold-sprint"]');
+    assert.ok(sprintFold(), 'no fold-sprint button for sprint 28i');
     await v.click(sprintFold());
-    assert.equal(sprintFold().getAttribute('aria-expanded'), 'false', 'sprint 28h-bugfixes did not fold before the click');
-    await v.click(rowWithText(v, '28h-bugfixes · Brainstorm  decisions'));
-    assert.equal(sprintFold().getAttribute('aria-expanded'), 'true', 'sprint 28h-bugfixes did not unfold');
+    assert.equal(sprintFold().getAttribute('aria-expanded'), 'false', 'sprint 28i did not fold before the click');
+    await v.click(rowWithText(v, '28i · Brainstorm  decisions'));
+    assert.equal(sprintFold().getAttribute('aria-expanded'), 'true', 'sprint 28i did not unfold');
     assert.deepEqual(state.commands, [], 'a command was sent by the click');
   } finally { v.unmount(); }
 });

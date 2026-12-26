@@ -49,8 +49,9 @@ export interface Disposable {
  *    carry the number.
  * 21: the paged replay: a load replays the last page and says what is older (`earlierTurns`, `olderAsking`, `olderPage`, `sessionRuns`;
  *    the intent `askOlder`); the state's `earlierTurns`, `olderAsking` and `runTurns`.
+ * 22: the rows of the Agent Control panel are derived by the reducer and held in the state (28i R1.2 round 9, ARCH-4); the state's `agentRows`.
  */
-export const VIEW_CONTRACT_VERSION = 21;
+export const VIEW_CONTRACT_VERSION = 22;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:

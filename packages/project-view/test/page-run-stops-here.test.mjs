@@ -1,5 +1,7 @@
 // T6d (28i R1.2-7, audit F4, ruling 41): only the release row whose stages hold the last marked stage of the sprint draws
 // "run stops here"; every other release row draws only its own engine word, and a deliverable row never draws it.
+// The engine says which stage that is in the snapshot's top-level releases list: each entry carries runStopsHere, and the
+// page draws the element on the sprint's progress release row that lists the flagged entry's stage.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -20,22 +22,36 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 after(() => window.close());
 
 const { ProjectView } = await import('../dist/index.js');
+/** Reads a recorded page state from the fixtures folder, as the engine recorded it. */
 const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8'));
 
-// One open sprint 28i with stages 1, 2 and 3 (each marked as the argument says) and three release rows, one per stage;
-// extraRows are added after them.
+/**
+ * One open sprint 28i with stages 1, 2 and 3 (each marked as the argument says), three release progress rows, one per
+ * stage, and the snapshot's releases list with one entry per stage. extraRows are added after the release rows.
+ * The entry of the last marked stage by order carries runStopsHere true; every other entry carries false, and all do
+ * when no stage is marked.
+ */
 function threeStages(marks, extraRows = []) {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0];
   const stages = ['1', '2', '3'].map((id, i) => ({ ...sprint.stages[0], id, order: i + 1, mark: marks[i] }));
-  const releases = [
-    { row: 'release', name: 'Release A', passed: 0, total: 1, percent: 0, stages: ['1'], releaseState: 'after 1' },
-    { row: 'release', name: 'Release B', passed: 0, total: 1, percent: 0, stages: ['2'], releaseState: 'after 2' },
-    { row: 'release', name: 'Release C', passed: 0, total: 1, percent: 0, stages: ['3'], releaseState: 'after 3' },
+  const lastMarked = marks.reduce((last, mark, i) => (mark ? i : last), -1);
+  const release = (name, stageId, releaseState) => ({
+    row: 'release', name, passed: 0, total: 1, percent: 0, stages: [stageId], releaseState,
+  });
+  const progress = [
+    release('Release A', '1', 'after 1'),
+    release('Release B', '2', 'after 2'),
+    release('Release C', '3', 'after 3'),
+    ...extraRows,
   ];
-  return { ...snapshot, closed: [], sprints: [{ ...sprint, name: '28i', standing: 'open', stages, progress: [...releases, ...extraRows] }] };
+  const releases = ['1', '2', '3'].map((stageId, i) => ({
+    kind: 'release', sprint: '28i', stage: stageId, state: 'waiting', runStopsHere: lastMarked === i,
+  }));
+  return { ...snapshot, closed: [], releases, sprints: [{ ...sprint, name: '28i', standing: 'open', stages, progress }] };
 }
 
+/** Mounts the project view on a snapshot and returns the query helpers and a dispose. */
 async function drawWith(snapshot) {
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -50,9 +66,16 @@ async function drawWith(snapshot) {
   };
 }
 
-// The names of the rows (by data-name) that hold a run-stops-here element.
+/** The names of the rows (by data-name) that hold a run-stops-here element. */
 function rowsHoldingRunStop(v) {
   return v.$$('[data-role="progress-row"]').filter(r => r.querySelector('[data-role="run-stops-here"]')).map(r => r.getAttribute('data-name'));
+}
+
+/** The id of the last marked stage of a sprint by order, or null when no stage is marked. */
+function lastMarkedId(sprint) {
+  const marked = sprint.stages.filter(t => t.mark);
+  if (marked.length === 0) return null;
+  return marked.reduce((a, b) => (b.order > a.order ? b : a)).id;
 }
 
 test('(1) with stages 1 and 2 marked, only Release B holds run stops here', async () => {
@@ -101,4 +124,45 @@ test('(6) a deliverable row never holds run stops here, even when it covers the 
     assert.ok(d1, 'the deliverable row is drawn');
     assert.equal(d1.querySelector('[data-role="run-stops-here"]'), null, 'the deliverable row draws no run stops here');
   } finally { v.dispose(); }
+});
+
+test('(7) in the recorded state stages-28h-bugfixes, the rows holding run stops here are exactly the sprint release rows that list a stage of a flagged releases entry, at least one', async () => {
+  const snapshot = fixture('stages-28h-bugfixes.json');
+  const flagged = snapshot.releases.filter(r => r.runStopsHere === true);
+  assert.ok(flagged.length >= 1, 'the recorded state flags no entry of releases with runStopsHere true');
+  const expected = snapshot.sprints.flatMap(s => (s.progress || [])
+    .filter(r => r.row === 'release' && flagged.some(f => f.sprint === s.name && r.stages.includes(f.stage)))
+    .map(r => r.name));
+  assert.ok(expected.length >= 1, 'no sprint release row lists a flagged stage, so the test reads no row');
+  const v = await drawWith(snapshot);
+  try {
+    assert.deepEqual([...rowsHoldingRunStop(v)].sort(), [...expected].sort(), 'the drawn run-stops-here rows differ from the flagged release rows');
+  } finally { v.dispose(); }
+});
+
+test('(8) with every entry of releases set to runStopsHere false no row draws run stops here; an entry of an unlisted stage set true draws none; an entry of a listed stage set true draws exactly its row', async () => {
+  const snapshot = fixture('stages-28h-bugfixes.json');
+  for (const r of snapshot.releases) r.runStopsHere = false;
+  const marked = snapshot.sprints.find(s => s.stages.some(t => t.mark));
+  assert.ok(marked, 'the recorded state holds no sprint with a marked stage');
+  const listed = (marked.progress || []).find(r => r.row === 'release');
+  assert.ok(listed, 'the marked sprint holds no progress release row');
+
+  const off = await drawWith(snapshot);
+  try {
+    assert.deepEqual(rowsHoldingRunStop(off), [], 'a row draws run stops here although no entry is flagged');
+  } finally { off.dispose(); }
+
+  snapshot.releases.push({ kind: 'release', sprint: marked.name, stage: 'none', state: 'waiting', runStopsHere: true });
+  const unlisted = await drawWith(snapshot);
+  try {
+    assert.deepEqual(rowsHoldingRunStop(unlisted), [], 'a row draws run stops here for a stage no progress release row lists');
+  } finally { unlisted.dispose(); }
+
+  snapshot.releases.pop();
+  snapshot.releases.push({ kind: 'release', sprint: marked.name, stage: listed.stages[0], state: 'waiting', runStopsHere: true });
+  const on = await drawWith(snapshot);
+  try {
+    assert.deepEqual(rowsHoldingRunStop(on), [listed.name], 'the flagged entry does not draw run stops here on its row');
+  } finally { on.dispose(); }
 });

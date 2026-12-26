@@ -2,6 +2,7 @@ import type { PlanEntry, ToolCallContent, ToolCallStatus, ToolKind } from '@agen
 
 import { VIEW_CONTRACT_VERSION, type ViewMessage, type ViewSession } from './view.js';
 import { noticeSeatsReleasedBy } from './hire-notices.js';
+import { agentRows, type AgentRows } from './agent-rows.js';
 
 /**
  * The view state: what a view shows, folded from the messages the core tells it. The core folds it
@@ -541,12 +542,18 @@ export interface ViewState {
   olderAsking: boolean;
   /** The engine's turn number of each hire, by plan, as the engine's runs say. It belongs to the conversation. */
   runTurns: Record<string, number>;
+  /**
+   * The rows of the Agent Control panel, derived from `hires`, `entries` and `runTurns` by {@link agentRows} and held here: the reducer derives them
+   * again only when one of the three changed, and the view only draws them. Plain data.
+   */
+  agentRows: AgentRows;
 }
 
 /** What the agents added to the state, and the paging of the conversation, as it is when there is no conversation. */
 const noAgents = () => ({
   hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[],
   earlierTurns: 0, olderAsking: false, runTurns: {} as Record<string, number>,
+  agentRows: agentRows({ hires: [], entries: [], runTurns: {} }),
 });
 
 export function initialViewState(): ViewState {
@@ -801,9 +808,21 @@ export function reduceAll(state: ViewState, messages: ViewMessage[]): ViewState 
   owned = new WeakSet();
   try {
     let folded = state;
-    for (const message of messages) { folded = reduce(folded, message); }
-    return folded;
+    for (const message of messages) { folded = reduceMessage(folded, message); }
+    return withRowsOf(state, folded);
   } finally { owned = outer; }
+}
+
+/**
+ * The state `after` a fold that began at `before`, carrying the Agent Control rows: when hires, entries and runTurns are the very objects `before`
+ * held, `before`'s rows are still right and are carried unchanged; otherwise they are derived again. A state with a version mismatch is as it is.
+ */
+function withRowsOf(before: ViewState, after: ViewState): ViewState {
+  if (after.mismatch !== undefined) { return after; }
+  if (after.hires === before.hires && after.entries === before.entries && after.runTurns === before.runTurns) {
+    return after.agentRows === before.agentRows ? after : { ...after, agentRows: before.agentRows };
+  }
+  return { ...after, agentRows: agentRows(after) };
 }
 
 /** The sentence a replayed message gets when a picture the chat sent did not come back with it (the cursor agent does not keep pictures). */
@@ -821,11 +840,16 @@ export function withPicturesNotKept(state: ViewState, sent: readonly number[]): 
     if ((entry.images?.length ?? 0) >= (sent[index] ?? 0)) { return entry; }
     return { ...entry, text: entry.text === '' ? PICTURE_NOT_KEPT : `${entry.text}\n${PICTURE_NOT_KEPT}` };
   });
-  return { ...state, entries };
+  return { ...state, entries, agentRows: agentRows({ hires: state.hires, entries, runTurns: state.runTurns }) };
 }
 
-/** Fold one message into the state. */
+/** Fold one message into the state; the Agent Control rows are derived again only when hires, entries or runTurns changed. */
 export function reduce(state: ViewState, message: ViewMessage): ViewState {
+  return withRowsOf(state, reduceMessage(state, message));
+}
+
+/** The rules of {@link reduce}, without the rows of Agent Control: those are put on the result by {@link withRowsOf}. */
+function reduceMessage(state: ViewState, message: ViewMessage): ViewState {
   if (state.mismatch !== undefined) { return state; }
   switch (message.type) {
     case 'state': {

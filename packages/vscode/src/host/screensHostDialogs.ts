@@ -30,7 +30,7 @@ export function windowDialogs(): ScreensHostDialogs {
           : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}),
         ...(Array.isArray(o.extensions) && o.extensions.every((e) => typeof e === 'string')
-          ? { filters: { Files: o.extensions as string[] } }
+          ? { filters: { [(o.extensions as string[]).some((e) => e === 'md' || e === 'markdown') ? 'Markdown files' : 'Files']: o.extensions as string[] } }
           : {}),
       });
       return chosen?.map((uri) => uri.fsPath);

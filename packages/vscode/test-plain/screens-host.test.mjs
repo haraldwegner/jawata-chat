@@ -239,12 +239,19 @@ describe('window open dialog start folder', () => {
     assert.equal(files.canSelectFiles, true);
     assert.equal(files.canSelectMany, true);
     assert.equal(files.title, 'T');
-    assert.deepEqual(files.filters, { Files: ['md'] });
+    assert.deepEqual(files.filters, { 'Markdown files': ['md'] });
     await screensHostDialogs.windowDialogs().open({ directory: true });
     const folders = vscodeStub.window.shown[1];
     assert.equal(folders.canSelectFolders, true);
     assert.equal(folders.canSelectFiles, false);
     assert.equal('defaultUri' in folders, false);
+  });
+
+  it('(d) an open dialog given extensions json carries the filter Files json, and one given md and markdown carries Markdown files md and markdown', async () => {
+    await screensHostDialogs.windowDialogs().open({ extensions: ['json'] });
+    assert.deepEqual(vscodeStub.window.shown[0].filters, { Files: ['json'] });
+    await screensHostDialogs.windowDialogs().open({ extensions: ['md', 'markdown'] });
+    assert.deepEqual(vscodeStub.window.shown[1].filters, { 'Markdown files': ['md', 'markdown'] });
   });
 });
 

@@ -14,6 +14,7 @@ import type { Json, ScreensPort } from '@jawata/screens-port';
  * Messages in (extension to page): { type: 'answer', id, value }, { type: 'failure', id, message },
  * { type: 'subscribed', id }, { type: 'event', event, payload }.
  * The extension side of these messages is built in a later step.
+ * The page may be asked for the wizard screen alone: its root then carries data-screen="wizard" and the wizard is mounted instead of the App.
  */
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 
@@ -93,4 +94,9 @@ const hostScreens = {
   seats: screenAction('seats'),
   workflow: screenAction('workflow'),
 };
-mount(App, { target: root, props: { hostScreens } });
+// the page may be asked for the wizard screen alone (its root carries data-screen="wizard"); otherwise it mounts the whole App as before
+if (root.dataset.screen === 'wizard') {
+  mountScreen(root, host.port, 'wizard');
+} else {
+  mount(App, { target: root, props: { hostScreens } });
+}

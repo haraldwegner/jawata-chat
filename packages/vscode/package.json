@@ -70,6 +70,13 @@
           "type": "webview",
           "contextualTitle": "Jawata Screens",
           "when": "config.jawataChat.screens"
+        },
+        {
+          "id": "jawataChat.wizard",
+          "name": "Agents and languages",
+          "type": "webview",
+          "contextualTitle": "Agents and languages",
+          "when": "config.jawataChat.wizard"
         }
       ],
       "jawata-chat": [
@@ -204,10 +211,25 @@
       {
         "command": "jawataChat.openAgentControl",
         "title": "jawata chat: Open Agent Control in Editor"
+      },
+      {
+        "command": "jawataChat.openWizard",
+        "title": "Agents and languages…"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "jawataChat.openWizard",
+          "when": "config.jawataChat.wizard"
+        }
+      ],
       "view/title": [
+        {
+          "command": "jawataChat.openWizard",
+          "when": "view == jawataChat.screens && config.jawataChat.wizard",
+          "group": "navigation"
+        },
         {
           "command": "jawataChat.closeSide",
           "when": "view == jawata-btw-view",
@@ -330,6 +352,11 @@
           "type": "boolean",
           "default": false,
           "description": "Show the Jawata Screens view in the explorer side bar (the studio's screens in this editor). Off as shipped: with the default there is no screens view."
+        },
+        "jawataChat.wizard": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show the installation wizard (Agents and languages…): its view in the explorer side bar, its entry in the command palette and its button in the Jawata Screens title bar. Off as shipped: the product that embeds the chat (jawata-ide) sets it on. No code asks which editor it runs in."
         },
         "jawataChat.logTraffic": {
           "type": "boolean",

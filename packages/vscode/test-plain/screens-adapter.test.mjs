@@ -72,9 +72,9 @@ after(() => {
 });
 
 describe('screensAdapter', () => {
-  it('each of the 62 names of PORT_CALLS reaches its owner once with its args and returns that owner answer', async () => {
+  it('each of the 68 names of PORT_CALLS reaches its owner once with its args and returns that owner answer', async () => {
     const names = Object.keys(PORT_CALLS);
-    assert.equal(names.length, 62);
+    assert.equal(names.length, 68);
     const stubs = freshStubs();
     const adapter = build(stubs);
     const everySeen = () => [stubs.engine, stubs.manager, stubs.host].flatMap((s) => s.seen);
@@ -93,9 +93,9 @@ describe('screensAdapter', () => {
       assert.equal(hits[0].owner, entry.owner, `${name} reached ${hits[0].owner}, not ${entry.owner}`);
       assert.deepEqual(hits[0].args, ['a1', 2]);
     }
-    assert.equal(stubs.manager.seen.length, 40);
+    assert.equal(stubs.manager.seen.length, 44);
     assert.equal(stubs.engine.seen.length, 13);
-    assert.equal(stubs.host.seen.length, 9);
+    assert.equal(stubs.host.seen.length, 11);
   });
 
   it('resolutionStatus and engineVersions answer the manager list, and the engine sees neither call', async () => {
@@ -127,10 +127,10 @@ describe('screensAdapter', () => {
     assert.equal(stubs.manager.seen.filter((c) => c.name === 'fieldSetSilence').length, 0);
   });
 
-  it('the adapter has no call of its own: its keys are the keys of PORT_CALLS, it serves 62 calls, and its source names no owner', () => {
+  it('the adapter has no call of its own: its keys are the keys of PORT_CALLS, it serves 68 calls, and its source names no owner', () => {
     const adapter = build(freshStubs());
     assert.deepEqual(Object.keys(adapter.port).sort(), Object.keys(PORT_CALLS).sort());
-    assert.equal(adapter.servedCalls.length, 62);
+    assert.equal(adapter.servedCalls.length, 68);
     const source = fs.readFileSync(adapterSource, 'utf8');
     assert.equal(/owner\s*:\s*['"]/.test(source), false);
   });

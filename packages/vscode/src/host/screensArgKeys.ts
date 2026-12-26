@@ -61,6 +61,10 @@ export const SCREENS_ARG_KEYS: Readonly<Record<string, readonly string[]>> = {
   forgetEclipseWorkspace: ['path'],
   editorUpdatePrompts: [],
   answerEditorUpdate: ['id', 'update'],
+  javaStatus: [],
+  licenseStatus: [],
+  languageVerticals: [],
+  clangdInstall: [],
 };
 
 /**

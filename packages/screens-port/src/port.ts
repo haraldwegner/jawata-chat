@@ -138,6 +138,18 @@ export interface ScreensPort {
   editorUpdatePrompts(): Promise<Json>;
   /** Answers one editor workspace's question: update it, or not now. */
   answerEditorUpdate(id: string, update: boolean): Promise<Json>;
+  /** The Java found on this machine and the minimum version the engine's published version file names. */
+  javaStatus(): Promise<Json>;
+  /** The licensing state: what the licence covers. */
+  licenseStatus(): Promise<Json>;
+  /** The language verticals with the prerequisite each needs, and the other languages that have only the horizontal part. */
+  languageVerticals(): Promise<Json>;
+  /** Downloads a clangd of version 20 or newer, the prerequisite of the C++ vertical. */
+  clangdInstall(): Promise<Json>;
+  /** Installs or updates the adapter of one agent program, with the install command the conversation brains name for it. */
+  adapterInstall(brain: string): Promise<Json>;
+  /** Installs or updates the IDE. */
+  ideUpdate(): Promise<Json>;
 }
 
 /**
@@ -208,6 +220,12 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   seatConfigApply: { kind: 'promise', owner: 'engine' },
   editorUpdatePrompts: { kind: 'promise', owner: 'manager' },
   answerEditorUpdate: { kind: 'promise', owner: 'manager' },
+  javaStatus: { kind: 'promise', owner: 'manager' },
+  licenseStatus: { kind: 'promise', owner: 'manager' },
+  languageVerticals: { kind: 'promise', owner: 'manager' },
+  clangdInstall: { kind: 'promise', owner: 'manager' },
+  adapterInstall: { kind: 'promise', owner: 'host' },
+  ideUpdate: { kind: 'promise', owner: 'host' },
 };
 
 /**

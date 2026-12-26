@@ -174,6 +174,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       VIEW_OF[place], new ChatWebviewProvider(context.extensionUri, host => (place === 'left' ? mountLeft(host) : pages.mount(place, host))), { webviewOptions: { retainContextWhenHidden: true } })),
     vscode.window.registerWebviewViewProvider('jawata-agents-view', new ChatWebviewProvider(context.extensionUri, mountAgents, 'agents'), { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('jawataChat.openAgentControl', () => agentsPanel.open()),
+    vscode.commands.registerCommand('jawataChat.openWizard', () => vscode.commands.executeCommand('jawataChat.wizard.focus')),
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),
@@ -182,6 +183,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
     registerScreensView(vscode.window, new ScreensViewProvider(context.extensionUri, screensSeen)),
+    vscode.window.registerWebviewViewProvider('jawataChat.wizard', new ScreensViewProvider(context.extensionUri, screensSeen, 'wizard')),
     { dispose: () => { screensOwners.dispose(); } },
     new StatusBar(sessionManager),
     ...Object.entries(chatCommands({ chat, showChat }))

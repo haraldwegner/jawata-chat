@@ -16,10 +16,12 @@ export class ScreensViewProvider implements vscode.WebviewViewProvider {
   /**
    * @param extensionUri the extension's own folder, whose dist holds the screens bundle
    * @param owners the screens owners the adapter routes the page's calls to
+   * @param screen the one screen the page shows alone, its name (the installation wizard is 'wizard'); absent for the whole screens page
    */
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly owners: ScreensOwners,
+    private readonly screen?: string,
   ) {}
 
   /**
@@ -35,6 +37,7 @@ export class ScreensViewProvider implements vscode.WebviewViewProvider {
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64url'),
       theme: themeCss(),
+      screen: this.screen,
     });
     const adapter = createScreensAdapter({ calls: PORT_CALLS, events: PORT_EVENTS }, this.owners);
     const bridge = createScreensBridge(adapter, this.owners, message => { postToPage(webview, message); });

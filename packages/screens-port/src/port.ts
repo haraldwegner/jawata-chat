@@ -19,7 +19,7 @@ export interface ScreensPort {
   /** One action on the knowledge store, from the host's allowed list. */
   experienceVerb(verb: string, args: Json): Promise<Json>;
   /** Changes the memory settings; the two kept on the page of Preferences are not sent here. */
-  updateSettings(settings: Json): Promise<Json>;
+  updateSettings(input: Json): Promise<Json>;
   /** Whether each running engine answers and which projects it cannot read: a list, one row per workspace, from the manager. */
   resolutionStatus(): Promise<Json>;
   /** The failures the engine recorded on this machine. */

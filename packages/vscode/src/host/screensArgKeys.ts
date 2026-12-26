@@ -23,7 +23,7 @@ export const SCREENS_ARG_KEYS: Readonly<Record<string, readonly string[]>> = {
   brainConnect: ['brain'],
   seatConfigSave: ['name'],
   seatConfigApply: ['name'],
-  updateSettings: ['settings'],
+  updateSettings: ['input'],
   workflowView: [],
   getDashboard: [],
   addProject: ['input'],

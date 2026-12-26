@@ -76,6 +76,7 @@
           "name": "Agents and languages",
           "type": "webview",
           "contextualTitle": "Agents and languages",
+          "initialSize": 6,
           "when": "config.jawataChat.wizard"
         }
       ],

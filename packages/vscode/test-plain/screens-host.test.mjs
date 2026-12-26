@@ -255,6 +255,39 @@ describe('window open dialog start folder', () => {
   });
 });
 
+describe('startup problem answer', () => {
+  it('(1) startupProblem answers the text the startupProblem dependency answers', async () => {
+    assert.equal(await owner(dialogs(), { startupProblem: async () => 'the settings file is damaged' }).call('startupProblem', []), 'the settings file is damaged');
+  });
+
+  it('(2) startupProblem answers null when the dependency answers null', async () => {
+    assert.equal(await owner(dialogs(), { startupProblem: async () => null }).call('startupProblem', []), null);
+  });
+
+  it('(3) startupProblem answers null with no dependency given', async () => {
+    assert.equal(await owner(dialogs()).call('startupProblem', []), null);
+  });
+
+  it('(4) startupProblem answers null when the dependency answers an empty string', async () => {
+    assert.equal(await owner(dialogs(), { startupProblem: async () => '' }).call('startupProblem', []), null);
+  });
+
+  it('(5) startupProblemOf answers the why of a failed handoff', () => {
+    assert.equal(screensHost.startupProblemOf({ handoff: 'failed', why: 'x' }), 'x');
+  });
+
+  it('(6) startupProblemOf answers null for every other handoff value and for no handoff', () => {
+    for (const handoff of ['ready', 'asking', 'declined', 'none', 'late', 'unanswered']) {
+      assert.equal(screensHost.startupProblemOf({ handoff, why: 'x' }), null, handoff);
+    }
+    assert.equal(screensHost.startupProblemOf({ why: 'x' }), null, 'no handoff');
+  });
+
+  it('(7) startupProblemOf answers null for a failed handoff with an empty why', () => {
+    assert.equal(screensHost.startupProblemOf({ handoff: 'failed', why: '' }), null);
+  });
+});
+
 describe('no dialog diagnostic left in the sources', () => {
   it('no dialog trace is left in the five sources and the trace file is gone', () => {
     const sources = [

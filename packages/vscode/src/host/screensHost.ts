@@ -22,10 +22,11 @@ export interface ScreensHostDocuments {
 /**
  * Builds the host owner of the screens port. Its call answers the host calls the extension host can serve: openDialog, saveDialog,
  * openFolders (through the dialogs), readDocument and writeDocument (through the documents), version and editorTheme (from the values
- * handed in), and startupProblem (always null). The calls with no meaning in VS Code (setAutostartOnBoot, getQuitPromptContext,
+ * handed in), and startupProblem (the text the handed-in function answers when it is a non-empty string, else null). The calls with no meaning in VS Code (setAutostartOnBoot, getQuitPromptContext,
  * performQuitAction) reject with a named refusal. Any other name rejects. callNow and subscribe are not built and throw.
- * @param deps the dialogs, the documents, the extension version, the function that returns the editor theme, and the optional notify
- *   function that shows a message to the person; it is called once when a dialog call fails, and the failure is rethrown
+ * @param deps the dialogs, the documents, the extension version, the function that returns the editor theme, the optional notify
+ *   function that shows a message to the person (it is called once when a dialog call fails, and the failure is rethrown), and the
+ *   optional function that answers the startup problem text (null or an empty answer means no problem)
  * @returns the host owner, which satisfies HostOwner
  */
 export function createScreensHost(deps: {
@@ -34,6 +35,7 @@ export function createScreensHost(deps: {
   version: string;
   editorTheme: () => Json;
   notify?: (message: string) => void;
+  startupProblem?: () => Promise<string | null>;
 }): HostOwner {
   const notApplicable = (name: string): Error => new Error(`${name}: not applicable in this host`);
   const badArgument = (name: string, argument: string): Error => new Error(`${name}: ${argument} must be a string`);
@@ -95,8 +97,11 @@ export function createScreensHost(deps: {
           return deps.version;
         case 'editorTheme':
           return deps.editorTheme();
-        case 'startupProblem':
-          return null;
+        case 'startupProblem': {
+          if (!deps.startupProblem) { return null; }
+          const problem = await deps.startupProblem();
+          return typeof problem === 'string' && problem !== '' ? problem : null;
+        }
         case 'setAutostartOnBoot':
         case 'getQuitPromptContext':
         case 'performQuitAction':
@@ -112,4 +117,13 @@ export function createScreensHost(deps: {
       throw new Error(`the screens host owner is not built yet: ${event} was not answered`);
     },
   };
+}
+
+/**
+ * The startup problem text of a studio outcome: its `why` when the handoff failed and the text is non-empty; null for every other
+ * handoff (ready, asking, declined, none, late, unanswered) and when there is no handoff. Pure.
+ * @param outcome the studio outcome the extension holds: its handoff state and its why text
+ */
+export function startupProblemOf(outcome: { handoff?: string; why: string }): string | null {
+  return outcome.handoff === 'failed' && outcome.why !== '' ? outcome.why : null;
 }

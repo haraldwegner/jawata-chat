@@ -30,7 +30,7 @@ import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvid
 import { createScreensOwners } from './host/screensOwners';
 import type { ScreensOwners } from './host/screensAdapter';
 import { recordingOwnersFromEnv } from './host/screensRecorder';
-import { createScreensHost } from './host/screensHost';
+import { createScreensHost, startupProblemOf } from './host/screensHost';
 import { terminalCommandRunner } from './host/screensAdapterInstall';
 import { fileDocuments } from './host/screensHostDocuments';
 import { windowDialogs } from './host/screensHostDialogs';
@@ -149,7 +149,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
     transport: fetchTransport,
     connectionId: vscode.env.sessionId,
-    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { void vscode.window.showErrorMessage(message); } }),
+    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { void vscode.window.showErrorMessage(message); }, startupProblem: async () => startupProblemOf(await studioOutcome) }),
     commandRunner: terminalCommandRunner(host.terminal),
     ideUpdate: {
       page: () => vscode.workspace.getConfiguration('jawataChat').get<string>('ideDownloadPage'),

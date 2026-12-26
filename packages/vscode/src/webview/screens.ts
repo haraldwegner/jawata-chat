@@ -1,5 +1,6 @@
 import { mount } from 'svelte';
-import { App, setHost } from '@jawata/studio-screens';
+import { App, StartupProblem, setHost } from '@jawata/studio-screens';
+import { startScreens } from './screensStart';
 import { mountScreen } from '@jawata/screens';
 import { PORT_CALLS } from '@jawata/screens-port';
 import type { Json, ScreensPort } from '@jawata/screens-port';
@@ -95,9 +96,13 @@ const hostScreens = {
   workflow: screenAction('workflow'),
   comments: screenAction('comments'),
 };
-// the page may be asked for the wizard screen alone (its root carries data-screen="wizard"); otherwise it mounts the whole App as before
-if (root.dataset.screen === 'wizard') {
-  mountScreen(root, host.port, 'wizard');
-} else {
-  mount(App, { target: root, props: { hostScreens, title: 'jawata-ide' } });
-}
+// the page may be asked for the wizard screen alone (its root carries data-screen="wizard"); otherwise it asks the startup problem first:
+// the problem text mounts the StartupProblem screen, and no problem mounts the whole App as before
+const mountApp = () => mount(App, { target: root, props: { hostScreens, title: 'jawata-ide' } });
+void startScreens({
+  wizard: root.dataset.screen === 'wizard',
+  askProblem: () => host.port.startupProblem(),
+  mountProblem: (problem) => { mount(StartupProblem, { target: root, props: { problem } }); },
+  mountWizard: () => { mountScreen(root, host.port, 'wizard'); },
+  mountApp,
+});

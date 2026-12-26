@@ -276,9 +276,10 @@ export function Messages({ state, onConnect, onConfigure, onHistory, send }: { s
       {!state.session && n === 0 && !state.loading ? <EmptyState onConnect={onConnect} onConfigure={onConfigure} onHistory={onHistory} /> : null}
       {state.earlierTurns > 0 ? <div className="earlier-turns">{earlierNote}</div> : null}
       {topGap > 0 ? <div className="entry-gap" style={{ height: topGap }} /> : null}
-      <EntryList entries={state.entries.slice(from, to)} processing={false} from={from} keyBase={base} />
+      {/* With nothing cut below the window the last entry stays in the same list as the others, so a finished answer is not moved to another list, and drawn again, when a new entry comes after it (28h z66). */}
+      <EntryList entries={state.entries.slice(from, bottomGap > 0 ? to : n)} processing={bottomGap > 0 ? false : state.processing} from={from} keyBase={base} />
       {bottomGap > 0 ? <div className="entry-gap" style={{ height: bottomGap }} /> : null}
-      <EntryList entries={state.entries.slice(n - 1)} processing={state.processing} from={Math.max(n - 1, 0)} keyBase={base} />
+      {bottomGap > 0 ? <EntryList entries={state.entries.slice(n - 1)} processing={state.processing} from={Math.max(n - 1, 0)} keyBase={base} /> : null}
     </div>
   );
 }

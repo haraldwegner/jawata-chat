@@ -46,6 +46,8 @@ async function drawWith(snapshot) {
 const releaseRow = { row: 'release', name: 'Release', passed: 0, total: 1, percent: 0, stages: ['1'] };
 const deliverableRow = { row: 'deliverable', name: 'Deliverables', passed: 0, total: 1, percent: 0, stages: [] };
 const RUN_STOP_TITLE = 'A release is never marked: the run stops before it, and it waits for your sign-off.';
+// The engine's release entry for sprint 28i, stage 1: runStopsHere says whether the run stops there.
+const releaseEntry = (runStopsHere) => ({ sprint: '28i', stage: '1', state: 'waiting', runStopsHere });
 
 test('(1) a stage bar draws its count beside it: "3 of 7", and "0 of 0" when nothing is entered', async () => {
   const v = await drawWith(oneStage({ id: '1', bar: { passed: 3, entered: 7 } }));
@@ -89,8 +91,8 @@ test('(2b) a stage that is not running has no data-running and no gradient in it
   } finally { v.dispose(); }
 });
 
-test('(3) a release progress row draws one run-stops-here with the title when a stage is marked', async () => {
-  const v = await drawWith(oneStage({ id: '1', mark: true }, { progress: [releaseRow] }));
+test("(3) a release progress row draws one run-stops-here with the title when the engine's release entry carries runStopsHere", async () => {
+  const v = await drawWith({ ...oneStage({ id: '1', mark: true }, { progress: [releaseRow] }), releases: [releaseEntry(true)] });
   try {
     const row = v.$('[data-role="progress-row"][data-row="release"]');
     assert.ok(row, 'the snapshot draws the release progress row');
@@ -98,6 +100,15 @@ test('(3) a release progress row draws one run-stops-here with the title when a 
     assert.equal(stops.length, 1, 'the release row draws exactly one run-stops-here');
     assert.equal(stops[0].getAttribute('title'), RUN_STOP_TITLE, 'run-stops-here carries the run-stop title');
     assert.equal(stops[0].textContent, 'run stops here', 'run-stops-here reads "run stops here"');
+  } finally { v.dispose(); }
+});
+
+test('(3d) a release progress row draws no run-stops-here when the engine\'s release entry for the marked stage has runStopsHere false', async () => {
+  const v = await drawWith({ ...oneStage({ id: '1', mark: true }, { progress: [releaseRow] }), releases: [releaseEntry(false)] });
+  try {
+    const row = v.$('[data-role="progress-row"][data-row="release"]');
+    assert.ok(row, 'the snapshot draws the release progress row');
+    assert.ok(row.querySelector('[data-role="run-stops-here"]') === null, 'the release row draws run-stops-here though the release entry has runStopsHere false');
   } finally { v.dispose(); }
 });
 

@@ -1,7 +1,7 @@
 // The sprint head draws the engine's state phrase (statePhrase) before its state words: `back at its brainstorm` and
-// `spec not signed off` with their tone, a folded sprint still shows its phrase, an empty or absent phrase draws nothing.
-// The recorded states are the engine's own: fixtures/waiting-sign-off.json (28i `back at its brainstorm`, 28j `spec not signed off`),
-// fixtures/stages-28h-bugfixes.json (a sprint with a fold button and its phrase) and fixtures/closed-startup-missing.json (a sprint whose phrase is empty).
+// `spec not signed off` with their tone, a folded sprint still shows its phrase, a started sprint draws none, an empty or absent phrase draws nothing.
+// The recorded states are the engine's own: fixtures/waiting-sign-off.json (28i `back at its brainstorm` with a stage built in the test, 28j `spec not signed off`),
+// fixtures/stages-28h-bugfixes.json (sprint 28h-bugfixes: a started stage, so its phrase is empty) and fixtures/closed-startup-missing.json (a sprint whose phrase is empty).
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -27,6 +27,12 @@ const fixture = (name) => JSON.parse(readFileSync(new URL(`fixtures/${name}`, im
 const signOff = () => fixture('waiting-sign-off.json');
 const bugfixes = () => fixture('stages-28h-bugfixes.json');
 const closed = () => fixture('closed-startup-missing.json');
+// The recorded waiting state, with sprint 28i given one stage copied from sprint 28h-bugfixes: marked and not running, so its head has a fold button and state words.
+const signOffWithStage = () => {
+  const state = signOff();
+  state.sprints.find(s => s.name === '28i').stages = [{ ...bugfixes().sprints[0].stages[0], mark: true, running: false }];
+  return state;
+};
 const flush = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 
 // A stub source: it answers snapshot() with the snapshot it holds and records every command.
@@ -88,16 +94,16 @@ test('the head of sprint 28j draws `spec not signed off` with data-tone quiet', 
 });
 
 test('a folded sprint still shows its phrase in its head', async () => {
-  const { source } = stubSource(bugfixes());
+  const { source } = stubSource(signOffWithStage());
   const v = await mount(source);
   try {
-    const head = headOf(v, '28h-bugfixes');
+    const head = headOf(v, '28i');
     const fold = head.querySelector('[data-role="fold-sprint"]');
-    assert.ok(fold, 'the head of 28h-bugfixes has no fold-sprint button');
+    assert.ok(fold, 'the head of 28i has no fold-sprint button');
     await v.click(fold);
-    assert.equal(headOf(v, '28h-bugfixes').querySelector('[data-role="fold-sprint"]').getAttribute('aria-expanded'), 'false', 'sprint 28h-bugfixes did not fold');
-    const phrase = headOf(v, '28h-bugfixes').querySelector('[data-role="sprint-phrase"]');
-    assert.ok(phrase, 'the folded head of 28h-bugfixes draws no sprint-phrase element');
+    assert.equal(headOf(v, '28i').querySelector('[data-role="fold-sprint"]').getAttribute('aria-expanded'), 'false', 'sprint 28i did not fold');
+    const phrase = headOf(v, '28i').querySelector('[data-role="sprint-phrase"]');
+    assert.ok(phrase, 'the folded head of 28i draws no sprint-phrase element');
     assert.equal(phrase.textContent, 'back at its brainstorm');
   } finally { v.unmount(); }
 });
@@ -126,16 +132,25 @@ test('a sprint row without statePhrase draws no phrase and the page does not thr
 });
 
 test('the head draws the phrase, then ` · `, then the state words when the sprint also has them', async () => {
+  const { source } = stubSource(signOffWithStage());
+  const v = await mount(source);
+  try {
+    const head = headOf(v, '28i');
+    const phrase = head.querySelector('[data-role="sprint-phrase"]');
+    const state = head.querySelector('[data-role="sprint-state"]');
+    assert.ok(phrase, 'the head of 28i draws no phrase');
+    assert.ok(state, 'the head of 28i draws no state words, so the joined text cannot be checked');
+    const cell = phrase.parentElement;
+    assert.equal(cell.textContent, `back at its brainstorm · ${state.textContent}`);
+  } finally { v.unmount(); }
+});
+
+test('a started sprint draws no phrase: the head of 28h-bugfixes draws no sprint-phrase element', async () => {
   const { source } = stubSource(bugfixes());
   const v = await mount(source);
   try {
-    const head = headOf(v, '28h-bugfixes');
-    const phrase = head.querySelector('[data-role="sprint-phrase"]');
-    const state = head.querySelector('[data-role="sprint-state"]');
-    assert.ok(phrase, 'the head of 28h-bugfixes draws no phrase');
-    assert.ok(state, 'the head of 28h-bugfixes draws no state words, so the joined text cannot be checked');
-    const cell = phrase.parentElement;
-    assert.equal(cell.textContent, `back at its brainstorm · ${state.textContent}`);
+    assert.ok(headOf(v, '28h-bugfixes'), 'the head of 28h-bugfixes is not drawn');
+    assert.equal(headOf(v, '28h-bugfixes').querySelector('[data-role="sprint-phrase"]'), null, 'the started sprint 28h-bugfixes drew a phrase');
   } finally { v.unmount(); }
 });
 

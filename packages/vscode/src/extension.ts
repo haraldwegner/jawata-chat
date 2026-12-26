@@ -148,7 +148,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
     transport: fetchTransport,
     connectionId: vscode.env.sessionId,
-    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null }),
+    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { void vscode.window.showErrorMessage(message); } }),
     commandRunner: terminalCommandRunner(host.terminal),
     ideUpdate: {
       page: () => vscode.workspace.getConfiguration('jawataChat').get<string>('ideDownloadPage'),

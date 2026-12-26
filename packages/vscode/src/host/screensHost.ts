@@ -24,31 +24,59 @@ export interface ScreensHostDocuments {
  * openFolders (through the dialogs), readDocument and writeDocument (through the documents), version and editorTheme (from the values
  * handed in), and startupProblem (always null). The calls with no meaning in VS Code (setAutostartOnBoot, getQuitPromptContext,
  * performQuitAction) reject with a named refusal. Any other name rejects. callNow and subscribe are not built and throw.
- * @param deps the dialogs, the documents, the extension version, and the function that returns the editor theme
+ * @param deps the dialogs, the documents, the extension version, the function that returns the editor theme, and the optional notify
+ *   function that shows a message to the person; it is called once when a dialog call fails, and the failure is rethrown
  * @returns the host owner, which satisfies HostOwner
  */
-export function createScreensHost(deps: { dialogs: ScreensHostDialogs; documents: ScreensHostDocuments; version: string; editorTheme: () => Json }): HostOwner {
+export function createScreensHost(deps: {
+  dialogs: ScreensHostDialogs;
+  documents: ScreensHostDocuments;
+  version: string;
+  editorTheme: () => Json;
+  notify?: (message: string) => void;
+}): HostOwner {
   const notApplicable = (name: string): Error => new Error(`${name}: not applicable in this host`);
   const badArgument = (name: string, argument: string): Error => new Error(`${name}: ${argument} must be a string`);
+  const notifyFailure = (dialog: string, error: unknown): void => {
+    if (deps.notify) { deps.notify(`Could not open the ${dialog}: ${error instanceof Error ? error.message : String(error)}`); }
+  };
 
   return {
     async call(name: string, args: readonly Json[]): Promise<Json> {
       switch (name) {
         case 'openDialog': {
-          const chosen = await deps.dialogs.open(args[0] ?? {});
+          let chosen: readonly string[] | undefined;
+          try {
+            chosen = await deps.dialogs.open(args[0] ?? {});
+          } catch (error) {
+            notifyFailure('file dialog', error);
+            throw error;
+          }
           return chosen !== undefined && chosen.length > 0 ? chosen[0] : null;
         }
         case 'saveDialog': {
-          const chosen = await deps.dialogs.save(args[0] ?? {});
+          let chosen: string | undefined;
+          try {
+            chosen = await deps.dialogs.save(args[0] ?? {});
+          } catch (error) {
+            notifyFailure('save dialog', error);
+            throw error;
+          }
           return chosen !== undefined && chosen !== '' ? chosen : null;
         }
         case 'openFolders': {
           const options = (args[0] ?? {}) as Record<string, Json>;
-          const chosen = await deps.dialogs.open({
-            ...(options as object),
-            directory: true,
-            multiple: options.multiple === true,
-          });
+          let chosen: readonly string[] | undefined;
+          try {
+            chosen = await deps.dialogs.open({
+              ...(options as object),
+              directory: true,
+              multiple: options.multiple === true,
+            });
+          } catch (error) {
+            notifyFailure('file dialog', error);
+            throw error;
+          }
           return chosen !== undefined ? [...chosen] : null;
         }
         case 'readDocument': {

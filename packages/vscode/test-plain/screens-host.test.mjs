@@ -144,4 +144,52 @@ describe('screens host owner', () => {
     await assert.rejects(owner(dialogs(), { documents: documents({ read: async () => { throw failure; } }) }).call('readDocument', ['/p/x.md']), failure);
     await assert.rejects(owner(dialogs(), { documents: documents({ write: async () => { throw failure; } }) }).call('writeDocument', ['/p/x.md', 't', 'e']), failure);
   });
+
+  it('(14) openDialog whose dialog rejects rejects with the same error and calls notify once, naming the open dialog and the error', async () => {
+    const failure = new Error('Unable to find the rootStat');
+    const shown = [];
+    const d = { open: async () => { throw failure; }, save: async () => undefined };
+    await assert.rejects(owner(d, { notify: (m) => shown.push(m) }).call('openDialog', [{}]), failure);
+    assert.equal(shown.length, 1);
+    assert.ok(shown[0].includes('Could not open the file dialog'), shown[0]);
+    assert.ok(shown[0].includes('Unable to find the rootStat'), shown[0]);
+  });
+
+  it('(15) openFolders whose dialog rejects rejects with the same error and calls notify once, naming the open dialog and the error', async () => {
+    const failure = new Error('Unable to find the rootStat');
+    const shown = [];
+    const d = { open: async () => { throw failure; }, save: async () => undefined };
+    await assert.rejects(owner(d, { notify: (m) => shown.push(m) }).call('openFolders', [{}]), failure);
+    assert.equal(shown.length, 1);
+    assert.ok(shown[0].includes('Could not open the file dialog'), shown[0]);
+    assert.ok(shown[0].includes('Unable to find the rootStat'), shown[0]);
+  });
+
+  it('(16) saveDialog whose dialog rejects rejects with the same error and calls notify once, naming the save dialog and the error', async () => {
+    const failure = new Error('Unable to find the rootStat');
+    const shown = [];
+    const d = { open: async () => undefined, save: async () => { throw failure; } };
+    await assert.rejects(owner(d, { notify: (m) => shown.push(m) }).call('saveDialog', [{}]), failure);
+    assert.equal(shown.length, 1);
+    assert.ok(shown[0].includes('Could not open the save dialog'), shown[0]);
+    assert.ok(shown[0].includes('Unable to find the rootStat'), shown[0]);
+  });
+
+  it('(17) a rejecting dialog with no notify given still rejects with the same error', async () => {
+    const failure = new Error('Unable to find the rootStat');
+    const d = { open: async () => { throw failure; }, save: async () => { throw failure; } };
+    await assert.rejects(owner(d).call('openDialog', [{}]), failure);
+    await assert.rejects(owner(d).call('saveDialog', [{}]), failure);
+  });
+
+  it('(18) notify is never called when a dialog answers a path, a cancel or an empty list', async () => {
+    const shown = [];
+    const notify = (m) => shown.push(m);
+    await owner(dialogs({ open: ['/a.md'] }), { notify }).call('openDialog', [{}]);
+    await owner(dialogs({ open: undefined }), { notify }).call('openDialog', [{}]);
+    await owner(dialogs({ open: [] }), { notify }).call('openDialog', [{}]);
+    await owner(dialogs({ save: '/o.md' }), { notify }).call('saveDialog', [{}]);
+    await owner(dialogs({ save: undefined }), { notify }).call('saveDialog', [{}]);
+    assert.deepEqual(shown, []);
+  });
 });

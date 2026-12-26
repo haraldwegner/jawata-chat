@@ -1,7 +1,12 @@
 // The owners of the screens adapter, built in the extension host: the engine client and the studio door client are wired to the address
-// the studio gives and to the handoff folder, and the host owner is left unbuilt for now. No vscode import, so the plain test can compile it.
+// the studio gives and to the handoff folder. The host owner is the one given in deps.host; when none is given it is left unbuilt, and
+// the two port calls adapterInstall and ideUpdate are answered here when their deps are given. No vscode import, so the plain test can compile it.
 import type { Json } from '@jawata/screens-port';
 import type { HostOwner, OwnerClient, ScreensOwners } from './screensAdapter';
+import { createAdapterInstall } from './screensAdapterInstall.js';
+import type { CommandRunner } from './screensAdapterInstall.js';
+import { createIdeUpdate } from './screensIdeUpdate.js';
+import type { IdeUpdateDeps } from './screensIdeUpdate.js';
 import { createEngineClient } from './screensEngineClient.js';
 import { createManagerClient, doorFromFile } from './screensManagerClient.js';
 import type { ScreensTransport } from './screensTransport';
@@ -20,6 +25,10 @@ export interface ScreensOwnersDeps {
   connectionId: string;
   /** The host owner; when absent the unbuilt owner stands in, which answers nothing and says so. */
   host?: HostOwner;
+  /** The command runner the adapterInstall call runs the install text through; when absent that call goes to the host owner. */
+  commandRunner?: CommandRunner;
+  /** The editor's page and open-external calls the ideUpdate call uses; when absent that call goes to the host owner. */
+  ideUpdate?: IdeUpdateDeps;
 }
 
 /**
@@ -56,7 +65,7 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
     },
     transport: deps.transport,
   });
-  const host: HostOwner = deps.host ?? {
+  const base: HostOwner = deps.host ?? {
     async call(name: string, _args: readonly Json[]): Promise<Json> {
       throw notBuilt(name);
     },
@@ -65,6 +74,27 @@ export function createScreensOwners(deps: ScreensOwnersDeps): ScreensOwners & { 
     },
     subscribe(event: string, _handler: (payload: Json) => void): () => void {
       throw notBuilt(event);
+    },
+  } satisfies HostOwner;
+  // The host owner the port's calls reach: adapterInstall and ideUpdate are answered here when their deps are given, every other
+  // call, callNow and subscribe go to the base host owner unchanged.
+  const host: HostOwner = {
+    async call(name: string, args: readonly Json[]): Promise<Json> {
+      if (name === 'adapterInstall' && deps.commandRunner !== undefined) {
+        const brain = args[0];
+        if (typeof brain !== 'string') throw new Error('adapterInstall: the brain must be a string');
+        return createAdapterInstall({ engine, runner: deps.commandRunner })(brain);
+      }
+      if (name === 'ideUpdate' && deps.ideUpdate !== undefined) {
+        return createIdeUpdate(deps.ideUpdate)();
+      }
+      return base.call(name, args);
+    },
+    callNow(name: string, args: readonly Json[]): Json {
+      return base.callNow(name, args);
+    },
+    subscribe(event: string, handler: (payload: Json) => void): () => void {
+      return base.subscribe(event, handler);
     },
   } satisfies HostOwner;
   return {

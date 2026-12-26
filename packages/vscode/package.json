@@ -358,6 +358,11 @@
           "default": false,
           "description": "Show the installation wizard (Agents and languages…): its view in the explorer side bar, its entry in the command palette and its button in the Jawata Screens title bar. Off as shipped: the product that embeds the chat (jawata-ide) sets it on. No code asks which editor it runs in."
         },
+        "jawataChat.ideDownloadPage": {
+          "type": "string",
+          "default": "https://jawata.org/download.html",
+          "description": "The page the installation wizard's Update the IDE button opens in your browser: where the IDE is downloaded or updated. The wizard installs nothing itself."
+        },
         "jawataChat.logTraffic": {
           "type": "boolean",
           "default": false,

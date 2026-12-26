@@ -160,12 +160,13 @@ async function sweep(from, to, middle) {
   return looped;
 }
 
-test('no exchange count from 118 to 127 makes the window of a list at its bottom loop', async () => {
+// The settle of dom.mjs waits 2 s per call by design (100 tries of 20 ms), so this file takes about 310 s alone; each test gets its own limit.
+test('no exchange count from 118 to 127 makes the window of a list at its bottom loop', { timeout: 400000 }, async () => {
   const looped = await sweep(118, 127, false);
   assert.equal(looped.length, 0, `THE CLAIM: these exchange counts looped: ${looped.join('; ')}`);
 });
 
-test('no exchange count from 118 to 127 makes the window of a list in the middle loop', async () => {
+test('no exchange count from 118 to 127 makes the window of a list in the middle loop', { timeout: 400000 }, async () => {
   const looped = await sweep(118, 127, true);
   assert.equal(looped.length, 0, `THE CLAIM: these exchange counts looped (middle): ${looped.join('; ')}`);
 });

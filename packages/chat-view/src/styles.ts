@@ -62,6 +62,9 @@ const RULES: Rule[] = [
 
   // the conversation
   ['.messages', 'flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--jc-gap); padding: var(--jc-pad);'],
+  // the sentence above the first entry while older turns exist, and the spacers that stand for the entries not drawn (28i round 8, step 8c)
+  ['.earlier-turns', 'align-self: center; font-size: 0.9em; opacity: 0.8; padding: 4px 8px;'],
+  ['.entry-gap', 'flex: none;'],
   ['.message', 'padding: 8px 12px; border-radius: var(--jc-round); overflow-wrap: anywhere;'],
   ['.message.user', 'align-self: flex-end; max-width: 92%; white-space: pre-wrap; background: var(--jc-mine); color: var(--jc-mine-text);'],
   // a message of his of more than six lines is shown folded: its first six lines under a fade, and a button to open it (Stage 27 (z3))

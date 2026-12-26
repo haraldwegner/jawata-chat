@@ -609,10 +609,21 @@ function earlierRuns(state: ViewState, team: ReadonlySet<string>): EarlierRun[] 
     }
     if (ids.size > 0) { groups.push({ ids, asked }); }
   }
-  const unnamed = state.hires.filter(h => !taken.has(h.planId)).map(h => h.planId);
-  const runs = groups.map(g => ({ ids: g.ids, asked: g.asked }));
-  if (unnamed.length > 0) { runs.unshift({ ids: new Set(unnamed), asked: '' }); }
-  return runs.reverse().flatMap(g => {
+  // The hires the engine's runs put in a turn (sessionRuns) and no entry names: one run per turn, older than every run the entries name, newest
+  // turn first. A hire with no turn of its own joins the turn of its parent.
+  const turnOf = (h: HireView): number | undefined => state.runTurns[h.planId] ?? (h.parentPlanId ? state.runTurns[h.parentPlanId] : undefined);
+  const byTurn = new Map<number, Set<string>>();
+  for (const h of state.hires) {
+    const turn = turnOf(h);
+    if (taken.has(h.planId) || turn === undefined) { continue; }
+    byTurn.set(turn, (byTurn.get(turn) ?? new Set<string>()).add(h.planId));
+  }
+  // a hire no turn names, the engine's runs not having it either, forms the last run of its own, as before
+  const unnamed = state.hires.filter(h => !taken.has(h.planId) && turnOf(h) === undefined).map(h => h.planId);
+  const runs = groups.map(g => ({ ids: g.ids, asked: g.asked })).reverse();
+  for (const turn of [...byTurn.keys()].sort((a, b) => b - a)) { runs.push({ ids: byTurn.get(turn) ?? new Set<string>(), asked: '' }); }
+  if (unnamed.length > 0) { runs.push({ ids: new Set(unnamed), asked: '' }); }
+  return runs.flatMap(g => {
     const hires = state.hires.filter(h => g.ids.has(h.planId) && !isWorking(h) && everRan(h));
     if (hires.length === 0) { return []; }
     const reported = hires.filter(h => h.costUsd !== undefined);

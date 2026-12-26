@@ -430,6 +430,15 @@ test('sendBack: with no consult open, nothing is asked of the agent and nothing 
   } finally { c.dispose(); }
 });
 
+test('askOlder: with no older page to ask for, nothing is asked of the agent and nothing is told', async () => {
+  const c = await connected('R1');
+  try {
+    await c.port.deliver({ type: 'askOlder' });
+    assert.deepEqual(c.sent('_jawata/session/older'), []);
+    assert.deepEqual(c.port.toView, []);
+  } finally { c.dispose(); }
+});
+
 test('every intent of the union was delivered by a test above', () => {
   const missing = VIEW_INTENT_TYPES.filter(t => !delivered.has(t));
   assert.deepEqual(missing, [], `no test delivers: ${missing.join(', ')}`);

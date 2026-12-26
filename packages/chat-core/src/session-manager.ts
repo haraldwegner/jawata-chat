@@ -16,7 +16,7 @@ import type { HostPorts } from './ports.js';
 import type { Disposable } from './view.js';
 import type { EndedRow, TeamRow, TranscriptTurn } from './view-state.js';
 import { SessionRegistry } from './session-registry.js';
-import type { ChatSessions, SessionEvents, SessionInfo, SessionLifecycle } from './session-types.js';
+import type { ChatSessions, OlderPage, ReplayMeta, SessionEvents, SessionInfo, SessionLifecycle } from './session-types.js';
 
 export type { SessionEvents, SessionInfo } from './session-types.js';
 
@@ -24,6 +24,7 @@ type Needs = Pick<HostPorts, 'agents' | 'settings' | 'chooser' | 'log'>;
 
 /** The shape of a `session/new`, `session/load` or `session/resume` answer, as far as the chat reads it. */
 interface SessionAnswer {
+  _meta?: Record<string, unknown> | null;
   modes?: SessionInfo['modes'];
   models?: SessionInfo['models'];
   configOptions?: SessionConfigOption[] | null;
@@ -218,6 +219,9 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return { sessions: answer?.sessions ?? [], nextCursor: answer?.nextCursor ?? undefined };
   }
 
+  /** The replay each loaded conversation's agent said it carries, by session; a session whose agent sent none has none. */
+  private readonly replays = new Map<string, ReplayMeta>();
+
   /**
    * Open a session the agent has by loading it (`session/load`): the agent replays the conversation as
    * updates, which reach the page between a load start and a load end.
@@ -237,6 +241,7 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       const answer = (await this.answeredInTime(live.agentId, sessionId, live.connection.connection.loadSession({ sessionId, cwd: session.cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) }))) as SessionAnswer;
       // the answer is the latest snapshot of the session's modes, models and options
       this.table.noteAnswer(sessionId, answer);
+      this.keepReplay(sessionId, answer);
     } catch (e) {
       // an opening the person has moved on from changes nothing of the conversation they are in now
       if (mine === this.openings && (!this.table.active || this.table.active === session)) {
@@ -520,6 +525,48 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
       if (typeof t.output === 'string') { turn.output = t.output; }
       return turn;
     });
+  }
+
+  /** The replay the agent sent with a loaded conversation; undefined when it sent none. */
+  replayOf(sessionId: string): ReplayMeta | undefined {
+    return this.replays.get(sessionId);
+  }
+
+  /** Keep the replay a load's answer carries for its session; a session whose answer carries none has none kept. */
+  private keepReplay(sessionId: string, answer: SessionAnswer): void {
+    const r = answer._meta?.['jawata/replay'] as { first?: unknown; last?: unknown; total?: unknown; page?: unknown; earlier?: unknown; cursor?: unknown } | undefined;
+    if (!r || typeof r !== 'object') { this.replays.delete(sessionId); return; }
+    const num = (x: unknown) => (typeof x === 'number' ? x : 0);
+    const earlier = r.earlier === true;
+    this.replays.set(sessionId, {
+      total: num(r.total), first: num(r.first), last: num(r.last), page: num(r.page), earlier,
+      ...(earlier && typeof r.cursor === 'string' ? { cursor: r.cursor } : {}),
+    });
+  }
+
+  /** One older page of a loaded conversation, from the cursor the replay gave (`_jawata/session/older`). */
+  async olderTurns(sessionId: string, before: string, size?: number): Promise<OlderPage> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    const answer = await link.request<{ turns?: { entries?: unknown }[]; first?: unknown; earlier?: unknown; cursor?: unknown }>(
+      '_jawata/session/older', { sessionId, before, ...(size === undefined ? {} : { size }) });
+    const turns = Array.isArray(answer?.turns) ? answer.turns : [];
+    const earlier = answer?.earlier === true;
+    return {
+      entries: turns.flatMap(t => (Array.isArray(t.entries) ? t.entries : [])) as OlderPage['entries'],
+      first: typeof answer?.first === 'number' ? answer.first : 0,
+      earlier,
+      ...(earlier && typeof answer.cursor === 'string' ? { cursor: answer.cursor } : {}),
+    };
+  }
+
+  /** One row per hire of a conversation over its whole recording: the turn it ran in and its last card (`_jawata/session/runs`). */
+  async sessionRuns(sessionId: string): Promise<{ turn: number; card: object }[]> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    const answer = await link.request<{ runs?: { turn?: unknown; card?: unknown }[] }>('_jawata/session/runs', { sessionId });
+    const rows = Array.isArray(answer?.runs) ? answer.runs : [];
+    return rows.flatMap(r => (typeof r.turn === 'number' && typeof r.card === 'object' && r.card !== null ? [{ turn: r.turn, card: r.card }] : []));
   }
 
   // --- reading ---

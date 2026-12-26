@@ -535,10 +535,19 @@ export interface ViewState {
    * a pm. Agent Control shows it; it belongs to the conversation.
    */
   notLoaded: Record<string, string>;
+  /** How many turns are older than the first one held, as the engine said on the last load or page; 0 when there are none. It belongs to the conversation. */
+  earlierTurns: number;
+  /** An ask for an older page is open. It belongs to the conversation. */
+  olderAsking: boolean;
+  /** The engine's turn number of each hire, by plan, as the engine's runs say. It belongs to the conversation. */
+  runTurns: Record<string, number>;
 }
 
-/** What the agents added to the state, as it is when there is no conversation. */
-const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
+/** What the agents added to the state, and the paging of the conversation, as it is when there is no conversation. */
+const noAgents = () => ({
+  hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[],
+  earlierTurns: 0, olderAsking: false, runTurns: {} as Record<string, number>,
+});
 
 export function initialViewState(): ViewState {
   return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
@@ -887,6 +896,29 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       return { ...state, hires: withTeam(state.hires, message.running, message.ended ?? []) };
     case 'hireTranscript':
       return { ...state, transcripts: { ...state.transcripts, [message.planId]: message.turns } };
+    case 'earlierTurns':
+      return { ...state, earlierTurns: message.count };
+    case 'olderAsking':
+      return { ...state, olderAsking: true };
+    case 'olderPage': {
+      // the page's updates are folded as the replay's are, from an empty conversation, and put before the entries held; a hire the page
+      // shows that the chat holds keeps the card it holds, the page being older
+      const folded = withTurnEnded(reduceAll({ ...state, entries: [], hires: [] }, message.updates.map((update): ViewMessage => ({ type: 'sessionUpdate', update, sessionId: '' }))));
+      const pageHires = folded.hires.filter(h => !state.hires.some(held => held.planId === h.planId));
+      return { ...state, entries: [...folded.entries, ...state.entries], hires: [...state.hires, ...pageHires], earlierTurns: message.earlierTurns, olderAsking: false };
+    }
+    case 'sessionRuns': {
+      // a hire the chat holds keeps its card; one it does not hold is added the way a hire card of a tool call is
+      let next = state;
+      const runTurns = { ...state.runTurns };
+      for (const row of message.runs) {
+        const hire = hireFromEntry(row.card as Record<string, unknown>);
+        if (!hire) { continue; }
+        runTurns[hire.planId] = row.turn;
+        if (!next.hires.some(h => h.planId === hire.planId)) { next = withHireCard(next, hire); }
+      }
+      return { ...next, runTurns };
+    }
     case 'sideAsked':
       return withSide(state, message.thread, inner => {
         const ended = withTurnEnded(inner);

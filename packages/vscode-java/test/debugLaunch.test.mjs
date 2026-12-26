@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-const { debugLaunchOf, debugConfigurationOf } = createRequire(import.meta.url)('../out/launch.js');
+const { debugLaunchOf, debugConfigurationOf, launchOf } = createRequire(import.meta.url)('../out/launch.js');
 
 const NO_FOLDER_WHY = 'jawata Java: open a folder so the engine can find the project to run, or give mainClass and classpath in the launch configuration.';
 
@@ -24,7 +24,9 @@ test('a setting the language server would refuse is refused for the debugger in 
   for (const setting of [undefined, { command: '  ', args: ['--lsp'] }, { command: 'java', args: ['--acp'] }]) {
     const launch = debugLaunchOf(setting);
     assert.equal(launch.ok, false);
-    assert.match(launch.why, /jawataJava\.server|--lsp/);
+    assert.equal(launch.why, launchOf(setting).why);
+    assert.equal(launch.noEngine, launchOf(setting).noEngine);
+    assert.match(launch.why, /jawata is not installed or not running|--lsp/);
   }
 });
 

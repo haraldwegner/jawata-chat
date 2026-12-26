@@ -56,6 +56,7 @@ function editor({ settings, folders, installed = [], warningAnswer }) {
       workspaceFolders: folders.map(fsPath => ({ uri: { scheme: 'file', fsPath } })),
       registerTextDocumentContentProvider: () => ({ dispose() {} }),
       onDidChangeWorkspaceFolders: (listener) => { folderListeners.push(listener); return { dispose() {} }; },
+      createFileSystemWatcher: () => ({ onDidCreate() {}, onDidChange() {}, onDidDelete() {}, dispose() {} }),
     },
     extensions: { all: installed },
     env: { sessionId: 'window-session-1' },

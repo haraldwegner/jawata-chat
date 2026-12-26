@@ -8,14 +8,14 @@ export interface AnswersIo {
   writeFile(path: string, text: string): void;
 }
 
-export interface RecordedCall {
+interface RecordedCall {
   source: 'engine' | 'studio' | 'host';
   ok: boolean;
   answer?: Json;
   error?: string;
 }
 
-export interface AnswerSink {
+interface AnswerSink {
   record(name: string, entry: RecordedCall): void;
 }
 

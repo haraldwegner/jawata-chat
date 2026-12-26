@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 
 export interface ProjectSpec { groupId: string; artifactId: string; version: string; javaVersion: string }
 
-export interface ProjectFile { path: string; content: string }
+interface ProjectFile { path: string; content: string }
 
 export interface FolderPort {
   list(folder: string): Promise<string[] | undefined>;

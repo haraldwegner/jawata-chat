@@ -1,4 +1,4 @@
-export interface PomDependency { groupId: string; artifactId: string; version?: string; scope?: string }
+interface PomDependency { groupId: string; artifactId: string; version?: string; scope?: string }
 
 export interface PomSummary { groupId?: string; artifactId?: string; version?: string; packaging?: string; modules: string[]; dependencies: PomDependency[] }
 

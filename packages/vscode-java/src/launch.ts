@@ -13,7 +13,7 @@ export type Launch =
   | { readonly ok: false; readonly why: string; readonly noEngine?: true };
 
 /** The line the person sees when there is no jawata to start: the same line as the wizard's, which says what to do. */
-export const NO_ENGINE_LINE = 'jawata is not installed or not running';
+const NO_ENGINE_LINE = 'jawata is not installed or not running';
 
 /** The button under that line: the same button as the wizard's install, which opens the wizard. */
 export const INSTALL_BUTTON = 'Install or update jawata';

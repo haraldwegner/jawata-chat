@@ -10,11 +10,13 @@
   "workspaces": {
     "packages/vscode": {
       "entry": ["src/extension.ts!", "src/webview/main.ts!"],
-      "project": ["src/**/*.ts!", "!src/test/**", "!src/test-live/**", "!src/test-visual/**"]
+      "project": ["src/**/*.ts!", "!src/test/**", "!src/test-live/**", "!src/test-visual/**"],
+      "ignoreIssues": { "src/host/screensRecorder.ts": ["exports"], "src/host/screensStudioInstall.ts": ["exports"] }
     },
     "packages/vscode-java": {
       "entry": ["src/extension.ts!", "src/webview/profile.ts!"],
-      "project": ["src/**/*.ts!", "!src/test-live/**"]
+      "project": ["src/**/*.ts!", "!src/test-live/**"],
+      "ignoreIssues": { "src/createProject.ts": ["exports"] }
     },
     "packages/profile-view": {
       "project": ["src/**/*.{ts,tsx}!"]

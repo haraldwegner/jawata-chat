@@ -27,6 +27,44 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "walkthroughs": [
+      {
+        "id": "jawataChat.start",
+        "title": "Get started with jawata chat",
+        "description": "A short tour through the jawata chat.",
+        "steps": [
+          {
+            "id": "jawataChat.start.openChat",
+            "title": "Open the chat",
+            "description": "Open the jawata chat. [Open the chat](command:jawataChat.openChat)",
+            "media": { "markdown": "media/walkthrough/open-chat.md" },
+            "completionEvents": ["onCommand:jawataChat.openChat"]
+          },
+          {
+            "id": "jawataChat.start.connectAgent",
+            "title": "Connect an agent",
+            "description": "Connect an ACP agent to the chat. [Connect an agent](command:jawataChat.connectAgent)",
+            "media": { "markdown": "media/walkthrough/connect-agent.md" },
+            "completionEvents": ["onCommand:jawataChat.connectAgent"]
+          },
+          {
+            "id": "jawataChat.start.agentControl",
+            "title": "See your seats and skills",
+            "description": "See the seats and skills the engine holds. [See your seats and skills](command:jawataChat.openAgentControl)",
+            "media": { "markdown": "media/walkthrough/agent-control.md" },
+            "completionEvents": ["onCommand:jawataChat.openAgentControl"]
+          },
+          {
+            "id": "jawataChat.start.wizard",
+            "title": "Choose your agents and languages",
+            "description": "Choose the agents and languages jawata installs. [Choose your agents and languages](command:jawataChat.openWizard)",
+            "media": { "markdown": "media/walkthrough/wizard.md" },
+            "completionEvents": ["onCommand:jawataChat.openWizard"],
+            "when": "config.jawataChat.wizard"
+          }
+        ]
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -407,7 +445,7 @@
     "test:live:controls": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-controls.mjs",
     "test:live:rows": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-rows.mjs",
     "test:visual": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.visual.mjs",
-    "package": "webpack --mode production --devtool hidden-source-map",
+    "package": "npm --prefix ../.. run build --workspace @jawata/studio-screens && node ../../scripts/check-screens-fresh.mjs built && webpack --mode production --devtool hidden-source-map && node ../../scripts/check-screens-fresh.mjs bundle",
     "vscode:prepublish": "npm run package"
   },
   "dependencies": {

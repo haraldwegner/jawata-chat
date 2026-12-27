@@ -53,17 +53,65 @@ export function endsWordAt(previous: string, next: string, caret: number): boole
   return /\s/.test(next[caret - 1]);
 }
 
-// The rest of a phrase the engine sent, shown after the caret: '' when no phrase is shown (3.4b C1).
-export function phraseFor(
-  completion: { before: string; prefix?: string; candidates: readonly string[]; phrase?: string } | null,
-  text: string,
-  caret: number,
-): string {
-  if (completion === null || !completion.phrase || completion.prefix !== undefined) return '';
-  if (caret !== text.length || !text.startsWith(completion.before)) return '';
-  const typed = text.slice(completion.before.length);
-  if (!completion.phrase.startsWith(typed)) return '';
-  return completion.phrase.slice(typed.length);
+// The live phrase the core sent word by word: what was typed when it was asked, the words so far, and a correction, if any.
+type Phrase = {
+  requestId: number;
+  typed: string;
+  text: string;
+  words: number;
+  done: boolean;
+  correction: { from: string; to: string } | null;
+};
+
+/**
+ * The field text with a typo corrected: when the typed text ends with the typo followed by exactly one blank, the typo is
+ * replaced by its correction and the blank is kept.
+ *
+ * @param typed the text the phrase was asked for
+ * @param correction the typo the core found, or null
+ * @returns the corrected text, or null when there is no correction to apply
+ */
+export function correctedText(typed: string, correction: { from: string; to: string } | null): string | null {
+  if (correction === null || !/\s/.test(typed.slice(-1))) return null;
+  const body = typed.slice(0, -1);
+  if (!body.endsWith(correction.from)) return null;
+  return body.slice(0, body.length - correction.from.length) + correction.to + typed.slice(-1);
+}
+
+/**
+ * The grey text after the caret: the rest of the live phrase after what is typed. It is empty when there is no phrase, no
+ * non-blank text, the caret is not at the end, or the text is shorter than the phrase's start or leaves the phrase.
+ *
+ * @param phrase the live phrase the core sent, or null
+ * @param text the field text
+ * @param caret the caret position
+ * @returns the grey text, or '' when none shows
+ */
+export function greyOf(phrase: Phrase | null, text: string, caret: number): string {
+  if (phrase === null || caret !== text.length || !/\S/.test(text)) return '';
+  const start = correctedText(phrase.typed, phrase.correction) ?? phrase.typed;
+  if (text.length < start.length) return '';
+  const full = start + phrase.text;
+  return full.startsWith(text) ? full.slice(text.length) : '';
+}
+
+/**
+ * Whether the field text should be sent to the core for a phrase: after the first letters with no phrase yet, when the text
+ * is no longer the phrase's start, or after a diverging word is ended by a blank. Nothing is asked for a blank field, a slash
+ * command, a caret away from the end, or inside a word the phrase still follows.
+ *
+ * @param phrase the live phrase the core sent, or null
+ * @param text the field text
+ * @param caret the caret position
+ * @returns true when a new phrase should be asked for
+ */
+export function shouldAskPhrase(phrase: Phrase | null, text: string, caret: number): boolean {
+  if (!/\S/.test(text) || caret !== text.length || text.startsWith('/')) return false;
+  if (phrase === null) return true;
+  const start = correctedText(phrase.typed, phrase.correction) ?? phrase.typed;
+  if (text.length < start.length) return true;
+  if ((start + phrase.text).startsWith(text)) return false;
+  return /\s/.test(text.slice(-1));
 }
 
 // The field with the phrase taken into it and the caret at its end (3.4b C2).

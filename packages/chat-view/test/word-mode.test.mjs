@@ -6,27 +6,26 @@ import {
   candidatesFor,
   takeCandidate,
   endsWordAt,
-  phraseFor,
+  greyOf,
+  shouldAskPhrase,
+  correctedText,
   takePhrase,
   takeNextWord,
   phraseKeyAction,
 } from '../dist/word-mode.js';
 
-test('phraseFor gives the phrase when it is present, has no prefix, its before is the text and the caret is at the end', () => {
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the ', 8), 'build first');
+test('greyOf gives the rest of the live phrase after the typed text, and nothing for no phrase or a caret not at the end', () => {
+  const phrase = { requestId: 1, typed: 'fix th', text: 'e build first', words: [], done: false, correction: null };
+  assert.equal(greyOf(phrase, 'fix th', 6), 'e build first');
+  assert.equal(greyOf(null, 'fix th', 6), '');
+  assert.equal(greyOf(phrase, 'fix th', 2), '');
 });
 
-test('phraseFor gives nothing for a null completion, an empty or absent phrase, a prefix, a before that differs, or a caret not at the end', () => {
-  assert.equal(phraseFor(null, 'fix the ', 8), '');
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [] }, 'fix the ', 8), '');
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: '' }, 'fix the ', 8), '');
-  assert.equal(phraseFor({ before: 'fix the ', prefix: 'b', candidates: [], phrase: 'build first' }, 'fix the ', 8), '');
-  assert.equal(phraseFor({ before: 'fix ', candidates: [], phrase: 'build first' }, 'fix the ', 8), '');
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the ', 3), '');
-});
-
-test('phraseFor shows a phrase of one letter as well (no threshold in the chat)', () => {
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'x' }, 'fix the ', 8), 'x');
+test('shouldAskPhrase asks at the first letters and after a word ended by a blank, and correctedText swaps a typo before one blank', () => {
+  assert.equal(shouldAskPhrase(null, 'f', 1), true);
+  assert.equal(shouldAskPhrase(null, '', 0), false);
+  assert.equal(correctedText('fix teh ', { from: 'teh', to: 'the' }), 'fix the ');
+  assert.equal(correctedText('fix teh', { from: 'teh', to: 'the' }), null);
 });
 
 test('takePhrase puts the phrase after the text and the caret at the end of the field', () => {
@@ -112,10 +111,7 @@ test('phraseKeyAction: Tab with Ctrl, Alt or Meta held gives null', () => {
   assert.equal(phraseKeyAction(key('Tab', { metaKey: true }), true, false), null);
 });
 
-test('phraseFor gives the rest of the phrase once the text holds its first characters after the before', () => {
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the build', 13), ' first');
-});
-
-test('phraseFor gives nothing when the text after the before is not the start of the phrase', () => {
-  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the xyz', 12), '');
+test('greyOf gives nothing when the typed text is not the start of the phrase', () => {
+  const phrase = { requestId: 1, typed: 'fix the ', text: 'build first', words: [], done: false, correction: null };
+  assert.equal(greyOf(phrase, 'fix the xyz', 11), '');
 });

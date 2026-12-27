@@ -29,7 +29,7 @@ const field = (v) => v.$('textarea');
 const popupOpen = (v) => v.$('.slash-popup').classList.contains('open');
 const listed = (v) => v.$$('.slash-popup-item .cmd-name').map(e => e.textContent);
 const prompts = (v) => v.host.traffic.filter(t => t.direction === 'send' && t.message.method === 'session/prompt');
-const completes = (v) => v.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete');
+const completes = (v) => v.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete' && !('typed' in t.message.params));
 
 /** Puts `value` in the field with the caret at `caret`, as a person's typing does: the native setter, the caret, then an input event. */
 async function typeAt(v, value, caret) {

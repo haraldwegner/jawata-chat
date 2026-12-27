@@ -6,6 +6,9 @@ import type { Disposable } from './view.js';
 /** What a listener of the agents' updates is. */
 export type UpdateListener = (update: SessionNotification) => void;
 
+/** What a listener of the agents' extension notifications is: the method and its params. */
+export type ExtensionListener = (method: string, params: unknown) => void;
+
 /** What answers an agent's request for a decision. */
 export type PermissionHandler = (request: RequestPermissionRequest) => Promise<RequestPermissionResponse>;
 
@@ -15,6 +18,7 @@ export type PermissionHandler = (request: RequestPermissionRequest) => Promise<R
  */
 export class AgentUpdates {
   private readonly line = new Emitter<{ update: [SessionNotification] }>();
+  private readonly extensions = new Emitter<{ extension: [string, unknown] }>();
   private asker?: PermissionHandler;
 
   /** @param log where updates and failed listeners are noted */
@@ -27,6 +31,24 @@ export class AgentUpdates {
     };
     this.line.on('update', guarded);
     return { dispose: () => { this.line.off('update', guarded); } };
+  }
+
+  /**
+   * Hear every extension notification (a method outside the standard protocol, such as the grey words of a phrase)
+   * from now on; dispose the result to stop. A failing listener is logged, the others still hear it.
+   */
+  onExtension(listener: ExtensionListener): Disposable {
+    const guarded = (method: string, params: unknown) => {
+      try { listener(method, params); } catch (e) { this.log?.log(`a listener of agent extensions failed: ${e}`); }
+    };
+    this.extensions.on('extension', guarded);
+    return { dispose: () => { this.extensions.off('extension', guarded); } };
+  }
+
+  /** An agent sent an extension notification: its method and its params, as they came. */
+  publishExtension(method: string, params: unknown): void {
+    this.log?.log(`heard an extension notification ${method}`);
+    this.extensions.emit('extension', method, params);
   }
 
   /** An agent sent this. */
@@ -50,5 +72,6 @@ export class AgentUpdates {
   dispose(): void {
     this.asker = undefined;
     this.line.removeAllListeners();
+    this.extensions.removeAllListeners();
   }
 }

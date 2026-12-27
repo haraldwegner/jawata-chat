@@ -512,6 +512,8 @@ export interface ViewState {
   brains: BrainChoice[] | null;
   /** The engine's candidates for the last word the page asked about; null until one is asked. */
   completion: { before: string; prefix?: string; candidates: string[]; phrase?: string } | null;
+  /** The grey text of the input as it has arrived for the newest request; null until a request starts. */
+  phrase: { requestId: number; typed: string; text: string; words: number; done: boolean; correction: { from: string; to: string } | null } | null;
   /** The stored brain and model of each seat, for the next hire. A card shows what its hire was started with, not this. */
   seatChoices: Record<string, { brain: string; model: string }>;
   /** The sentence last said about a stored choice, or empty. */
@@ -542,7 +544,7 @@ export interface ViewState {
 const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
 
 export function initialViewState(): ViewState {
-  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, completion: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
+  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, completion: null, phrase: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
 }
 
 /**
@@ -854,7 +856,7 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
     case 'loadSessionEnd':
       return { ...withTurnEnded(state), loading: false };
     case 'clearChat':
-      return { ...state, entries: [], plan: null, processing: false, attachments: [], queued: [], side: null, consult: null, ...noAgents(), draft: '', draftResets: state.draftResets + 1 };
+      return { ...state, entries: [], plan: null, processing: false, attachments: [], queued: [], side: null, consult: null, ...noAgents(), draft: '', draftResets: state.draftResets + 1, phrase: null };
     case 'draft':
       return { ...state, draft: message.text };
     case 'inputHistory':
@@ -871,6 +873,22 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
       return { ...state, brains: message.brains };
     case 'completion':
       return { ...state, completion: { before: message.before, ...(message.prefix === undefined ? {} : { prefix: message.prefix }), candidates: message.candidates, ...(message.phrase === undefined ? {} : { phrase: message.phrase }) } };
+    case 'phraseStart':
+      return { ...state, phrase: { requestId: message.requestId, typed: message.typed, text: '', words: 0, done: false, correction: null } };
+    case 'phraseWord': {
+      const p = state.phrase;
+      if (p === null || p.requestId !== message.requestId || message.index !== p.words) {
+        return state;
+      }
+      return { ...state, phrase: { ...p, text: p.text + message.word, words: p.words + 1, done: message.last } };
+    }
+    case 'phraseCorrection': {
+      const p = state.phrase;
+      if (p === null || p.requestId !== message.requestId) {
+        return state;
+      }
+      return { ...state, phrase: { ...p, correction: { from: message.from, to: message.to } } };
+    }
     case 'seatChoice':
       return {
         ...state,

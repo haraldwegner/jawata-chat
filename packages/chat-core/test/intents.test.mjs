@@ -394,6 +394,14 @@ test('completeWords: with no active session nothing is posted to the page and no
   } finally { c.dispose(); }
 });
 
+test('completePhrase: with no active session nothing is posted to the page', async () => {
+  const c = opened('R1');
+  try {
+    await c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
+    assert.deepEqual(c.port.toView.map(m => m.type), [], 'the page is told nothing');
+  } finally { c.dispose(); }
+});
+
 test('every intent of the union was delivered by a test above', () => {
   const missing = VIEW_INTENT_TYPES.filter(t => !delivered.has(t));
   assert.deepEqual(missing, [], `no test delivers: ${missing.join(', ')}`);

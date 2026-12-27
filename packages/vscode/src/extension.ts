@@ -202,7 +202,9 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
     };
   })();
   const marksFollowing = followMarks(projectSource, marksView, folder => { plansFolderNow = folder; recordWatcher.follow(folder); plansPaths.follow(folder); });
-  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths, ...registerCriticComments(), ...registerCommentCompletion((before, prefix) => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completeWords(id, before, prefix); }), ...registerWorkspacesView());
+  // the comment fields number their own requests and ask with `stream: false`, so the engine answers the whole phrase in the reply
+  let commentPhraseRequests = 0;
+  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths, ...registerCriticComments(), ...registerCommentCompletion((before, prefix) => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completeWords(id, before, prefix); }, typed => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completePhrase(id, { typed, requestId: ++commentPhraseRequests, stream: false }); }), ...registerWorkspacesView());
 
   // the title bar's refresh and import actions (src/host/titleBarCommands.ts) over these deps; the context key follows the refresh state
   const titleBarDeps: TitleBarDeps = {

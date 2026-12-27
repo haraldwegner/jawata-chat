@@ -1,6 +1,6 @@
-// 3.4b B2: the rest of a phrase the engine sent is drawn as grey text after the caret, and the Right arrow at the end of the text takes it.
-// The page tests post the core's `completion` message themselves: they stand in for the engine.
-// STAND-IN-NOTE the page tests post the core's completion message themselves; the request path to a stand-in engine process started by the test is tested in packages/chat-core/test/complete-words.test.mjs (3.4b B1)
+// 28i 3.7r words C: the grey text after the caret is the live phrase the core sends word by word. The page tests post the
+// core's phraseStart, phraseWord and phraseCorrection messages themselves: they stand in for the engine.
+// The request path to a stand-in engine process is tested in packages/chat-core/test/phrase-words.test.mjs.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, closeDom, viewOn } from './dom.mjs';
@@ -23,7 +23,7 @@ async function ready(v, list = COMMANDS) {
 }
 
 const field = (v) => v.$('textarea');
-const completes = (v) => v.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete');
+const completes = (v) => v.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete' && 'typed' in t.message.params);
 const ghost = (v) => v.$('.phrase-ghost');
 const ghostPhrase = (v) => v.$('.phrase-ghost-phrase')?.textContent ?? null;
 
@@ -39,18 +39,6 @@ async function typeAt(v, value, caret) {
   await v.settle(() => true);
 }
 
-/** The caret moved without a change of the text: a select and a key-up, as the page sees a person's arrow. */
-async function moveCaret(v, pos) {
-  const el = field(v);
-  const win = el.ownerDocument.defaultView;
-  await act(async () => {
-    el.setSelectionRange(pos, pos);
-    el.dispatchEvent(new win.Event('select', { bubbles: true }));
-    el.dispatchEvent(new win.KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true }));
-  });
-  await v.settle(() => true);
-}
-
 /** A keydown on the field, as a person's key: returns whether the page prevented its default. */
 async function keyDown(v, key, init = {}) {
   const el = field(v);
@@ -61,136 +49,157 @@ async function keyDown(v, key, init = {}) {
   return event.defaultPrevented;
 }
 
-/** The core's answer to a word request: the completion message, posted as the core would post it (phrase optional). */
-async function answer(v, before, candidates, phrase) {
+/** The core's phraseStart: a new grey phrase for the text typed. */
+async function phraseStart(v, requestId, typed) {
+  await act(async () => { v.port.post({ type: 'phraseStart', requestId, typed }); });
+  await v.settle(() => true);
+}
+
+/** The core's phraseWord: one grey word of the phrase, at its index. */
+async function phraseWord(v, requestId, index, word, last = false) {
+  await act(async () => { v.port.post({ type: 'phraseWord', requestId, index, word, last }); });
+  await v.settle(() => true);
+}
+
+/** The core's phraseCorrection: the engine corrected a typo of the text typed. */
+async function phraseCorrection(v, requestId, from, to) {
+  await act(async () => { v.port.post({ type: 'phraseCorrection', requestId, from, to }); });
+  await v.settle(() => true);
+}
+
+/** The core's completion answer (the candidate list), posted as the core would post it. */
+async function answer(v, before, candidates) {
   await act(async () => {
-    v.port.post({ type: 'completion', before, candidates, ...(phrase === undefined ? {} : { phrase }) });
+    v.port.post({ type: 'completion', before, candidates });
   });
   await v.settle(() => true);
 }
 
-test('(1) with the caret at the end of `fix the ` and a phrase, the page draws the phrase as grey text', async () => {
+test('(f) an empty field draws no grey and asks nothing; typing the first letter asks once, and the letters after a started phrase ask nothing more', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghostPhrase(v), 'build first', 'the phrase is not drawn after the caret');
+    await typeAt(v, '', 0);
+    assert.equal(ghost(v), null, 'grey text in the empty field');
+    assert.equal(completes(v).length, 0, 'a request for the empty field');
+    await typeAt(v, 'f', 1);
+    assert.equal(completes(v).length, 1, 'the first letter did not ask once');
+    await phraseStart(v, 1, 'f');
+    await phraseWord(v, 1, 0, 'ix');
+    await typeAt(v, 'fi', 2);
+    assert.equal(completes(v).length, 1, 'a letter of the phrase asked again');
+    assert.equal(ghostPhrase(v), 'x', 'the grey text did not shrink to the rest of the phrase');
   } finally { v.dispose(); }
 });
 
-test('(2) with the caret moved to position 3, the same phrase is not drawn', async () => {
+test('(g) each arriving word is drawn after the text, in order', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await moveCaret(v, 3);
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghost(v), null, 'a phrase is drawn with the caret not at the end');
+    await typeAt(v, 'fix th', 6);
+    await phraseStart(v, 1, 'fix th');
+    await phraseWord(v, 1, 0, 'e');
+    assert.equal(ghostPhrase(v), 'e', 'the first word is not drawn');
+    await phraseWord(v, 1, 1, ' build', true);
+    assert.equal(ghostPhrase(v), 'e build', 'the next word is not drawn after the first');
   } finally { v.dispose(); }
 });
 
-test('(3) after a letter is typed nothing is drawn, and after the letter is deleted again nothing is drawn until a new completion arrives', async () => {
+test('(h) typing the grey letters shrinks the grey text and asks nothing; a diverging letter hides it and asks nothing; a blank after a diverging word asks the whole text', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghostPhrase(v), 'build first');
-    await typeAt(v, 'fix the b', 9);
-    assert.equal(ghost(v), null, 'a phrase is drawn after a letter was typed');
-    await typeAt(v, 'fix the ', 8);
-    assert.equal(ghost(v), null, 'the phrase came back after the letter was deleted');
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghostPhrase(v), 'build first', 'a new completion with the same text did not show the phrase');
-  } finally { v.dispose(); }
-});
-
-test('(4) Right at the end with the phrase shown takes it: the field holds text + phrase, the caret at its end, the default prevented, and no request is sent after it', async () => {
-  const v = await viewOn('R1');
-  try {
-    await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'build first');
+    await typeAt(v, 'fix th', 6);
+    await phraseStart(v, 1, 'fix th');
+    await phraseWord(v, 1, 0, 'e');
+    await phraseWord(v, 1, 1, ' build', true);
     const before = completes(v).length;
-    const prevented = await keyDown(v, 'ArrowRight');
-    assert.equal(field(v).value, 'fix the build first', 'Right did not take the phrase into the field');
-    assert.equal(field(v).selectionStart, 'fix the build first'.length, 'the caret is not at the end of the field');
-    assert.equal(prevented, true, 'the default of Right was not prevented');
-    assert.equal(completes(v).length, before, 'a request was sent after the phrase was taken');
+    await typeAt(v, 'fix the', 7);
+    assert.equal(ghostPhrase(v), ' build', 'the grey text did not shrink');
+    assert.equal(completes(v).length, before, 'a grey letter asked');
+    await typeAt(v, 'fix tho', 7);
+    assert.equal(ghost(v), null, 'a diverging letter still draws grey text');
+    assert.equal(completes(v).length, before, 'a diverging letter inside a word asked');
+    await typeAt(v, 'fix tho ', 8);
+    const last = completes(v).at(-1);
+    assert.equal(completes(v).length, before + 1, 'the blank after the diverging word did not ask once');
+    assert.equal(last.message.params.typed, 'fix tho ', 'the request did not carry the whole text');
   } finally { v.dispose(); }
 });
 
-test('(5) Right with a completion that has no phrase leaves the text unchanged and the default not prevented', async () => {
+test('(i) Tab takes the next grey word and Shift+Tab takes all the grey text; both prevent the default', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', []);
-    const prevented = await keyDown(v, 'ArrowRight');
-    assert.equal(field(v).value, 'fix the ', 'Right changed the text with no phrase shown');
-    assert.equal(prevented, false, 'Right with no phrase shown had its default prevented');
+    await typeAt(v, 'fix th', 6);
+    await phraseStart(v, 1, 'fix th');
+    await phraseWord(v, 1, 0, 'e');
+    await phraseWord(v, 1, 1, ' build', true);
+    const tabbed = await keyDown(v, 'Tab');
+    assert.equal(field(v).value, 'fix the', 'Tab did not take the next word');
+    assert.equal(tabbed, true, 'Tab did not prevent its default');
   } finally { v.dispose(); }
+  const w = await viewOn('R1');
+  try {
+    await ready(w);
+    await typeAt(w, 'fix th', 6);
+    await phraseStart(w, 1, 'fix th');
+    await phraseWord(w, 1, 0, 'e');
+    await phraseWord(w, 1, 1, ' build', true);
+    const shifted = await keyDown(w, 'Tab', { shiftKey: true });
+    assert.equal(field(w).value, 'fix the build', 'Shift+Tab did not take all the grey text');
+    assert.equal(shifted, true, 'Shift+Tab did not prevent its default');
+  } finally { w.dispose(); }
 });
 
-test('(6) after Esc the phrase is not drawn and Right then takes nothing', async () => {
+test('(j) Escape hides the grey text, and it comes back when a new phraseStart arrives', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghostPhrase(v), 'build first');
+    await typeAt(v, 'fix th', 6);
+    await phraseStart(v, 1, 'fix th');
+    await phraseWord(v, 1, 0, 'e');
+    assert.equal(ghostPhrase(v), 'e');
     await keyDown(v, 'Escape');
-    assert.equal(ghost(v), null, 'the phrase is still drawn after Esc');
-    await keyDown(v, 'ArrowRight');
-    assert.equal(field(v).value, 'fix the ', 'Right took the phrase after Esc');
+    assert.equal(ghost(v), null, 'Escape did not hide the grey text');
+    await phraseStart(v, 2, 'fix th');
+    await phraseWord(v, 2, 0, 'e');
+    assert.equal(ghostPhrase(v), 'e', 'a new phrase did not bring the grey text back');
   } finally { v.dispose(); }
 });
 
-test('(7) after a keydown of another key the phrase is not drawn, even with the caret placed at the end again', async () => {
+test('(k) a correction replaces the typo once, and Backspace as the very next key puts the typed text back; a key in between forgets it', async () => {
+  const v = await viewOn('R1');
+  try {
+    await ready(v);
+    await typeAt(v, 'fix teh ', 8);
+    await phraseStart(v, 1, 'fix teh ');
+    await phraseWord(v, 1, 0, 'build', true);
+    await phraseCorrection(v, 1, 'teh', 'the');
+    assert.equal(field(v).value, 'fix the ', 'the correction did not replace the typo');
+    const restored = await keyDown(v, 'Backspace');
+    assert.equal(field(v).value, 'fix teh ', 'Backspace did not put the typed text back');
+    assert.equal(restored, true, 'Backspace did not prevent its default');
+  } finally { v.dispose(); }
+  const w = await viewOn('R1');
+  try {
+    await ready(w);
+    await typeAt(w, 'fix teh ', 8);
+    await phraseStart(w, 1, 'fix teh ');
+    await phraseWord(w, 1, 0, 'build', true);
+    await phraseCorrection(w, 1, 'teh', 'the');
+    await keyDown(w, 'a');
+    const after = await keyDown(w, 'Backspace');
+    assert.equal(after, false, 'Backspace after another key restored the typed text');
+  } finally { w.dispose(); }
+});
+
+test('(l) a click on a candidate row takes the word and the phrase is not drawn for the old text', async () => {
   const v = await viewOn('R1');
   try {
     await ready(v);
     await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'build first');
-    assert.equal(ghostPhrase(v), 'build first');
-    await keyDown(v, 'ArrowLeft');
-    await moveCaret(v, 8);
-    assert.equal(ghost(v), null, 'the phrase is still drawn after ArrowLeft');
-    await keyDown(v, 'ArrowRight');
-    assert.equal(field(v).value, 'fix the ', 'Right took the phrase after another key');
-  } finally { v.dispose(); }
-});
-
-test('(8) a completion with a prefix and a phrase draws nothing', async () => {
-  const v = await viewOn('R1');
-  try {
-    await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await act(async () => {
-      v.port.post({ type: 'completion', before: 'fix the ', prefix: 'b', candidates: [], phrase: 'build first' });
-    });
-    await v.settle(() => true);
-    assert.equal(ghost(v), null, 'a phrase with a prefix is drawn');
-  } finally { v.dispose(); }
-});
-
-test('(9) a phrase of one letter is drawn: there is no threshold in the chat', async () => {
-  const v = await viewOn('R1');
-  try {
-    await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', [], 'x');
-    assert.equal(ghostPhrase(v), 'x', 'a one-letter phrase is not drawn');
-  } finally { v.dispose(); }
-});
-
-test('(10) a click on a candidate row takes the word and the phrase is not drawn for the old text', async () => {
-  const v = await viewOn('R1');
-  try {
-    await ready(v);
-    await typeAt(v, 'fix the ', 8);
-    await answer(v, 'fix the ', ['build'], 'build first');
+    await answer(v, 'fix the ', ['build']);
     assert.ok(v.$$('.slash-popup-item').some(e => e.querySelector('.cmd-name').textContent === 'build'), 'the row build is not listed');
     await v.click(v.$$('.slash-popup-item').find(e => e.querySelector('.cmd-name').textContent === 'build'));
     assert.equal(field(v).value, 'fix the build ', 'the click did not take the word into the field');

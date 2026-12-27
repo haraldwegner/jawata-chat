@@ -44,6 +44,17 @@ function recordingAsk(answer) {
   return { ask, calls };
 }
 
+// A phrase ask that records the typed text it gets and answers with the given value (or rejects when given an Error).
+function recordingPhraseAsk(answer) {
+  const calls = [];
+  const askPhrase = async (typed) => {
+    calls.push(typed);
+    if (answer instanceof Error) { throw answer; }
+    return answer;
+  };
+  return { askPhrase, calls };
+}
+
 describe('the typed word', () => {
   it('typedWordBefore gives the word directly before the caret, and empty after a space', () => {
     assert.equal(mod.typedWordBefore('fix the bu', 10), 'bu');
@@ -63,11 +74,45 @@ describe('the completion ask', () => {
 });
 
 describe('the phrase ask', () => {
-  it('phraseAsk is null with the caret mid-text or a word being typed, and carries the whole text at the end after a space', () => {
+  it('(a) phraseAsk asks for the typed text at the end of a text with a letter in it, from the first letters on', () => {
+    assert.deepEqual(mod.phraseAsk('fix th', 6), { typed: 'fix th' });
+    assert.deepEqual(mod.phraseAsk('fix the ', 8), { typed: 'fix the ' });
+  });
+
+  it('(a) phraseAsk is null for an empty text, for a blank text, and with the offset not at the end of the text', () => {
+    assert.equal(mod.phraseAsk('', 0), null);
+    assert.equal(mod.phraseAsk('   ', 3), null);
     assert.equal(mod.phraseAsk('fix the bu', 4), null);
-    assert.equal(mod.phraseAsk('fix the bu', 10), null);
-    assert.equal(mod.phraseAsk('fix the ', 4), null);
-    assert.deepEqual(mod.phraseAsk('fix the ', 8), { before: 'fix the ' });
+  });
+
+  it('(c) phraseOf gives the phrase of an answer when it is text', () => {
+    assert.equal(mod.phraseOf({ candidates: [], phrase: 'so that it builds', done: true }), 'so that it builds');
+  });
+
+  it('(c) phraseOf gives an empty string for an answer without phrase, with a phrase that is not text, with an empty phrase, and for null or undefined', () => {
+    assert.equal(mod.phraseOf({ candidates: [] }), '');
+    assert.equal(mod.phraseOf({ candidates: [], phrase: 42 }), '');
+    assert.equal(mod.phraseOf({ candidates: [], phrase: '' }), '');
+    assert.equal(mod.phraseOf(null), '');
+    assert.equal(mod.phraseOf(undefined), '');
+  });
+
+  it('(d) phraseAt calls askPhrase once with the typed text and answers the phrase of its answer', async () => {
+    const { askPhrase, calls } = recordingPhraseAsk({ candidates: [], phrase: 'so that it builds', done: true });
+    assert.equal(await mod.phraseAt('fix the ', 8, askPhrase), 'so that it builds');
+    assert.deepEqual(calls, ['fix the ']);
+  });
+
+  it('(d) phraseAt answers an empty string without calling askPhrase when there is no phrase ask', async () => {
+    const { askPhrase, calls } = recordingPhraseAsk({ candidates: [], phrase: 'x' });
+    assert.equal(await mod.phraseAt('   ', 3, askPhrase), '');
+    assert.equal(await mod.phraseAt('fix the bu', 4, askPhrase), '');
+    assert.equal(calls.length, 0);
+  });
+
+  it('(d) phraseAt answers an empty string when askPhrase rejects', async () => {
+    const { askPhrase } = recordingPhraseAsk(new Error('engine down'));
+    assert.equal(await mod.phraseAt('fix th', 6, askPhrase), '');
   });
 });
 
@@ -95,27 +140,15 @@ describe('the candidates', () => {
   });
 });
 
-describe('the phrase', () => {
-  it('phraseAt gives the phrase when the caret is at the end after a space', async () => {
-    const { ask, calls } = recordingAsk({ candidates: [], phrase: 'so that it builds' });
-    assert.equal(await mod.phraseAt('fix the ', 8, ask), 'so that it builds');
-    assert.equal(calls.length, 1);
+describe('the sources of the comment completion', () => {
+  it('(e) the provider checks for a cancelled request, so a request answered after a newer key does not draw', () => {
+    const provider = fs.readFileSync(path.join(pkgRoot, 'src', 'host', 'commentCompletionProvider.ts'), 'utf8');
+    assert.match(provider, /isCancellationRequested/);
   });
 
-  it('phraseAt gives an empty string when ask rejects', async () => {
-    const { ask } = recordingAsk(new Error('engine down'));
-    assert.equal(await mod.phraseAt('fix the ', 8, ask), '');
-  });
-
-  it('phraseAt does not call ask when the caret is mid-text', async () => {
-    const { ask, calls } = recordingAsk({ candidates: [], phrase: 'x' });
-    assert.equal(await mod.phraseAt('fix the bu', 4, ask), '');
-    assert.equal(await mod.phraseAt('fix the ', 4, ask), '');
-    assert.equal(calls.length, 0);
-  });
-
-  it('phraseAt gives an empty string when the answered phrase is not text', async () => {
-    const { ask } = recordingAsk({ candidates: [], phrase: 42 });
-    assert.equal(await mod.phraseAt('fix the ', 8, ask), '');
+  it('(e) the wiring in extension.ts asks the phrase with stream false through completePhrase', () => {
+    const extension = fs.readFileSync(path.join(pkgRoot, 'src', 'extension.ts'), 'utf8');
+    assert.match(extension, /stream: false/);
+    assert.match(extension, /completePhrase\(/);
   });
 });

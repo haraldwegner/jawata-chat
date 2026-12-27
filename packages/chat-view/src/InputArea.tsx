@@ -5,7 +5,7 @@ import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 import { replaceToken, wordAtCaret } from './slash-word.js';
-import { candidatesFor, endsWordAt, phraseFor, phraseKeyAction, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
+import { candidatesFor, correctedText, endsWordAt, greyOf, phraseKeyAction, shouldAskPhrase, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -82,8 +82,14 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const [slashClosed, setSlashClosed] = useState(false);
   /** Esc closed the word candidates: they stay closed until a word is asked for again (3.4a B2b). */
   const [wordClosed, setWordClosed] = useState(false);
-  /** A key or a change of the text closed the phrase; it stays closed until a new completion arrives (3.4b C3). */
-  const [phraseClosed, setPhraseClosed] = useState(false);
+  /** Only Escape hides the grey text; it comes back when the core sends a new phrase (a changed requestId, 28i 3.7r words C). */
+  const [greyClosed, setGreyClosed] = useState(false);
+  /** The text last asked for as a phrase: the same text is never asked twice. */
+  const lastPhraseAsk = useRef<string | null>(null);
+  /** The requestId of the phrase whose correction was applied: each correction is applied once. */
+  const correctedFor = useRef<number | null>(null);
+  /** The text before a correction was applied, so that Backspace as the very next key puts it back. */
+  const restore = useRef<{ original: string; corrected: string } | null>(null);
   /** The text before the caret that the last word request asked for: a letter typed after it never asks again. */
   const lastAsked = useRef<string | null>(null);
   /** The / button opened the list: it shows the commands whatever the field holds, and typing into the field closes it. */
@@ -115,8 +121,23 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     setRecalled(-1);
     setText('');
   }, [state.draftResets]);
-  // a new completion (a new object) shows its phrase again (3.4b C3)
-  useEffect(() => { setPhraseClosed(false); }, [state.completion]);
+  // a new phrase (a changed requestId) shows its grey text again; only Escape hides it (28i 3.7r words C)
+  useEffect(() => { setGreyClosed(false); }, [state.phrase?.requestId]);
+  /**
+   * A typo correction the core sent for the phrase is applied to the field once, when the field still holds the text the phrase
+   * was asked for. The typed text is remembered, so that Backspace as the very next key puts it back (28i 3.7r words C).
+   */
+  useEffect(() => {
+    const phrase = state.phrase;
+    if (!phrase || phrase.correction === null || phrase.requestId === correctedFor.current || text !== phrase.typed) { return; }
+    correctedFor.current = phrase.requestId;
+    const corrected = correctedText(phrase.typed, phrase.correction);
+    if (corrected === null) { return; }
+    touched.current = true;
+    caretAt.current = corrected.length;
+    restore.current = { original: phrase.typed, corrected };
+    setText(corrected);
+  }, [state.phrase]);
   // the core keeps what is typed, a moment after the person stops, so a reloaded page has it back
   useEffect(() => {
     if (!touched.current) { return; }
@@ -158,8 +179,8 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   // the word candidates for the word at the caret: none while the slash list owns the word, or Esc closed them (3.4a B2b)
   const wordRows = disabled || wordClosed || slashOpen || slashWord.token.startsWith('/') ? [] : candidatesFor(state.completion, text, caret);
   useEscape(wordRows.length > 0, () => setWordClosed(true));
-  // the rest of the phrase the engine sent, drawn after the caret at the end of the text (3.4b C1)
-  const phrase = disabled || phraseClosed ? '' : phraseFor(state.completion, text, caret);
+  // the grey rest of the live phrase, drawn after the caret at the end of the text (28i 3.7r words C)
+  const phrase = disabled || greyClosed ? '' : greyOf(state.phrase, text, caret);
 
   const openSide = (question?: string) => {
     send({ type: 'openSide', ...(question ? { text: question } : {}) });
@@ -277,6 +298,18 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
    * usual meaning there. Every other key closes the grey text first.
    */
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Backspace as the very next key after a correction puts the typed text back, with the caret at its end, and hides the grey text
+    // (28i 3.7r words C); any other key forgets the remembered correction.
+    const remembered = restore.current;
+    restore.current = null;
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && remembered !== null && text === remembered.corrected) {
+      e.preventDefault();
+      touched.current = true;
+      caretAt.current = remembered.original.length;
+      setText(remembered.original);
+      setGreyClosed(true);
+      return;
+    }
     // Tab takes the next word of the grey phrase and Shift+Tab the whole of it, at the end of the text with no selection (3.4b C2, amended
     // 2026-12-27); no request follows either. A Tab that a word or slash list owns is not here: phraseKeyAction gives null for it.
     const phraseAction = phraseKeyAction(e, phrase !== '', wordRows.length > 0 || filtered.length > 0);
@@ -289,19 +322,17 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
           touched.current = true;
           caretAt.current = next.caret;
           setText(next.text);
-          setPhraseClosed(true);
         } else {
           const next = takeNextWord(text, phrase);
           touched.current = true;
           caretAt.current = next.caret;
           setText(next.text);
-          setPhraseClosed(false);
         }
         return;
       }
     }
-    // every other key closes the phrase, modifier keys included (3.4b C3)
-    setPhraseClosed(true);
+    // Escape hides the grey text and leaves the lists their own Escape (28i 3.7r words C)
+    if (e.key === 'Escape' && phrase !== '') { setGreyClosed(true); }
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       askFromTheField(); // the editor's own binding only opens the panel: it cannot read this field
@@ -458,9 +489,14 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1); setPhraseClosed(true);
-            // a word ended by a blank asks for its candidates, once: a letter never asks (3.4a B2b)
+          onChange={e => { touched.current = true; setRecalled(-1); restore.current = null;
+            // the live phrase is asked for the first letters, and again after a diverging word ends in a blank; asked once per text
             const caretNow = e.target.selectionStart;
+            if (!disabled && shouldAskPhrase(state.phrase, e.target.value, caretNow) && e.target.value !== lastPhraseAsk.current) {
+              lastPhraseAsk.current = e.target.value;
+              send({ type: 'completePhrase', typed: e.target.value });
+            }
+            // a word ended by a blank asks for its candidates, once: a letter never asks (3.4a B2b)
             if (!disabled && endsWordAt(text, e.target.value, caretNow) && e.target.value.slice(0, caretNow) !== lastAsked.current) { askWord(e.target.value.slice(0, caretNow)); }
             setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
           onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}

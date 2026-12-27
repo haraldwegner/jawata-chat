@@ -89,6 +89,12 @@ export class ChatController {
   private readonly updateListener: UpdateListener;
   private readonly hearing: Disposable;
   private readonly asking: Disposable;
+  /** Hears the engine's extension notifications: the grey words and corrections of a phrase. */
+  private readonly phraseHearing: Disposable;
+  /** The number of the newest grey-text request sent; a notification of any other request is dropped. */
+  private phraseRequest = 0;
+  /** The newest request for which a word was heard, so the reply's whole phrase is not told as well. */
+  private phraseWordsHeardFor?: number;
   /** Proposals shown to the person and not yet answered, by request. */
   private readonly unanswered = new Map<string, { resolve: (answer: RequestPermissionResponse) => void; optionIds: string[] }>();
   private proposals = 0;
@@ -110,6 +116,7 @@ export class ChatController {
     this.historyRead = this.readInputHistory();
     this.updateListener = (update) => this.handleSessionUpdate(update);
     this.hearing = this.updates.onUpdate(this.updateListener);
+    this.phraseHearing = this.updates.onExtension((method, params) => this.handleExtension(method, params));
     this.asking = this.updates.onPermissionRequest(request => this.askPermission(request));
 
     this.listen('active-session-changed', (sessionId) => {
@@ -342,6 +349,26 @@ export class ChatController {
         });
         return;
       }
+      // The grey text: phraseStart first, then the engine's words. The reply's phrase is posted as one phraseWord only when the
+      // reply has no `done: true` (an engine that does not stream), the request is still the newest, and no word was heard for it.
+      case 'completePhrase': {
+        const id = this.sessions.getActiveSessionId();
+        if (!id) { return; }
+        const requestId = ++this.phraseRequest;
+        this.post({ type: 'phraseStart', requestId, typed: intent.typed });
+        const context = this.conversationContext();
+        let answer: { phrase?: string; done?: boolean };
+        try {
+          answer = await this.sessions.completePhrase(id, { typed: intent.typed, requestId, ...(context === undefined ? {} : { context }) });
+        } catch (e) {
+          this.host.log.logError('Failed to complete the phrase', e);
+          return;
+        }
+        if (answer.done !== true && answer.phrase !== undefined && this.phraseRequest === requestId && this.phraseWordsHeardFor !== requestId) {
+          this.post({ type: 'phraseWord', requestId, index: 0, word: answer.phrase, last: true });
+        }
+        return;
+      }
       case 'chooseBrain':
         await this.changeActive('change the brain', async id => {
           const answer = await this.sessions.chooseBrain(id, intent.planId, intent.brain, intent.model);
@@ -496,10 +523,48 @@ export class ChatController {
     }
   }
 
+  /**
+   * Passes on a grey word or a correction of the newest request as the page's message. A notification of any other request,
+   * or one whose fields are not of the agreed types, is dropped. The method may come with or without its leading underscore.
+   */
+  private handleExtension(method: string, params: unknown): void {
+    const name = method.replace(/^_/, '');
+    const p = params as Record<string, unknown> | null | undefined;
+    if (!p || p.requestId !== this.phraseRequest) { return; }
+    if (name === 'jawata/complete/word') {
+      if (typeof p.index !== 'number' || typeof p.word !== 'string' || typeof p.last !== 'boolean') { return; }
+      this.phraseWordsHeardFor = this.phraseRequest;
+      this.post({ type: 'phraseWord', requestId: this.phraseRequest, index: p.index, word: p.word, last: p.last });
+    } else if (name === 'jawata/complete/correction') {
+      if (typeof p.from !== 'string' || typeof p.to !== 'string') { return; }
+      this.post({ type: 'phraseCorrection', requestId: this.phraseRequest, from: p.from, to: p.to });
+    }
+  }
+
+  /**
+   * The conversation's context for a grey-text request: the text of his last message and of the agent's last answer.
+   * A field is left out when there is none; undefined when neither is there.
+   */
+  private conversationContext(): { user?: string; agent?: string } | undefined {
+    let user: string | undefined;
+    let agent: string | undefined;
+    for (let i = this.view.entries.length - 1; i >= 0 && (user === undefined || agent === undefined); i--) {
+      const entry = this.view.entries[i];
+      if (entry.kind === 'turn' && agent === undefined) {
+        agent = entry.turn.parts.map(part => (part.kind === 'text' ? part.text : '')).join('') || undefined;
+      } else if (entry.kind === 'user' && user === undefined) {
+        user = entry.text || undefined;
+      }
+    }
+    if (user === undefined && agent === undefined) { return undefined; }
+    return { ...(user === undefined ? {} : { user }), ...(agent === undefined ? {} : { agent }) };
+  }
+
   dispose(): void {
     if (this.teamTimer) { clearInterval(this.teamTimer); this.teamTimer = undefined; }
     this.turnListeners.clear();
     this.hearing.dispose();
+    this.phraseHearing.dispose();
     this.asking.dispose();
     this.withdrawProposals();
     this.unsubscribe.splice(0).forEach(stop => stop());

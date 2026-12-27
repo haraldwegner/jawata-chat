@@ -45,6 +45,19 @@ export function debugLaunchOf(setting: ServerSetting | undefined, engine?: Engin
   return { ...launch, args: launch.args.map(arg => (arg === LSP_FLAG ? DAP_FLAG : arg)) };
 }
 
+/** The one argument that makes the launcher carry the C++ language server's messages instead of a Java client's. */
+const CPP_FLAG = '--lsp-cpp';
+
+/**
+ * What to run for the C++ language server: the same launcher, engine and environment as the Java language server, with the C++ flag where the
+ * language flag was. A setting the Java language server would refuse is refused in the same words.
+ */
+export function cppLaunchOf(setting: ServerSetting | undefined, engine?: EngineAnswer): Launch {
+  const launch = launchOf(setting, engine);
+  if (!launch.ok) { return launch; }
+  return { ...launch, args: launch.args.map(arg => (arg === LSP_FLAG ? CPP_FLAG : arg)) };
+}
+
 /** An installed extension as the rival notice needs it: its identifier, the name the person sees, and the identifiers it depends on. */
 export interface InstalledExtension {
   readonly id: string;

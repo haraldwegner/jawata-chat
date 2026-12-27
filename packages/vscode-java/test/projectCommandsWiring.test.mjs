@@ -16,9 +16,15 @@ test('javaCommandsHost.ts exports engineCall, registerJavaCommands uses it, and 
 
 test('projectCommandsHost.ts uses engineCall, runProjectCommand, pasteAndFix, unclaimed, the explorer paste, onDidCreateFiles and asWorkspaceEdit', () => {
   const host = sourceOf('src/projectCommandsHost.ts');
-  for (const name of ['engineCall', 'runProjectCommand', 'pasteAndFix', 'registerEach', 'filesExplorer.paste', 'onDidCreateFiles', 'asWorkspaceEdit']) {
+  for (const name of ['engineCall', 'runProjectCommand', 'pasteAndFix', 'registerEach', 'core.paste', 'onDidCreateFiles', 'asWorkspaceEdit']) {
     assert.ok(host.includes(name), `projectCommandsHost.ts must use ${name}`);
   }
+});
+
+test('projectCommandsHost.ts pastes through core.paste and never through filesExplorer.paste, which Theia does not register', () => {
+  const host = sourceOf('src/projectCommandsHost.ts');
+  assert.doesNotMatch(host, /filesExplorer\.paste/, 'Theia has no command filesExplorer.paste; the paste must use core.paste');
+  assert.match(host, /executeCommand\('core\.paste'\)/);
 });
 
 test('extension.ts imports registerProjectCommands from the host and calls it after registerJavaCommands and before the start', () => {

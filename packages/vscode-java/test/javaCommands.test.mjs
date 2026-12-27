@@ -33,10 +33,15 @@ test('java.project.build makes one compile_workspace call with clean true', asyn
   assert.deepEqual(d.calls, [['execute', 'compile_workspace', { clean: true }]]);
 });
 
-test('java.project.import.command passes the picked folder as projectPath in one load_project call', async () => {
+test('java.project.import.command adds the picked folder in one project call with action add and projectPath', async () => {
   const d = door();
   await runJavaCommand('java.project.import.command', d);
-  assert.deepEqual(d.calls, [['execute', 'load_project', { projectPath: '/picked/folder' }]]);
+  assert.deepEqual(d.calls, [['execute', 'project', { action: 'add', projectPath: '/picked/folder' }]]);
+});
+
+test('no java command runs load_project, and the import command runs the project tool', () => {
+  assert.equal(JAVA_COMMANDS.some(c => c.tool === 'load_project'), false);
+  assert.equal(JAVA_COMMANDS.find(c => c.id === 'java.project.import.command').tool, 'project');
 });
 
 test('cancelling the folder pick makes no engine call and answers undefined', async () => {

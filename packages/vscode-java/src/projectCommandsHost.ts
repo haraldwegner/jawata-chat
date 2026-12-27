@@ -1,6 +1,6 @@
 /**
  * The editor's side of the project commands and the Java paste: builds the two doors (the engine call, the open folder, the
- * person's picks, the messages, the explorer's paste and the workspace edit) and registers each id that no other extension has
+ * person's picks, the messages, Theia's core.paste, whose navigator handler pastes into the explorer's selected folder, and the workspace edit) and registers each id that no other extension has
  * registered. The one new module of the two that touches the editor beside javaCommandsHost.ts.
  */
 import * as vscode from 'vscode';
@@ -26,7 +26,8 @@ function pickOptions(what: 'library' | 'sources' | 'folder'): vscode.OpenDialogO
 }
 
 /**
- * The file uris the editor's own paste created: collected from the file-creation events while the paste runs.
+ * The file uris Theia's core.paste created (its navigator handler pastes the copied files into the explorer's selected folder):
+ * collected from the file-creation events while the paste runs.
  * @returns the uris as strings, file uris built from the paths the events named
  */
 async function pasteCreatedFiles(): Promise<string[]> {
@@ -37,7 +38,7 @@ async function pasteCreatedFiles(): Promise<string[]> {
     }
   });
   try {
-    await vscode.commands.executeCommand('filesExplorer.paste');
+    await vscode.commands.executeCommand('core.paste');
   } finally {
     listener.dispose();
   }

@@ -21,7 +21,7 @@ export interface JavaCommand {
  */
 export const JAVA_COMMANDS: readonly JavaCommand[] = [
     { id: 'java.projectConfiguration.update', tool: 'refresh_workspace', args: {} },
-    { id: 'java.project.import.command', tool: 'load_project', args: {} },
+    { id: 'java.project.import.command', tool: 'project', args: { action: 'add' } },
     { id: 'java.workspace.compile', tool: 'compile_workspace', args: { clean: false } },
     { id: 'java.project.build', tool: 'compile_workspace', args: { clean: true } },
     { id: 'java.clean.workspace', tool: 'refresh_workspace', args: {} },
@@ -38,8 +38,8 @@ export interface JavaDoor {
 }
 
 /**
- * Runs one Java command through the door. The import command makes one load_project call with the picked folder, and a
- * cancelled pick makes no call. The clean command refreshes the workspace first and restarts the client only after the
+ * Runs one Java command through the door. The import command makes one project call with action add and the picked folder
+ * as projectPath, which keeps the projects already loaded; a cancelled pick makes no call. The clean command refreshes the workspace first and restarts the client only after the
  * refresh answers; a refresh that rejects leaves the client as it was and rejects to the caller. An id that is not one of
  * the five rejects with "unknown java command <id>" and makes no engine call.
  * @param id the editor command id
@@ -56,7 +56,7 @@ export async function runJavaCommand(id: string, door: JavaDoor): Promise<unknow
         if (folder === undefined) {
             return undefined;
         }
-        return door.execute(command.tool, { projectPath: folder });
+        return door.execute(command.tool, { ...command.args, projectPath: folder });
     }
     const answer = await door.execute(command.tool, command.args);
     if (id === 'java.clean.workspace') {

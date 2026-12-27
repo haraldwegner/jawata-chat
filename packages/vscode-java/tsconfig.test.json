@@ -14,6 +14,8 @@
     "src/refactorPrompt.ts",
     "src/maven.ts",
     "src/createProject.ts",
+    "src/javaCommands.ts",
+    "src/runtimes.ts",
     "src/extension.ts"
   ]
 }

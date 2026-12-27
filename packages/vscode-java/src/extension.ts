@@ -8,6 +8,7 @@ import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
 import { MavenView } from './mavenView';
 import { createJavaProject } from './createProjectCommand';
+import { registerJavaCommands } from './javaCommandsHost';
 import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
@@ -211,6 +212,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       void (windowFolders().length === 0 ? forgetWindow() : lookAfterStudio(log, true));
     }),
   );
+  await registerJavaCommands(context, () => client, async () => { await stop(); await start(context); }, channel ?? (channel = vscode.window.createOutputChannel(NAME)));
   await start(context);
   return {
     request: (method, params) => (client ? client.sendRequest<unknown>(method, params) : Promise.reject(new Error('the jawata language server is not running'))),

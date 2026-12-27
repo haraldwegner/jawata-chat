@@ -83,6 +83,30 @@
       {
         "command": "jawataJava.profile",
         "title": "jawata Java: Profile the Running Program"
+      },
+      {
+        "command": "java.projectConfiguration.update",
+        "title": "jawata Java: Update Project Configuration"
+      },
+      {
+        "command": "java.project.import.command",
+        "title": "jawata Java: Import Java Projects into Workspace"
+      },
+      {
+        "command": "java.workspace.compile",
+        "title": "jawata Java: Compile Workspace"
+      },
+      {
+        "command": "java.project.build",
+        "title": "jawata Java: Rebuild Projects"
+      },
+      {
+        "command": "java.clean.workspace",
+        "title": "jawata Java: Clean the Java Workspace"
+      },
+      {
+        "command": "java.runtimes.add",
+        "title": "jawata Java: Add a Java Runtime"
       }
     ],
     "configuration": {
@@ -145,9 +169,49 @@
             "redhat.java"
           ],
           "description": "Identifiers of other extensions that run a Java language server of their own. If one of them is installed, jawata Java says so, because the editor would then run two Java servers over the same files, and offers to uninstall it together with the extensions that need it."
+        },
+        "jawata.formatter.profile": {
+          "type": "string",
+          "default": "",
+          "description": "The path of an Eclipse formatter profile file (the XML export Red Hat's java.format.settings.url names), absolute or relative to the workspace folder. The engine formats with the first profile in it. Empty means the engine's built-in formatting. A path that does not exist is refused by the engine with a message naming the path."
+        },
+        "jawata.annotation.processing": {
+          "type": "boolean",
+          "default": false,
+          "description": "true makes the engine's compilation run the annotation processors found on a project's classpath and compile the sources they generate; false leaves it off."
+        },
+        "jawataJava.runtimes": {
+          "type": "array",
+          "scope": "machine",
+          "default": [],
+          "description": "The Java runtimes (JDK homes) the person added with the command \"jawata Java: Add a Java Runtime\". Each has a name such as JavaSE-21 and the folder of the JDK; at most one is the default.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name of the runtime, such as JavaSE-21"
+              },
+              "path": {
+                "type": "string",
+                "description": "The folder of the JDK"
+              },
+              "default": {
+                "type": "boolean",
+                "description": "True for the one runtime that is the default"
+              }
+            },
+            "required": ["name", "path"]
+          }
         }
       }
     },
+    "snippets": [
+      {
+        "language": "java",
+        "path": "./snippets/java.json"
+      }
+    ],
     "views": {
       "explorer": [
         {

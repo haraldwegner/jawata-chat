@@ -423,6 +423,21 @@
         "command": "jawataChat.askSide",
         "key": "ctrl+alt+s",
         "mac": "cmd+alt+s"
+      },
+      {
+        "command": "editor.action.inlineSuggest.acceptNextWord",
+        "key": "tab",
+        "when": "commentEditorFocused && inlineSuggestionVisible && !suggestWidgetVisible"
+      },
+      {
+        "command": "editor.action.inlineSuggest.commit",
+        "key": "shift+tab",
+        "when": "commentEditorFocused && inlineSuggestionVisible"
+      },
+      {
+        "command": "cursorWordEndRight",
+        "key": "ctrl+right",
+        "when": "commentEditorFocused && inlineSuggestionVisible"
       }
     ],
     "configuration": {

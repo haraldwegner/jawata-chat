@@ -5,7 +5,7 @@ import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 import { replaceToken, wordAtCaret } from './slash-word.js';
-import { candidatesFor, endsWordAt, phraseFor, takeCandidate, takePhrase, typedBeforeCaret } from './word-mode.js';
+import { candidatesFor, endsWordAt, phraseFor, phraseKeyAction, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -271,17 +271,32 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     askWord(next.text.slice(0, next.caret));
   };
 
+  /**
+   * The key handler of the field. While grey text shows at the end of the text, Tab takes its next word and Shift+Tab the whole of
+   * it (amended 2026-12-27): Ctrl+Right and the Right arrow no longer take it. A Tab that the word or slash list owns keeps its
+   * usual meaning there. Every other key closes the grey text first.
+   */
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Right at the end of the text with the phrase shown takes it (3.4b C2); no request follows
-    if (phrase !== '' && e.key === 'ArrowRight' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    // Tab takes the next word of the grey phrase and Shift+Tab the whole of it, at the end of the text with no selection (3.4b C2, amended
+    // 2026-12-27); no request follows either. A Tab that a word or slash list owns is not here: phraseKeyAction gives null for it.
+    const phraseAction = phraseKeyAction(e, phrase !== '', wordRows.length > 0 || filtered.length > 0);
+    if (phraseAction !== null) {
       const el = e.currentTarget;
       if (el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length) {
         e.preventDefault();
-        const next = takePhrase(text, phrase);
-        touched.current = true;
-        caretAt.current = next.caret;
-        setText(next.text);
-        setPhraseClosed(true);
+        if (phraseAction === 'whole') {
+          const next = takePhrase(text, phrase);
+          touched.current = true;
+          caretAt.current = next.caret;
+          setText(next.text);
+          setPhraseClosed(true);
+        } else {
+          const next = takeNextWord(text, phrase);
+          touched.current = true;
+          caretAt.current = next.caret;
+          setText(next.text);
+          setPhraseClosed(false);
+        }
         return;
       }
     }

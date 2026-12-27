@@ -8,6 +8,8 @@ import {
   endsWordAt,
   phraseFor,
   takePhrase,
+  takeNextWord,
+  phraseKeyAction,
 } from '../dist/word-mode.js';
 
 test('phraseFor gives the phrase when it is present, has no prefix, its before is the text and the caret is at the end', () => {
@@ -65,4 +67,55 @@ test('candidatesFor narrows the answer only when it was asked for the same place
   assert.deepEqual(candidatesFor(completion, 'fix ', 4), ['test', 'text', 'that']);
   assert.deepEqual(candidatesFor({ before: 'fi ', candidates: ['test'] }, 'fix te', 6), []);
   assert.deepEqual(candidatesFor(null, 'fix te', 6), []);
+});
+
+const key = (name, extra = {}) => ({ key: name, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, ...extra });
+
+test('takeNextWord puts the next word of the phrase after the text, with no trailing blank', () => {
+  assert.deepEqual(takeNextWord('fix the ', 'build first'), { text: 'fix the build', caret: 13 });
+});
+
+test('takeNextWord keeps the blank that starts the next word, and puts the caret at the end', () => {
+  assert.deepEqual(takeNextWord('fix the build', ' first'), { text: 'fix the build first', caret: 19 });
+});
+
+test('takeNextWord gives the whole phrase when it is one blank and one word', () => {
+  assert.deepEqual(takeNextWord('fix', ' build'), { text: 'fix build', caret: 9 });
+});
+
+test('phraseKeyAction: Tab takes the next word when grey text shows and no list is open', () => {
+  assert.equal(phraseKeyAction(key('Tab'), true, false), 'next-word');
+});
+
+test('phraseKeyAction: Shift+Tab takes the whole grey text, with or without a list open', () => {
+  assert.equal(phraseKeyAction(key('Tab', { shiftKey: true }), true, false), 'whole');
+  assert.equal(phraseKeyAction(key('Tab', { shiftKey: true }), true, true), 'whole');
+});
+
+test('phraseKeyAction: Tab with a list open gives null, so the list takes its candidate', () => {
+  assert.equal(phraseKeyAction(key('Tab'), true, true), null);
+});
+
+test('phraseKeyAction: Tab and Shift+Tab with no grey text shown give null, the usual meaning', () => {
+  assert.equal(phraseKeyAction(key('Tab'), false, false), null);
+  assert.equal(phraseKeyAction(key('Tab', { shiftKey: true }), false, false), null);
+});
+
+test('phraseKeyAction: ArrowRight and Ctrl+ArrowRight with grey text shown give null, the cursor moves', () => {
+  assert.equal(phraseKeyAction(key('ArrowRight'), true, false), null);
+  assert.equal(phraseKeyAction(key('ArrowRight', { ctrlKey: true }), true, false), null);
+});
+
+test('phraseKeyAction: Tab with Ctrl, Alt or Meta held gives null', () => {
+  assert.equal(phraseKeyAction(key('Tab', { ctrlKey: true }), true, false), null);
+  assert.equal(phraseKeyAction(key('Tab', { altKey: true }), true, false), null);
+  assert.equal(phraseKeyAction(key('Tab', { metaKey: true }), true, false), null);
+});
+
+test('phraseFor gives the rest of the phrase once the text holds its first characters after the before', () => {
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the build', 13), ' first');
+});
+
+test('phraseFor gives nothing when the text after the before is not the start of the phrase', () => {
+  assert.equal(phraseFor({ before: 'fix the ', candidates: [], phrase: 'build first' }, 'fix the xyz', 12), '');
 });

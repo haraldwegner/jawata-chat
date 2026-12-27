@@ -60,12 +60,48 @@ export function phraseFor(
   caret: number,
 ): string {
   if (completion === null || !completion.phrase || completion.prefix !== undefined) return '';
-  if (completion.before !== text || caret !== text.length) return '';
-  return completion.phrase;
+  if (caret !== text.length || !text.startsWith(completion.before)) return '';
+  const typed = text.slice(completion.before.length);
+  if (!completion.phrase.startsWith(typed)) return '';
+  return completion.phrase.slice(typed.length);
 }
 
 // The field with the phrase taken into it and the caret at its end (3.4b C2).
 export function takePhrase(text: string, phrase: string): { text: string; caret: number } {
   const next = text + phrase;
   return { text: next, caret: next.length };
+}
+
+/**
+ * The next word of a phrase is put after the text: the leading blanks of the phrase and its next run of non-blank characters,
+ * so the blank that separates the words is kept with the word after it. The caret goes to the end.
+ *
+ * @param text the field text before the take
+ * @param phrase the grey phrase still to take
+ * @returns the new text and the caret after it
+ */
+export function takeNextWord(text: string, phrase: string): { text: string; caret: number } {
+  const word = /^\s*\S+/.exec(phrase)?.[0] ?? '';
+  const next = text + word;
+  return { text: next, caret: next.length };
+}
+
+/**
+ * What a key does while grey text shows. Tab takes the next word, Shift+Tab the whole grey text; Tab while the word candidate
+ * list or the slash list is open belongs to that list, and every other key, or Tab with Ctrl, Alt or Meta held, keeps its
+ * usual meaning (null). With no grey text shown every key keeps its usual meaning.
+ *
+ * @param event the key with its modifier keys
+ * @param phraseShown whether grey text shows
+ * @param listOpen whether the word candidate list or the slash list is open
+ * @returns 'next-word', 'whole', or null for the usual meaning of the key
+ */
+export function phraseKeyAction(
+  event: { key: string; shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean },
+  phraseShown: boolean,
+  listOpen: boolean,
+): 'next-word' | 'whole' | null {
+  if (!phraseShown || event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return null;
+  if (event.shiftKey) return 'whole';
+  return listOpen ? null : 'next-word';
 }

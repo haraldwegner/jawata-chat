@@ -87,3 +87,32 @@ describe('verdict', () => {
     assert.equal(mod.verdict({ count: 0, median: null, slowest5: null, max: null }, 200), 'no-figure');
   });
 });
+
+describe('typedText', () => {
+  it('answers the text unchanged when the slash is off', () => {
+    assert.equal(mod.typedText('fix the failing build ', false), 'fix the failing build ');
+  });
+  it('answers the text with a leading slash when the slash is on', () => {
+    assert.equal(mod.typedText('fix the failing build ', true), '/fix the failing build ');
+  });
+  it('answers a text that already starts with a slash unchanged, with the slash on', () => {
+    assert.equal(mod.typedText('/fix', true), '/fix');
+  });
+});
+
+describe('labelAllowed', () => {
+  it('allows model-on and model-off with the slash off and on', () => {
+    for (const slash of [false, true]) {
+      assert.equal(mod.labelAllowed('model-on', slash), true);
+      assert.equal(mod.labelAllowed('model-off', slash), true);
+    }
+  });
+  it('allows model-asked-nothing only with the slash on', () => {
+    assert.equal(mod.labelAllowed('model-asked-nothing', false), false);
+    assert.equal(mod.labelAllowed('model-asked-nothing', true), true);
+  });
+  it('refuses the empty label and an unknown label, with the slash on', () => {
+    assert.equal(mod.labelAllowed('', true), false);
+    assert.equal(mod.labelAllowed('model-maybe', true), false);
+  });
+});

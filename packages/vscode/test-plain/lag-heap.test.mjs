@@ -81,3 +81,26 @@ describe('the window test wiring', () => {
     assert.ok(header.includes('JAWATA_Z16_ENGINE_HEAP'));
   });
 });
+
+describe('the window test wiring of the slash baseline', () => {
+  it('names JAWATA_Z16_LAG_SLASH in the window test', () => {
+    assert.ok(windowTest.includes('JAWATA_Z16_LAG_SLASH'));
+  });
+
+  it('types the text through typedText with the slash flag', () => {
+    assert.ok(windowTest.includes("typedText(process.env.JAWATA_Z16_TEXT ?? 'fix the failing build and run the tests again after that ', slash)"));
+  });
+
+  it('checks the label with labelAllowed and the slash flag', () => {
+    assert.ok(windowTest.includes('labelAllowed(label, slash)'));
+  });
+
+  it('writes the leading slash flag into the run figures', () => {
+    assert.ok(windowTest.includes('leadingSlash: slash'));
+  });
+
+  it('names JAWATA_Z16_LAG_SLASH in its first six lines', () => {
+    const header = windowTest.split('\n').slice(0, 6).join('\n');
+    assert.ok(header.includes('JAWATA_Z16_LAG_SLASH'));
+  });
+});

@@ -1,4 +1,5 @@
 // JAWATA_Z16_ENGINE_HEAP sets the heap of the resident engine this test starts: default 768m, such as 3g.
+// JAWATA_Z16_LAG_SLASH=1 types the same text with a leading / so the chat asks the engine for nothing (the baseline of the lag figures); the label is then model-asked-nothing.
 import * as assert from 'assert';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
@@ -8,7 +9,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Devtools } from './devtools';
-import { Keystroke, Outcome, Shown, Summary, engineHeapArgument, phraseOutcomes, summarize, verdict } from './lag-figures';
+import { Keystroke, Outcome, Shown, Summary, engineHeapArgument, labelAllowed, phraseOutcomes, summarize, typedText, verdict } from './lag-figures';
 
 /** Wait for a number of milliseconds. */
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
@@ -108,13 +109,14 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
     const out = process.env.JAWATA_Z16_LAG_OUT;
     if (!out) { this.skip(); }
     const label = process.env.JAWATA_Z16_LABEL ?? '';
-    assert.ok(label === 'model-on' || label === 'model-off', `JAWATA_Z16_LABEL is model-on or model-off, got '${label}'`);
+    const slash = process.env.JAWATA_Z16_LAG_SLASH === '1';
+    assert.ok(labelAllowed(label, slash), `JAWATA_Z16_LABEL is model-on or model-off, or model-asked-nothing with JAWATA_Z16_LAG_SLASH=1, got '${label}'`);
     const engineJar = process.env.JAWATA_ENGINE_JAR;
     assert.ok(engineJar, 'JAWATA_ENGINE_JAR names the engine jar');
     const port = Number(process.env.JAWATA_Z16_PORT ?? 9333);
     const spacing = Number(process.env.JAWATA_Z16_SPACING ?? 200);
     const warmup = Number(process.env.JAWATA_Z16_WARMUP_MS ?? 20000);
-    const text = process.env.JAWATA_Z16_TEXT ?? 'fix the failing build and run the tests again after that ';
+    const text = typedText(process.env.JAWATA_Z16_TEXT ?? 'fix the failing build and run the tests again after that ', slash);
     const engineArgs: string[] = JSON.parse(process.env.JAWATA_Z16_ENGINE_ARGS ?? '[]');
     const engineEnv: Record<string, string> = JSON.parse(process.env.JAWATA_Z16_ENGINE_ENV ?? '{}');
 
@@ -237,6 +239,7 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
       const longTasks = marks.long.map(l => round1(l.duration));
       const result = {
         label,
+        leadingSlash: slash,
         engineArgs,
         keySpacingMs: spacing,
         text,

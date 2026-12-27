@@ -176,3 +176,123 @@ export function toolAnswer(rawText: string): Record<string, any> {
     return failed;
   }
 }
+
+/**
+ * The verdict of the rise check: it passes when no step is below 0, no step is above the words received for it (at least 1), and the last count is at least 2.
+ * @param changes the grey count after each change, oldest first, with the time of the change
+ * @param arrivals the times the page received a phraseWord message
+ */
+export function riseVerdict(changes: { at: number; count: number }[], arrivals: number[]): { pass: boolean; value: string } {
+  let previousCount = 0;
+  let previousAt: number | undefined;
+  let most = 0;
+  let pass = changes.length > 0;
+  const counts: number[] = [];
+  for (const change of changes) {
+    counts.push(change.count);
+    const step = change.count - previousCount;
+    const after = previousAt === undefined ? -Infinity : previousAt;
+    const received = arrivals.filter((t) => t > after && t <= change.at).length;
+    if (step < 0 || step > Math.max(1, received)) {
+      pass = false;
+    }
+    most = Math.max(most, step);
+    previousCount = change.count;
+    previousAt = change.at;
+  }
+  const last = changes.length > 0 ? changes[changes.length - 1].count : 0;
+  if (last < 2) {
+    pass = false;
+  }
+  return {
+    pass,
+    value: `changes ${changes.length}, most words in one drawn frame ${most}, words received ${arrivals.length}, counts ${counts.join(',')}`,
+  };
+}
+
+/**
+ * The one-line summary of the wire events since a time: `wire(<n> messages): ` and one item per event, or `wire(0 messages)` for none.
+ * @param events the phrase messages the page received, in order
+ * @param since the time the wire summary counts from
+ */
+export function wireSummary(events: { type: 'phraseStart' | 'phraseWord' | 'phraseCorrection'; at: number; requestId: number; index?: number }[], since: number): string {
+  if (events.length === 0) {
+    return 'wire(0 messages)';
+  }
+  const parts = events.map((e) => {
+    const ms = Math.round(e.at - since);
+    if (e.type === 'phraseStart') {
+      return `start r${e.requestId} +${ms}`;
+    }
+    if (e.type === 'phraseWord') {
+      return `word#${e.index} r${e.requestId} +${ms}`;
+    }
+    return `correction r${e.requestId} +${ms}`;
+  });
+  return `wire(${events.length} messages): ${parts.join(', ')}`;
+}
+
+/**
+ * The expression the page evaluates once to install the capture of the phrase messages (`window.__w6wire`) and of the grey word count at every change (`window.__w6grey`).
+ */
+export function wireInstallScript(): string {
+  const lines = [
+    '(function () {',
+    '  if (window.__w6wire) { return "installed"; }',
+    '  window.__w6wire = [];',
+    '  window.__w6grey = [];',
+    '  var kinds = { phraseStart: true, phraseWord: true, phraseCorrection: true };',
+    '  window.addEventListener("message", function (event) {',
+    '    var data = event && event.data;',
+    '    if (!data || !kinds[data.type]) { return; }',
+    '    window.__w6wire.push({ type: data.type, at: Date.now(), requestId: data.requestId, index: data.index });',
+    '  });',
+    '  var lastCount = 0;',
+    '  function greyCount() {',
+    '    var ghost = document.querySelector(".phrase-ghost-phrase");',
+    '    var text = ghost ? (ghost.textContent || "") : "";',
+    '    var runs = text.match(/\\S+/g);',
+    '    return runs ? runs.length : 0;',
+    '  }',
+    '  function check() {',
+    '    var count = greyCount();',
+    '    if (count !== lastCount) {',
+    '      lastCount = count;',
+    '      window.__w6grey.push({ at: Date.now(), count: count });',
+    '    }',
+    '  }',
+    '  var wrap = document.querySelector(".input-editor-wrap");',
+    '  if (wrap) {',
+    '    new MutationObserver(check).observe(wrap, { subtree: true, childList: true, characterData: true });',
+    '  }',
+    '  return "installed";',
+    '})()',
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * The line saying how long after the space the field changed, or that it did not change within the wait.
+ * @param spaceAt the time of the space
+ * @param changedAt the time the field changed, or undefined when it did not within the wait
+ */
+export function afterCorrectionDelay(spaceAt: number, changedAt: number | undefined): string {
+  if (changedAt === undefined) {
+    return 'no correction within the wait';
+  }
+  return `correction applied ${Math.round(changedAt - spaceAt)} ms after the space`;
+}
+
+/**
+ * The grey changes of the rise check, counted from the last key: a first element at the last key whose count is the count of
+ * the last change before it (0 when there is none), then the changes at or after the last key, in their order. The count
+ * before the last key is the baseline, so a count that was already drawn is not judged as a jump from 0.
+ * @param all the grey changes, oldest first, each with its time and the grey word count after it
+ * @param lastKeyAt the time of the last key of the step
+ */
+export function riseChangesAt(all: { at: number; count: number }[], lastKeyAt: number): { at: number; count: number }[] {
+  const before = all.filter((c) => c.at < lastKeyAt);
+  const baseline = before.length > 0 ? before[before.length - 1].count : 0;
+  const after = all.filter((c) => c.at >= lastKeyAt);
+  return [{ at: lastKeyAt, count: baseline }, ...after];
+}

@@ -247,3 +247,99 @@ describe('projectLoaded', () => {
     assert.equal(mod.projectLoaded({ success: false }), false);
   });
 });
+
+describe('riseVerdict', () => {
+  it('passes for counts 1,2,3,4 with one word received before each change', () => {
+    const changes = [{ at: 500, count: 1 }, { at: 1000, count: 2 }, { at: 1500, count: 3 }, { at: 2000, count: 4 }];
+    const arrivals = [400, 900, 1400, 1900];
+    assert.equal(mod.riseVerdict(changes, arrivals).pass, true);
+  });
+  it('passes for counts 1,5,9,10 with 4, 4 and 1 words received between the changes, and reports 4 as the most in one frame', () => {
+    const changes = [{ at: 500, count: 1 }, { at: 1000, count: 5 }, { at: 1500, count: 9 }, { at: 2000, count: 10 }];
+    const arrivals = [400, 600, 700, 800, 900, 1100, 1200, 1300, 1400, 1800];
+    const verdict = mod.riseVerdict(changes, arrivals);
+    assert.equal(verdict.pass, true);
+    assert.match(verdict.value, /most words in one drawn frame 4\b/);
+  });
+  it('fails for counts 1,5 with only one word received between the two changes (an unexplained jump)', () => {
+    const changes = [{ at: 500, count: 1 }, { at: 1000, count: 5 }];
+    const arrivals = [400, 900];
+    assert.equal(mod.riseVerdict(changes, arrivals).pass, false);
+  });
+  it('fails for counts 3,2 (a fall)', () => {
+    const changes = [{ at: 500, count: 3 }, { at: 1000, count: 2 }];
+    const arrivals = [400, 600, 700, 800, 900];
+    assert.equal(mod.riseVerdict(changes, arrivals).pass, false);
+  });
+  it('fails for a single change to count 1 (the last count is below 2)', () => {
+    assert.equal(mod.riseVerdict([{ at: 500, count: 1 }], [400]).pass, false);
+  });
+  it('writes the value text in the exact format for counts 1,2,3,4', () => {
+    const changes = [{ at: 500, count: 1 }, { at: 1000, count: 2 }, { at: 1500, count: 3 }, { at: 2000, count: 4 }];
+    const arrivals = [400, 900, 1400, 1900];
+    assert.equal(mod.riseVerdict(changes, arrivals).value,
+      'changes 4, most words in one drawn frame 1, words received 4, counts 1,2,3,4');
+  });
+});
+
+describe('wireSummary', () => {
+  it('writes the exact text for a start, two words and a correction, counted from since', () => {
+    const events = [
+      { type: 'phraseStart', at: 1100, requestId: 3 },
+      { type: 'phraseWord', at: 1250.4, requestId: 3, index: 0 },
+      { type: 'phraseWord', at: 1400.6, requestId: 3, index: 1 },
+      { type: 'phraseCorrection', at: 1600, requestId: 3 },
+    ];
+    assert.equal(mod.wireSummary(events, 1000),
+      'wire(4 messages): start r3 +100, word#0 r3 +250, word#1 r3 +401, correction r3 +600');
+  });
+  it('writes exactly wire(0 messages) for an empty list', () => {
+    assert.equal(mod.wireSummary([], 1000), 'wire(0 messages)');
+  });
+});
+
+describe('wireInstallScript', () => {
+  it('answers text that parses as JavaScript', () => {
+    const text = mod.wireInstallScript();
+    assert.doesNotThrow(() => new Function(text));
+  });
+  it('mentions the three phrase message types, the ghost element and both window arrays', () => {
+    const text = mod.wireInstallScript();
+    for (const word of ['phraseStart', 'phraseWord', 'phraseCorrection', '.phrase-ghost-phrase', '__w6wire', '__w6grey']) {
+      assert.ok(text.includes(word), `the script mentions ${word}`);
+    }
+  });
+});
+
+describe('afterCorrectionDelay', () => {
+  it('writes the delay in ms when the field changed', () => {
+    assert.equal(mod.afterCorrectionDelay(1000, 1420.7), 'correction applied 421 ms after the space');
+  });
+  it('writes no correction within the wait when the field did not change', () => {
+    assert.equal(mod.afterCorrectionDelay(1000, undefined), 'no correction within the wait');
+  });
+});
+
+describe('riseChangesAt', () => {
+  it('answers a baseline of count 0 and the later changes unchanged when no change came before the last key', () => {
+    const all = [{ at: 600, count: 2 }, { at: 900, count: 3 }];
+    assert.deepEqual(mod.riseChangesAt(all, 500), [{ at: 500, count: 0 }, { at: 600, count: 2 }, { at: 900, count: 3 }]);
+  });
+  it('answers the count of the last change before the last key as the baseline, and leaves out the earlier changes', () => {
+    const all = [{ at: 100, count: 1 }, { at: 300, count: 2 }, { at: 600, count: 4 }];
+    assert.deepEqual(mod.riseChangesAt(all, 500), [{ at: 500, count: 2 }, { at: 600, count: 4 }]);
+  });
+  it('keeps a change exactly at the last key after the baseline', () => {
+    const all = [{ at: 200, count: 1 }, { at: 500, count: 3 }];
+    assert.deepEqual(mod.riseChangesAt(all, 500), [{ at: 500, count: 1 }, { at: 500, count: 3 }]);
+  });
+  it('answers just the baseline of count 0 for an empty list', () => {
+    assert.deepEqual(mod.riseChangesAt([], 500), [{ at: 500, count: 0 }]);
+  });
+  it('gives riseVerdict a pass when the baseline is used, and a fail for the unconverted list', () => {
+    const all = [{ at: 100, count: 3 }, { at: 600, count: 4 }];
+    const arrivals = [150, 200, 250, 550];
+    assert.equal(mod.riseVerdict(mod.riseChangesAt(all, 500), arrivals).pass, true);
+    assert.equal(mod.riseVerdict(all, [550]).pass, false);
+  });
+});

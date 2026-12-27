@@ -96,3 +96,25 @@ export function verdict(summary: Summary, limitMs: number): 'within' | 'over' | 
 	}
 	return summary.slowest5 <= limitMs ? 'within' : 'over';
 }
+
+/**
+ * The text the window test types: with the slash on, a leading `/` so the chat asks the engine for nothing (the baseline of the
+ * lag figures); a text that already starts with `/` is typed unchanged, and with the slash off the text is typed unchanged.
+ */
+export function typedText(text: string, slash: boolean): string {
+	if (!slash || text.startsWith('/')) {
+		return text;
+	}
+	return `/${text}`;
+}
+
+/**
+ * Whether the window test accepts a run label: model-on and model-off always; model-asked-nothing (the slash baseline) only
+ * with the slash on; every other label, the empty one included, is refused.
+ */
+export function labelAllowed(label: string, slash: boolean): boolean {
+	if (label === 'model-on' || label === 'model-off') {
+		return true;
+	}
+	return label === 'model-asked-nothing' && slash;
+}

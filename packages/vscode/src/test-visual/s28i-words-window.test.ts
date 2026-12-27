@@ -11,8 +11,9 @@ import * as vscode from 'vscode';
 import { Devtools } from './devtools';
 import { engineHeapArgument } from './lag-figures';
 import {
-  checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, greyWordsRiseOneByOne, hisWordMessages,
-  projectLoaded, projectNameKept, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
+  afterCorrectionDelay, checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, hisWordMessages,
+  projectLoaded, projectNameKept, riseChangesAt, riseVerdict, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
+  wireInstallScript, wireSummary,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -82,6 +83,19 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       const focused = await evaluate(`document.activeElement && document.activeElement.tagName`);
       assert.strictEqual(focused, 'TEXTAREA', `the input field did not take the focus: the active element is ${focused}`);
 
+      // The wire and grey capture: one install in the page, read back by the helpers below.
+      await evaluate(wireInstallScript());
+      const readWire = async (): Promise<{ type: string; at: number; requestId: number; index?: number }[]> =>
+        JSON.parse(String(await evaluate(`JSON.stringify(window.__w6wire || [])`)));
+      const readGreyChanges = async (): Promise<{ at: number; count: number }[]> =>
+        JSON.parse(String(await evaluate(`JSON.stringify(window.__w6grey || [])`)));
+      /** One WIRE line of a check: the wire events at or after `from`, summarised since `since`. */
+      const wireLine = async (name: string, from: number, since: number) => {
+        const events = (await readWire()).filter((e) => e.at >= from) as
+          { type: 'phraseStart' | 'phraseWord' | 'phraseCorrection'; at: number; requestId: number; index?: number }[];
+        fs.appendFileSync(checksFile!, `WIRE ${name} ${wireSummary(events, since)}\n`);
+      };
+
       // Trusted key events through the debugging port, to the chat's page.
       const sendKey = async (params: Record<string, unknown>) => {
         await dt.call('Input.dispatchKeyEvent', { type: 'keyDown', ...params }, page.sessionId);
@@ -119,6 +133,7 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
         `field \"${emptyField}\" grey \"${emptyGrey}\"`);
 
       // Step 1: type the first letters, wait for the grey words.
+      const step1FirstKey = Date.now();
       const lastKeyAt1 = await typeText('I would like');
       const grey1 = await waitForGrey('grey-appeared');
       if (!grey1) {
@@ -127,16 +142,19 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
         record('tab-one-word', false, noGreyValue());
         record('shift-tab-whole', false, noGreyValue());
       } else {
-        // Sample the grey word count every 500 ms for 3 s: the words must rise one word at a time.
-        const counts: number[] = [greyWordCount(grey1.text)];
-        for (let i = 0; i < 6; i++) {
-          await pause(500);
-          counts.push(greyWordCount(await readGrey()));
-        }
-        const laterCount = counts[counts.length - 1];
+        // Wait 3 s, then read the grey changes and the phrase words received since the last key of step 1.
+        await pause(3000);
+        // the count at the last key is the baseline of the rise; the words received are counted from the first key of the step
+        const changes: { at: number; count: number }[] = riseChangesAt(await readGreyChanges(), lastKeyAt1);
+        const arrivals: number[] = (await readWire())
+          .filter((w) => w.type === 'phraseWord' && w.at >= step1FirstKey)
+          .map((w) => w.at);
+        const laterCount = changes.length > 0 ? changes[changes.length - 1].count : 0;
         record('grey-appeared', true,
           `first grey word ${grey1.firstAt - lastKeyAt1} ms after the last key; ${greyWordCount(grey1.text)} grey words at once, ${laterCount} after 3 s`);
-        record('words-rise-one-by-one', greyWordsRiseOneByOne(counts), `counts ${counts.join(',')}`);
+        const verdict = riseVerdict(changes, arrivals);
+        record('words-rise-one-by-one', verdict.pass, verdict.value);
+        await wireLine('words-rise-one-by-one', step1FirstKey, lastKeyAt1);
 
         // Step 2: Tab once takes exactly the next word.
         const grey2 = await readGrey();
@@ -150,33 +168,47 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
 
         // Step 2b: a word other than the grey one: the grey text goes on from his new word.
         const greyBeforeOther = await readGrey();
-        await typeText(' zebra');
+        const zebraFirstKey = Date.now();
+        const zebraLastKey = await typeText(' zebra ');
         const greyAfterOther = await waitForGrey('different-word');
         record('different-word-continues',
           greyAfterOther !== undefined && differentWordContinues(greyBeforeOther, greyAfterOther.text),
           `grey before "${greyBeforeOther}" after "${greyAfterOther?.text ?? ''}"`);
 
+        await wireLine('different-word-continues', zebraFirstKey, zebraLastKey);
+
         // Step 2c: "teh" then a space becomes "the"; Backspace brings "teh" back.
-        await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
-        await pause(300);
-        await typeText(' teh');
+        const fieldBefore2c = await readField();
+        const tehFirstKey = Date.now();
+        await typeText('teh');
+        const beforeSpace = await readField();
         await sendKey({ key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ', unmodifiedText: ' ' });
-        await pause(500);
+        const spaceAt = Date.now();
+        let changedAt: number | undefined;
+        while (Date.now() - spaceAt < 15000) {
+          if ((await readField()) !== beforeSpace + ' ') { changedAt = Date.now(); break; }
+          await pause(100);
+        }
         const afterSpace = await readField();
         await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
         await pause(500);
         const afterBackspace = await readField();
+        const tehValue = `after space "${afterSpace}" after Backspace "${afterBackspace}"`;
         record('teh-the-backspace', typoCorrectedAndRestored('teh ', afterSpace.slice(-4), afterBackspace.slice(-4)),
-          `after space "${afterSpace}" after Backspace "${afterBackspace}"`);
+          `${tehValue} ${afterCorrectionDelay(spaceAt, changedAt)}`);
+        await wireLine('teh-the-backspace', tehFirstKey, spaceAt);
 
         // Step 2d: a project name one keystroke from a common word stays as typed.
         for (let i = 0; i < 4; i++) {
           await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
         }
-        await typeText('Forn');
-        await pause(500);
+        const afterDelete = await readField();
+        const deleteNote = afterDelete.trimEnd().endsWith(fieldBefore2c.trimEnd())
+          ? '' : ` (after the 4 Backspace the field was "${afterDelete}")`;
+        await typeText('Forn ');
+        await pause(3000);
         const projectField = await readField();
-        record('project-name-kept', projectNameKept('Forn', projectField.slice(-4)), `field "${projectField}"`);
+        record('project-name-kept', projectNameKept('Forn ', projectField.slice(-5)), `field "${projectField}"${deleteNote}`);
       }
 
       // Step 3: select all, type a new text, wait for the grey words, Shift+Tab takes the whole grey text.

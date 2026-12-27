@@ -10,6 +10,7 @@ import { MavenView } from './mavenView';
 import { createJavaProject } from './createProjectCommand';
 import { registerJavaCommands } from './javaCommandsHost';
 import { registerProjectCommands } from './projectCommandsHost';
+import { sendEngineSettingsOf, watchEngineSettings } from './engineSettingsHost';
 import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
@@ -138,6 +139,8 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   client = new LanguageClient('jawataJava', NAME, server, options);
   context.subscriptions.push({ dispose: () => { void client?.stop(); } });
   await client.start();
+  // the engine holds the editor's three settings only from this message, so it is sent after every start, restarts included
+  await sendEngineSettingsOf(client, log);
   log.appendLine('jawata Java language server connected.');
   void projects?.refresh().catch(e => log.appendLine(`Java Projects: ${String(e)}`));
 }
@@ -215,6 +218,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
   );
   await registerJavaCommands(context, () => client, async () => { await stop(); await start(context); }, channel ?? (channel = vscode.window.createOutputChannel(NAME)));
       await registerProjectCommands(context, () => client, channel ?? (channel = vscode.window.createOutputChannel(NAME)));
+  context.subscriptions.push(watchEngineSettings(() => client, channel ?? (channel = vscode.window.createOutputChannel(NAME))));
   await start(context);
   return {
     request: (method, params) => (client ? client.sendRequest<unknown>(method, params) : Promise.reject(new Error('the jawata language server is not running'))),

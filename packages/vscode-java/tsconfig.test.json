@@ -17,6 +17,7 @@
     "src/javaCommands.ts",
     "src/runtimes.ts",
     "src/projectCommands.ts",
+    "src/engineSettings.ts",
     "src/extension.ts"
   ]
 }

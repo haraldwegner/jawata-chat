@@ -100,6 +100,42 @@ export function hisWordMessages(word: string, minCount: number): string[] {
 }
 
 /**
+ * True when a `transcript_verify` answer found the message: success true and the found flag at `data.found`, the level the
+ * engine answers it on. An answer without a data object, or the flat shape {success: true, found: true}, is not found.
+ */
+export function transcriptArrived(answer: Record<string, any>): boolean {
+  return answer?.success === true && answer.data?.found === true;
+}
+
+/**
+ * Whether a `transcript_append` answer stored the message. It is ok when the answer is a success with data, the transcript is
+ * not disabled (enabled not false), and `data.appended` is stored, duplicate or completed. Otherwise it is not ok and `why`
+ * names the appended value, and the reason text when the engine gave one.
+ */
+export function transcriptAppended(answer: Record<string, any>): { ok: boolean; why: string } {
+  const data = answer?.data;
+  if (answer?.success !== true || !data || typeof data !== 'object') {
+    return { ok: false, why: 'the answer is not a success with a data object' };
+  }
+  if (data.enabled === false) {
+    return { ok: false, why: 'the transcript is not enabled (enabled false)' };
+  }
+  const appended = data.appended;
+  if (appended === 'stored' || appended === 'duplicate' || appended === 'completed') {
+    return { ok: true, why: String(appended) };
+  }
+  const reason = typeof data.reason === 'string' ? `, reason: ${data.reason}` : '';
+  return { ok: false, why: `appended ${String(appended)}${reason}` };
+}
+
+/**
+ * True when a `load_project` answer loaded the project: success true and `data.loaded` true. An error answer is not loaded.
+ */
+export function projectLoaded(answer: Record<string, any>): boolean {
+  return answer?.success === true && answer.data?.loaded === true;
+}
+
+/**
  * The files of a tiny Java project for the window test: one source file declaring a public class of the given name, under
  * `src/`, which is what the engine's `load_project` takes as a plain Java project. Paths are relative and hold no `..`.
  */

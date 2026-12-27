@@ -194,3 +194,56 @@ describe('tinyJavaProject', () => {
     }
   });
 });
+
+// The answer of the failed run, character for character: transcript_verify found the message at data.found.
+const VERBATIM_FOUND = '{"success":true,"data":{"quote":"Message 1: the is in this sentence.","checked":true,"found":true,"entry":{"id":"transcript:words-wi#1","type":"transcript","lane":"transcript","summary":"Message 1: the is in this sentence.","situation":"he said on 2026-12-27 17:52 UTC, turn 1 of session words-wi","session":"words-window-his","turn":1,"ts":"2026-12-27T17:52:29.834Z","who":"he"}}}';
+
+describe('transcriptArrived', () => {
+  it('is true for the verbatim answer of the failed run, found at data.found', () => {
+    assert.equal(mod.transcriptArrived(JSON.parse(VERBATIM_FOUND)), true);
+  });
+  it('is false when data.found is false', () => {
+    assert.equal(mod.transcriptArrived({ success: true, data: { found: false } }), false);
+  });
+  it('is false when the answer has no data', () => {
+    assert.equal(mod.transcriptArrived({ success: true }), false);
+  });
+  it('is false for the flat answer {success true, found true}', () => {
+    assert.equal(mod.transcriptArrived({ success: true, found: true }), false);
+  });
+});
+
+describe('transcriptAppended', () => {
+  it('is ok for stored, duplicate and completed when enabled is true', () => {
+    for (const appended of ['stored', 'duplicate', 'completed']) {
+      assert.equal(mod.transcriptAppended({ success: true, data: { appended, enabled: true } }).ok, true, appended);
+    }
+  });
+  it('is not ok for disabled', () => {
+    const r = mod.transcriptAppended({ success: true, data: { appended: 'disabled', enabled: true } });
+    assert.equal(r.ok, false);
+    assert.match(r.why, /disabled/);
+  });
+  it('is not ok for failed, and its why holds the reason text', () => {
+    const r = mod.transcriptAppended({ success: true, data: { appended: 'failed', enabled: true, reason: 'disk full' } });
+    assert.equal(r.ok, false);
+    assert.match(r.why, /failed/);
+    assert.match(r.why, /disk full/);
+  });
+  it('is not ok when enabled is false', () => {
+    const r = mod.transcriptAppended({ success: true, data: { appended: 'stored', enabled: false } });
+    assert.equal(r.ok, false);
+  });
+});
+
+describe('projectLoaded', () => {
+  it('is true when data.loaded is true', () => {
+    assert.equal(mod.projectLoaded({ success: true, data: { loaded: true, projectPath: '/tmp/x' } }), true);
+  });
+  it('is false when data.loaded is false', () => {
+    assert.equal(mod.projectLoaded({ success: true, data: { loaded: false } }), false);
+  });
+  it('is false for an error answer {success false}', () => {
+    assert.equal(mod.projectLoaded({ success: false }), false);
+  });
+});

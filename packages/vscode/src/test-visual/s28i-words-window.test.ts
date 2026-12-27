@@ -12,7 +12,7 @@ import { Devtools } from './devtools';
 import { engineHeapArgument } from './lag-figures';
 import {
   checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, greyWordsRiseOneByOne, hisWordMessages,
-  projectNameKept, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, typoCorrectedAndRestored,
+  projectLoaded, projectNameKept, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -375,21 +375,28 @@ async function seedResidentEngine(resident: ResidentEngine): Promise<void> {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, file.content);
   }
-  await callResident(resident, 'load_project', { projectPath: projectDir });
+  const loaded = await callResident(resident, 'load_project', { projectPath: projectDir });
+  if (!projectLoaded(loaded)) {
+    throw new Error(`load_project did not load the project: ${JSON.stringify(loaded)}`);
+  }
 
   const texts = hisWordMessages('the', 3);
   const base = Date.now();
   for (let index = 0; index < texts.length; index++) {
-    await callResident(resident, 'experience', {
+    const appended = await callResident(resident, 'experience', {
       kind: 'transcript_append', session: 'words-window-his', key: `words-window-${index}`, client: 'claude-code',
       capture: 'turn', his: texts[index], ts: new Date(base + index * 1000).toISOString(),
     });
+    const stored = transcriptAppended(appended);
+    if (!stored.ok) {
+      throw new Error(`transcript_append did not store message ${index}: ${stored.why}`);
+    }
   }
 
   const deadline = Date.now() + 30000;
   for (;;) {
     const answer = await callResident(resident, 'experience', { kind: 'transcript_verify', quote: texts[0] });
-    if (answer.found === true) { return; }
+    if (transcriptArrived(answer)) { return; }
     if (Date.now() > deadline) {
       throw new Error(`the his texts did not arrive in the resident engine within 30 s (the first one, "${texts[0]}"): ${JSON.stringify(answer)}`);
     }

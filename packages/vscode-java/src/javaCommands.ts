@@ -66,12 +66,21 @@ export async function runJavaCommand(id: string, door: JavaDoor): Promise<unknow
 }
 
 /**
- * The ids that are not among the registered ones, in their order. A caller uses it to register only the commands no other
- * extension has already registered.
- * @param ids the ids to check
- * @param registered the ids another extension already registered
- * @returns the ids not in registered, in the order of ids
+ * Registers each id with the register call and keeps what each call answers. An id whose call throws is left out and listed
+ * as skipped; the ids after it are still registered.
+ * @param ids the ids to register, in their order
+ * @param register registers one id and answers what the registration gives back
+ * @returns the answers of the ids that registered, in the order of ids, and the ids whose call threw
  */
-export function unclaimed(ids: readonly string[], registered: readonly string[]): string[] {
-    return ids.filter(id => !registered.includes(id));
+export function registerEach<T>(ids: readonly string[], register: (id: string) => T): { registered: T[]; skipped: string[] } {
+    const registered: T[] = [];
+    const skipped: string[] = [];
+    for (const id of ids) {
+        try {
+            registered.push(register(id));
+        } catch {
+            skipped.push(id);
+        }
+    }
+    return { registered, skipped };
 }

@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import { existsSync, readFileSync } from 'node:fs';
 import { ExecuteCommandRequest, type LanguageClient } from 'vscode-languageclient/node';
 
-import { JAVA_COMMANDS, runJavaCommand, unclaimed, type JavaDoor } from './javaCommands';
+import { JAVA_COMMANDS, runJavaCommand, registerEach, type JavaDoor } from './javaCommands';
 import { addJavaRuntime, type Runtime, type RuntimeFiles, type RuntimeHost } from './runtimes';
 
 /** The settings section the runtimes are kept in. */
@@ -57,9 +57,9 @@ export function engineCall(getClient: () => LanguageClient | undefined): (comman
 }
 
 /**
- * Registers the Java commands this extension serves and leaves to the extension that registered an id first. The five
- * engine-backed commands run through runJavaCommand, java.runtimes.add through addJavaRuntime. Each registration is pushed
- * into the context's subscriptions. An id skipped because another extension already has it is written to the log.
+ * Registers the Java commands this extension serves: every own id is registered, and an id is left to another extension only
+ * when registering it throws, which is then written to the log. The five engine-backed commands run through runJavaCommand,
+ * java.runtimes.add through addJavaRuntime. Each registration is pushed into the context's subscriptions.
  * @param context the extension context that owns the registrations
  * @param getClient the running language client, or undefined when none runs
  * @param restart restarts the language client
@@ -72,7 +72,6 @@ export async function registerJavaCommands(
   log: vscode.OutputChannel,
 ): Promise<void> {
   const ids = [...JAVA_COMMANDS.map(c => c.id), RUNTIMES_ADD];
-  const registered = await vscode.commands.getCommands(true);
   const door: JavaDoor = {
     execute: engineCall(getClient),
     pickFolder,
@@ -87,13 +86,12 @@ export async function registerJavaCommands(
     },
     tell: text => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); },
   };
-  for (const id of unclaimed(ids, registered)) {
-    const command = id === RUNTIMES_ADD
-      ? vscode.commands.registerCommand(id, () => addJavaRuntime(host))
-      : vscode.commands.registerCommand(id, () => runJavaCommand(id, door));
-    context.subscriptions.push(command);
-  }
-  for (const id of ids.filter(i => registered.includes(i))) {
+  const { registered, skipped } = registerEach(ids, id => {
+    const handler = id === RUNTIMES_ADD ? () => addJavaRuntime(host) : () => runJavaCommand(id, door);
+    return vscode.commands.registerCommand(id, handler);
+  });
+  context.subscriptions.push(...registered);
+  for (const id of skipped) {
     log.appendLine(`java command ${id} left to the extension that registered it`);
   }
 }

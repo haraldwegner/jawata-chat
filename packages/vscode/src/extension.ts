@@ -36,6 +36,7 @@ import { fileDocuments } from './host/screensHostDocuments';
 import { windowDialogs } from './host/screensHostDialogs';
 import { fetchTransport } from './host/screensTransport';
 import { apiFor } from './replayExport';
+import { focusAgentControl } from './focusAgentControl';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -169,7 +170,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   });
 
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
-  void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
+  void focusAgentControl(id => vscode.commands.executeCommand(id), text => log(`Agent Control focus: ${text}`));
 
   context.subscriptions.push(
     // the Escape key and the cancel button read whether a turn is running; the chat says so itself, whatever page is open (28i-C13-6)

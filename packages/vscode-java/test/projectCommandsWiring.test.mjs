@@ -16,7 +16,7 @@ test('javaCommandsHost.ts exports engineCall, registerJavaCommands uses it, and 
 
 test('projectCommandsHost.ts uses engineCall, runProjectCommand, pasteAndFix, unclaimed, the explorer paste, onDidCreateFiles and asWorkspaceEdit', () => {
   const host = sourceOf('src/projectCommandsHost.ts');
-  for (const name of ['engineCall', 'runProjectCommand', 'pasteAndFix', 'unclaimed', 'filesExplorer.paste', 'onDidCreateFiles', 'asWorkspaceEdit']) {
+  for (const name of ['engineCall', 'runProjectCommand', 'pasteAndFix', 'registerEach', 'filesExplorer.paste', 'onDidCreateFiles', 'asWorkspaceEdit']) {
     assert.ok(host.includes(name), `projectCommandsHost.ts must use ${name}`);
   }
 });

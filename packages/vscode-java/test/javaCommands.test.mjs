@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-const { JAVA_COMMANDS, runJavaCommand, unclaimed } = createRequire(import.meta.url)('../out/javaCommands.js');
+const { JAVA_COMMANDS, runJavaCommand, registerEach } = createRequire(import.meta.url)('../out/javaCommands.js');
 
 function door(overrides = {}) {
   const calls = [];
@@ -63,8 +63,20 @@ test('an id that is not one of the five rejects with its message and makes no en
   assert.deepEqual(d.calls, []);
 });
 
-test('unclaimed keeps the ids no other extension registered, in their order', () => {
-  assert.deepEqual(unclaimed(['a', 'b', 'c'], ['b']), ['a', 'c']);
+test('registerEach calls register once per id, in the order of ids, and answers what each call returned', () => {
+  const calls = [];
+  const result = registerEach(['a', 'b'], id => { calls.push(id); return `h-${id}`; });
+  assert.deepEqual(calls, ['a', 'b']);
+  assert.deepEqual(result, { registered: ['h-a', 'h-b'], skipped: [] });
+});
+
+test('registerEach lists an id whose register call throws as skipped, and still registers the ids after it', () => {
+  const result = registerEach(['a', 'b', 'c'], id => {
+    if (id === 'b') throw new Error('already exists');
+    return `h-${id}`;
+  });
+  assert.deepEqual(result.skipped, ['b']);
+  assert.deepEqual(result.registered, ['h-a', 'h-c']);
 });
 
 test('the engine-backed commands together with java.runtimes.add are exactly the six ids the extension serves', () => {

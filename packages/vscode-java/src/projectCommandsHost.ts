@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 
-import { unclaimed } from './javaCommands';
+import { registerEach } from './javaCommands';
 import { engineCall } from './javaCommandsHost';
 import { PASTE_COMMAND_ID, PROJECT_COMMANDS, pasteAndFix, runProjectCommand, type PasteDoor, type ProjectDoor } from './projectCommands';
 
@@ -45,8 +45,8 @@ async function pasteCreatedFiles(): Promise<string[]> {
 }
 
 /**
- * Registers the project commands and the Java paste, each id that no other extension has registered, and writes to the log each id
- * left to the extension that registered it first. Each registration is pushed into the context's subscriptions.
+ * Registers the project commands and the Java paste: every own id is registered, and an id is left to another extension only when
+ * registering it throws, which is then written to the log. Each registration is pushed into the context's subscriptions.
  * @param context the extension context that owns the registrations
  * @param getClient the running language client, or undefined when none runs
  * @param log the output channel the skipped ids are written to
@@ -57,7 +57,6 @@ export async function registerProjectCommands(
   log: vscode.OutputChannel,
 ): Promise<void> {
   const ids = [...Object.keys(PROJECT_COMMANDS), PASTE_COMMAND_ID];
-  const registered = await vscode.commands.getCommands(true);
   const execute = engineCall(getClient);
   const tell = (text: string): void => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); };
   const projectDoor: ProjectDoor = {
@@ -83,14 +82,14 @@ export async function registerProjectCommands(
     },
     tell,
   };
-  for (const id of unclaimed(ids, registered)) {
-    const command = id === PASTE_COMMAND_ID
-      ? vscode.commands.registerCommand(id, () => pasteAndFix(pasteDoor))
-      : vscode.commands.registerCommand(id, (first?: unknown) =>
-        runProjectCommand(id, projectDoor, first instanceof vscode.Uri ? first.fsPath : undefined));
-    context.subscriptions.push(command);
-  }
-  for (const id of ids.filter(i => registered.includes(i))) {
+  const { registered, skipped } = registerEach(ids, id => {
+    const handler = id === PASTE_COMMAND_ID
+      ? () => pasteAndFix(pasteDoor)
+      : (first?: unknown) => runProjectCommand(id, projectDoor, first instanceof vscode.Uri ? first.fsPath : undefined);
+    return vscode.commands.registerCommand(id, handler);
+  });
+  context.subscriptions.push(...registered);
+  for (const id of skipped) {
     log.appendLine(`java command ${id} left to the extension that registered it`);
   }
 }

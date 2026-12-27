@@ -20,7 +20,7 @@ test('extension.ts imports registerJavaCommands from the host and calls it befor
 
 test('javaCommandsHost.ts uses ExecuteCommandRequest, runJavaCommand, addJavaRuntime and unclaimed, and names the key runtimes in the section jawataJava', () => {
   const host = sourceOf('src/javaCommandsHost.ts');
-  for (const name of ['ExecuteCommandRequest', 'runJavaCommand', 'addJavaRuntime', 'unclaimed']) {
+  for (const name of ['ExecuteCommandRequest', 'runJavaCommand', 'addJavaRuntime', 'registerEach']) {
     assert.ok(host.includes(name), `javaCommandsHost.ts must use ${name}`);
   }
   assert.ok(host.includes("'runtimes'"), "javaCommandsHost.ts must name the key 'runtimes'");

@@ -110,3 +110,25 @@ export async function pasteAndFix(door: PasteDoor): Promise<number> {
   }
   return applied;
 }
+
+/**
+ * The Java file uris a paste created: the uris the creation events named, in their order, then the uris the listing after the paste
+ * holds and the listing before lacks, in ascending order. A uri is answered once, and only when it ends in .java.
+ * @param before the uris of the Java files listed before the paste
+ * @param after the uris of the Java files listed after the paste
+ * @param events the uris the creation events named during the paste
+ */
+export function pastedJavaFiles(before: string[], after: string[], events: string[]): string[] {
+  const seen = new Set<string>();
+  const answer: string[] = [];
+  const add = (uri: string): void => {
+    if (uri.endsWith('.java') && !seen.has(uri)) {
+      seen.add(uri);
+      answer.push(uri);
+    }
+  };
+  events.forEach(add);
+  const known = new Set(before);
+  after.filter(uri => !known.has(uri)).sort().forEach(add);
+  return answer;
+}

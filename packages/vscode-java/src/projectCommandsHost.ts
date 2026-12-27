@@ -8,7 +8,7 @@ import type { LanguageClient } from 'vscode-languageclient/node';
 
 import { registerEach } from './javaCommands';
 import { engineCall } from './javaCommandsHost';
-import { PASTE_COMMAND_ID, PROJECT_COMMANDS, pasteAndFix, runProjectCommand, type PasteDoor, type ProjectDoor } from './projectCommands';
+import { PASTE_COMMAND_ID, PROJECT_COMMANDS, pasteAndFix, pastedJavaFiles, runProjectCommand, type PasteDoor, type ProjectDoor } from './projectCommands';
 
 /**
  * The open dialog for one pick: a library is one jar or zip file, a set of sources is one jar, zip or folder, a folder is one folder.
@@ -26,12 +26,14 @@ function pickOptions(what: 'library' | 'sources' | 'folder'): vscode.OpenDialogO
 }
 
 /**
- * The file uris Theia's core.paste created (its navigator handler pastes the copied files into the explorer's selected folder):
- * collected from the file-creation events while the paste runs.
- * @returns the uris as strings, file uris built from the paths the events named
+ * The Java file uris the editor's paste created: the Java files are listed before and after the paste and the difference is taken,
+ * because Theia fires the creation event for a create only, not for the copy the paste makes. The creation event stays collected
+ * for an editor that fires it.
+ * @returns the uris as strings, of the Java files the paste created
  */
 async function pasteCreatedFiles(): Promise<string[]> {
   const created: string[] = [];
+  const before = (await vscode.workspace.findFiles('**/*.java', '**/node_modules/**')).map(uri => uri.toString());
   const listener = vscode.workspace.onDidCreateFiles(event => {
     for (const uri of event.files) {
       created.push(vscode.Uri.file(uri.fsPath).toString());
@@ -42,7 +44,8 @@ async function pasteCreatedFiles(): Promise<string[]> {
   } finally {
     listener.dispose();
   }
-  return created;
+  const after = (await vscode.workspace.findFiles('**/*.java', '**/node_modules/**')).map(uri => uri.toString());
+  return pastedJavaFiles(before, after, created);
 }
 
 /**

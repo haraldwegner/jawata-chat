@@ -132,7 +132,7 @@ export function debugConfigurationOf(config: Record<string, unknown>, folder: st
   for (const key of ['mainClass', 'classpath']) {
     if (filled(key)) { sent[key] = (config[key] as string).trim(); } else { delete sent[key]; }
   }
-  const namesAClass = filled('mainClass') || filled('classpath');
+  const namesAClass = filled('mainClass') && filled('classpath');
   if (!namesAClass && !filled('program') && !filled('cwd')) {
     if (folder === undefined) { return { ok: false, why: NO_FOLDER_WHY }; }
     sent.cwd = folder;

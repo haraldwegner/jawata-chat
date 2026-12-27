@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-const { PROJECT_COMMANDS, PASTE_COMMAND_ID, runProjectCommand, pasteAndFix } = createRequire(import.meta.url)('../out/projectCommands.js');
+const { PROJECT_COMMANDS, PASTE_COMMAND_ID, runProjectCommand, pasteAndFix, pastedJavaFiles } = createRequire(import.meta.url)('../out/projectCommands.js');
 
 const UPDATE = 'java.project.updateSourceAttachment.command';
 const ADD = 'java.project.addToSourcePath.command';
@@ -34,6 +34,30 @@ function doorOf(options = {}) {
   };
   return { door, calls, picked, told, logged };
 }
+
+test('pastedJavaFiles answers a .java uri that the after listing holds and the before listing does not, when there are no events', () => {
+  assert.deepEqual(pastedJavaFiles(['/a/Old.java'], ['/a/Old.java', '/a/New.java'], []), ['/a/New.java']);
+});
+
+test('pastedJavaFiles does not answer a uri that both listings hold', () => {
+  assert.deepEqual(pastedJavaFiles(['/a/X.java'], ['/a/X.java'], []), []);
+});
+
+test('pastedJavaFiles answers the event uris first in their order, then the new uris of after in ascending order, a uri named by both once', () => {
+  const before = ['/a/B.java'];
+  const after = ['/a/B.java', '/a/Z.java', '/a/Y.java', '/a/D.java'];
+  const events = ['/a/D.java', '/a/Q.java'];
+  assert.deepEqual(pastedJavaFiles(before, after, events), ['/a/D.java', '/a/Q.java', '/a/Y.java', '/a/Z.java']);
+});
+
+test('pastedJavaFiles never answers a uri that does not end in .java, from an event or from the listing', () => {
+  assert.deepEqual(pastedJavaFiles([], ['/a/notes.txt', '/a/A.java'], ['/a/readme.md']), ['/a/A.java']);
+});
+
+test('pastedJavaFiles answers an event uri that before also holds (a paste over an existing file), and equal lists with no events answer nothing', () => {
+  assert.deepEqual(pastedJavaFiles(['/a/X.java'], ['/a/X.java'], ['/a/X.java']), ['/a/X.java']);
+  assert.deepEqual(pastedJavaFiles(['/a/X.java'], ['/a/X.java'], []), []);
+});
 
 test('the five project commands are the five ids of the engine commands the extension registers', () => {
   assert.deepEqual(PROJECT_COMMANDS, {

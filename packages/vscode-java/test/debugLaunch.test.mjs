@@ -51,6 +51,30 @@ test('a working folder the person gave is kept', () => {
   assert.equal(answer.config.cwd, '/x');
 });
 
+test('a launch that names only mainClass gets the folder the window has open as its working folder, and keeps the mainClass', () => {
+  const answer = debugConfigurationOf({ mainClass: 'demo.a.Loop' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal(answer.config.cwd, '/work/p');
+  assert.equal(answer.config.mainClass, 'demo.a.Loop');
+});
+
+test('a launch that names only classpath gets the folder the window has open as its working folder, and keeps the classpath', () => {
+  const answer = debugConfigurationOf({ classpath: 'target/classes' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal(answer.config.cwd, '/work/p');
+  assert.equal(answer.config.classpath, 'target/classes');
+});
+
+test('a launch that names both mainClass and classpath gets no working folder', () => {
+  const answer = debugConfigurationOf({ mainClass: 'demo.a.Loop', classpath: 'target/classes' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal('cwd' in answer.config, false);
+});
+
+test('a launch that names only mainClass with no folder open is told what to do, in words', () => {
+  assert.deepEqual(debugConfigurationOf({ mainClass: 'demo.a.Loop' }, undefined), { ok: false, why: NO_FOLDER_WHY });
+});
+
 test('with no folder open and nothing to find the project by, the person is told what to do, in words', () => {
   assert.deepEqual(debugConfigurationOf({}, undefined), { ok: false, why: NO_FOLDER_WHY });
 });

@@ -37,6 +37,16 @@ test('extension.ts imports registerProjectCommands from the host and calls it af
   assert.ok(start > projectCall, 'registerProjectCommands must be called before await start(context)');
 });
 
+test('projectCommandsHost.ts lists the Java files before and after core.paste with findFiles and answers pastedJavaFiles', () => {
+  const host = sourceOf('src/projectCommandsHost.ts');
+  assert.ok(host.split('findFiles(').length - 1 >= 2, 'projectCommandsHost.ts must call findFiles( at least twice');
+  assert.ok(host.includes('pastedJavaFiles('), 'projectCommandsHost.ts must call pastedJavaFiles(');
+  const first = host.indexOf('findFiles(');
+  const last = host.lastIndexOf('findFiles(');
+  const paste = host.indexOf("executeCommand('core.paste')");
+  assert.ok(first < paste && paste < last, 'core.paste must stand between the first and the last findFiles(, so the listing is taken before and after the paste');
+});
+
 test('projectCommands.ts contains no import of vscode', () => {
   assert.doesNotMatch(sourceOf('src/projectCommands.ts'), /^\s*import\b[^;]*\bfrom\s+['"]vscode['"]/m);
 });

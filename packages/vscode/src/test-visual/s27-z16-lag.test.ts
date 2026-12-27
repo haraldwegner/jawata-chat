@@ -1,3 +1,4 @@
+// JAWATA_Z16_ENGINE_HEAP sets the heap of the resident engine this test starts: default 768m, such as 3g.
 import * as assert from 'assert';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
@@ -7,7 +8,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Devtools } from './devtools';
-import { Keystroke, Outcome, Shown, Summary, phraseOutcomes, summarize, verdict } from './lag-figures';
+import { Keystroke, Outcome, Shown, Summary, engineHeapArgument, phraseOutcomes, summarize, verdict } from './lag-figures';
 
 /** Wait for a number of milliseconds. */
 const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
@@ -247,6 +248,7 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
         phraseVisibleWhenNextKeyWent: marks.kept,
         longTasks: { count: longTasks.length, durationsMs: longTasks },
         diagnostics: { ...focusState, textareaRect: fieldRect, chatFrameRect: iframeRect },
+        engineLogAfter: resident ? resident.logTail(200) : null,
       };
       fs.mkdirSync(out!, { recursive: true });
       fs.writeFileSync(path.join(out!, `${label}.json`), JSON.stringify(result, null, 1));
@@ -326,7 +328,7 @@ function hostLogTails(): { file: string; tail: string[] }[] {
 /** A resident engine the test started for the chat's agent setting: the address and key the bridge needs, the process and its log. */
 interface ResidentEngine {
   env: Record<string, string>;
-  logTail(): string[];
+  logTail(count?: number): string[];
   stop(): Promise<void>;
 }
 
@@ -382,15 +384,15 @@ async function startResidentEngine(engineJar: string, scratch: string, label: st
   const logPath = path.join(scratch, 'engine.log');
   const log = fs.openSync(logPath, 'w');
   const child: ChildProcess = spawn('java', [
-    '-Xmx768m', '-Djawata.embed.disabled=true', '-jar', engineJar,
+    engineHeapArgument(process.env.JAWATA_Z16_ENGINE_HEAP), '-Djawata.embed.disabled=true', '-jar', engineJar,
     '-data', path.join(scratch, 'root'), '-port', String(port), '-token', token,
   ], { env, stdio: ['ignore', log, log] });
   child.on('error', () => undefined);
   fs.closeSync(log);
 
-  const logTail = (): string[] => {
-    try { return fs.readFileSync(logPath, 'utf8').split('\n').slice(-60); } catch { return []; }
-  };
+  function logTail(count = 60): string[] {
+    try { return fs.readFileSync(logPath, 'utf8').split('\n').slice(-count); } catch { return []; }
+  }
   const exited = () => child.exitCode !== null || child.signalCode !== null;
 
   const deadline = Date.now() + 120000;

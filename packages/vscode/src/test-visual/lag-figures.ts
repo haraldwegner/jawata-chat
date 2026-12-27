@@ -52,6 +52,20 @@ function round1(value: number): number {
 	return Math.round(value * 10) / 10;
 }
 
+/**
+ * The JVM heap argument for the resident engine of the window test. An unset or empty value gives the default -Xmx768m; a whole
+ * number from 1 with m or g (either case), such as 3g or 768m, gives -Xmx<value>; anything else throws, naming the raw value.
+ */
+export function engineHeapArgument(raw: string | undefined): string {
+	if (raw === undefined || raw === '') {
+		return '-Xmx768m';
+	}
+	if (/^[1-9][0-9]*[mgMG]$/.test(raw)) {
+		return `-Xmx${raw}`;
+	}
+	throw new Error(`JAWATA_Z16_ENGINE_HEAP must be a number and m or g, such as 768m or 3g, got '${raw}'`);
+}
+
 /** The outcome of every blank-ending keystroke, in typing order. */
 export function phraseOutcomes(keys: Keystroke[], shown: Shown[], limitMs: number): Outcome[] {
 	const outcomes: Outcome[] = [];

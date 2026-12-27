@@ -131,3 +131,66 @@ describe('projectNameKept', () => {
     assert.equal(mod.projectNameKept('Forn', 'Form'), false);
   });
 });
+
+describe('hisWordMessages', () => {
+  it('answers at least minCount texts', () => {
+    assert.ok(mod.hisWordMessages('the', 3).length >= 3);
+  });
+  it('answers at least five texts when five are asked for', () => {
+    assert.ok(mod.hisWordMessages('the', 5).length >= 5);
+  });
+  it('has every text contain the word as a whole word', () => {
+    const re = /\bthe\b/;
+    for (const text of mod.hisWordMessages('the', 3)) {
+      assert.match(text, re);
+    }
+  });
+  it('answers no two equal texts', () => {
+    const texts = mod.hisWordMessages('the', 5);
+    assert.equal(new Set(texts).size, texts.length);
+  });
+  it('answers no text that starts with "You are", the start that makes a session not his', () => {
+    for (const text of mod.hisWordMessages('the', 3)) {
+      assert.equal(text.startsWith('You are'), false);
+    }
+  });
+});
+
+describe('toolAnswer', () => {
+  const rpc = (result) => JSON.stringify({ jsonrpc: '2.0', id: 1, result });
+  it('answers the parsed tool answer, found true, from a result whose text is JSON', () => {
+    const answer = mod.toolAnswer(rpc({ content: [{ type: 'text', text: '{"success":true,"found":true}' }] }));
+    assert.equal(answer.found, true);
+  });
+  it('answers success false from a result whose text says success false', () => {
+    const answer = mod.toolAnswer(rpc({ content: [{ type: 'text', text: '{"success":false}' }] }));
+    assert.equal(answer.success, false);
+  });
+  it('answers success false from a message with an error member', () => {
+    const answer = mod.toolAnswer(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'no' } }));
+    assert.equal(answer.success, false);
+  });
+  it('answers success false and keeps the raw text when the text is not JSON', () => {
+    const answer = mod.toolAnswer('Error: boom');
+    assert.equal(answer.success, false);
+    assert.equal(answer.raw, 'Error: boom');
+  });
+  it('answers the result itself when the result has no content', () => {
+    assert.deepEqual(mod.toolAnswer(rpc({ x: 1 })), { x: 1 });
+  });
+});
+
+describe('tinyJavaProject', () => {
+  it('answers a path ending in the type name .java whose content declares a public class of that name', () => {
+    const files = mod.tinyJavaProject('Forn');
+    const source = files.find((f) => f.relativePath.endsWith('Forn.java'));
+    assert.ok(source, 'no Forn.java path');
+    assert.match(source.content, /public\s+class\s+Forn\b/);
+  });
+  it('answers no path that starts with a slash or contains ..', () => {
+    for (const f of mod.tinyJavaProject('Forn')) {
+      assert.equal(f.relativePath.startsWith('/'), false);
+      assert.equal(f.relativePath.includes('..'), false);
+    }
+  });
+});

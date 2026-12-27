@@ -11,8 +11,8 @@ import * as vscode from 'vscode';
 import { Devtools } from './devtools';
 import { engineHeapArgument } from './lag-figures';
 import {
-  checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, greyWordsRiseOneByOne, projectNameKept,
-  shiftTabTookWhole, tabTookOneWord, typoCorrectedAndRestored,
+  checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, greyWordsRiseOneByOne, hisWordMessages,
+  projectNameKept, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, typoCorrectedAndRestored,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -49,6 +49,7 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
     try {
       // The resident engine of the same jar, its brain the stand-in; the chat's agent connects to it.
       resident = await startResidentEngine(engineJar!, path.join(os.tmpdir(), 'jawata-words-window-engine'), 'model-on');
+      await seedResidentEngine(resident);
       await vscode.workspace.getConfiguration('jawataChat').update('agent', {
         command: 'java', args: ['-jar', engineJar!, '--acp'], env: resident.env,
       }, vscode.ConfigurationTarget.Global);
@@ -341,4 +342,57 @@ async function startResidentEngine(engineJar: string, scratch: string, label: st
       if (!exited()) { child.kill('SIGKILL'); }
     },
   };
+}
+
+/**
+ * One tools/call over the resident engine's HTTP door. Throws with the raw answer text when the call fails, the tool answers
+ * success false or the result is an error; otherwise answers the parsed tool answer (see toolAnswer).
+ */
+async function callResident(resident: ResidentEngine, name: string, args: Record<string, unknown>): Promise<Record<string, any>> {
+  const answer = await fetch(`${resident.env.JAWATA_URL}/mcp`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${resident.env.JAWATA_KEY}`, 'Mcp-Session-Id': 'words-window-seed', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const text = await answer.text();
+  const parsed = toolAnswer(text);
+  if (!answer.ok || parsed.success === false || /"isError"\s*:\s*true/.test(text)) {
+    throw new Error(`${name} refused (${answer.status}): ${text}`);
+  }
+  return parsed;
+}
+
+/**
+ * Loads the tiny Java project into the resident engine, stores the his texts of the word 'the' through transcript_append, and
+ * waits until transcript_verify finds the first of them, at most 30 s. Throws naming what did not arrive.
+ */
+async function seedResidentEngine(resident: ResidentEngine): Promise<void> {
+  const projectDir = path.join(os.tmpdir(), 'jawata-words-window-project');
+  fs.rmSync(projectDir, { recursive: true, force: true });
+  for (const file of tinyJavaProject('Forn')) {
+    const target = path.join(projectDir, file.relativePath);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, file.content);
+  }
+  await callResident(resident, 'load_project', { projectPath: projectDir });
+
+  const texts = hisWordMessages('the', 3);
+  const base = Date.now();
+  for (let index = 0; index < texts.length; index++) {
+    await callResident(resident, 'experience', {
+      kind: 'transcript_append', session: 'words-window-his', key: `words-window-${index}`, client: 'claude-code',
+      capture: 'turn', his: texts[index], ts: new Date(base + index * 1000).toISOString(),
+    });
+  }
+
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    const answer = await callResident(resident, 'experience', { kind: 'transcript_verify', quote: texts[0] });
+    if (answer.found === true) { return; }
+    if (Date.now() > deadline) {
+      throw new Error(`the his texts did not arrive in the resident engine within 30 s (the first one, "${texts[0]}"): ${JSON.stringify(answer)}`);
+    }
+    await pause(1000);
+  }
 }

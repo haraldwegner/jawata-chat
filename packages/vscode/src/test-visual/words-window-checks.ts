@@ -86,3 +86,57 @@ export function typoCorrectedAndRestored(typed: string, afterSpace: string, afte
 export function projectNameKept(typed: string, after: string): boolean {
   return after === typed;
 }
+
+/**
+ * The texts he sends to the engine so that the word counts reach the minimum: `minCount` different short sentences, each
+ * holding the word as a whole word. Each sentence carries its own number, so no two are equal.
+ */
+export function hisWordMessages(word: string, minCount: number): string[] {
+  const texts: string[] = [];
+  for (let i = 1; i <= minCount; i++) {
+    texts.push(`Message ${i}: ${word} is in this sentence.`);
+  }
+  return texts;
+}
+
+/**
+ * The files of a tiny Java project for the window test: one source file declaring a public class of the given name, under
+ * `src/`, which is what the engine's `load_project` takes as a plain Java project. Paths are relative and hold no `..`.
+ */
+export function tinyJavaProject(typeName: string): { relativePath: string; content: string }[] {
+  return [{ relativePath: `src/${typeName}.java`, content: `public class ${typeName} {\n}\n` }];
+}
+
+/**
+ * The tool answer inside a raw HTTP answer text of the engine. A tools/call answer is a JSON-RPC message whose result.content
+ * holds the tool's answer as a JSON text. A message with an error member, a text that is not JSON, or a result with no text
+ * item answers {success: false, raw} with the raw text kept. A result without content answers the result itself.
+ */
+export function toolAnswer(rawText: string): Record<string, any> {
+  const failed = { success: false, raw: rawText };
+  let message: any;
+  try {
+    message = JSON.parse(rawText);
+  } catch {
+    return failed;
+  }
+  if (!message || typeof message !== 'object' || 'error' in message) {
+    return failed;
+  }
+  const result = message.result;
+  if (!result || typeof result !== 'object') {
+    return failed;
+  }
+  if (!Array.isArray(result.content)) {
+    return result;
+  }
+  const item = result.content.find((c: any) => c && typeof c.text === 'string');
+  if (!item) {
+    return failed;
+  }
+  try {
+    return JSON.parse(item.text);
+  } catch {
+    return failed;
+  }
+}

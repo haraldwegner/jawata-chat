@@ -35,6 +35,7 @@ import { terminalCommandRunner } from './host/screensAdapterInstall';
 import { fileDocuments } from './host/screensHostDocuments';
 import { windowDialogs } from './host/screensHostDialogs';
 import { fetchTransport } from './host/screensTransport';
+import { apiFor } from './replayExport';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -218,7 +219,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     : Promise.resolve();
 
   log('jawata chat extension activated.');
-  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners } : undefined;
+  // handed out in test mode, and in a run that sets JAWATA_SCREENS_REPLAY_OUT (the jawata-ide replay reads screensOwners from here); production hands out nothing otherwise
+  return apiFor(testMode, process.env, { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners });
 }
 
 /** @public called by the editor */

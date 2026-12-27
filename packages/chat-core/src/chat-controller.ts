@@ -337,7 +337,7 @@ export class ChatController {
         const { before, prefix } = intent;
         let answer: { candidates: string[]; phrase?: string };
         try {
-          answer = await this.sessions.completeWords(id, before, prefix);
+          answer = await this.sessions.completeWords(id, before, prefix, this.conversationContext());
         } catch (e) {
           this.host.log.logError('Failed to complete the words', e);
           answer = { candidates: [] };

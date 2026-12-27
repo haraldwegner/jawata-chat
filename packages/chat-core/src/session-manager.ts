@@ -477,10 +477,21 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (answer?.brains ?? []).map(b => ({ brain: String(b.brain ?? ''), model: String(b.model ?? '') }));
   }
 
-  async completeWords(sessionId: string, before: string, prefix?: string): Promise<{ candidates: string[]; phrase?: string }> {
+  /**
+   * Asks the engine for the word candidates of the text before the caret, with the prefix of the word typed so far when
+   * there is one. The word request carries the conversation's context when there is one, as the phrase request does, so
+   * the engine's model reads both requests with one text sequence.
+   */
+  async completeWords(
+    sessionId: string,
+    before: string,
+    prefix?: string,
+    context?: { user?: string; agent?: string },
+  ): Promise<{ candidates: string[]; phrase?: string }> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
-    const params = prefix === undefined ? { before } : { before, prefix };
+    const base = prefix === undefined ? { before } : { before, prefix };
+    const params = context === undefined ? base : { ...base, context };
     const answer = await link.request<{ candidates?: unknown[]; phrase?: unknown }>('_jawata/complete', params);
     const candidates = (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
     const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;

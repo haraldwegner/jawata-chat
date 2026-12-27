@@ -135,3 +135,41 @@ test('the snippet path is not excluded by .vscodeignore', () => {
     assert.equal(globToRegExp(pattern).test('snippets/java.json'), false, `.vscodeignore pattern ${pattern} excludes the snippet file`);
   }
 });
+
+const PROJECT_COMMANDS_MANIFEST = [
+  ['java.project.updateSourceAttachment.command', 'jawata Java: Attach Source to a Library'],
+  ['java.project.addToSourcePath.command', 'jawata Java: Add Folder to Java Source Path'],
+  ['java.project.removeFromSourcePath.command', 'jawata Java: Remove Folder from Java Source Path'],
+  ['java.project.listSourcePaths.command', 'jawata Java: List Java Source Paths'],
+  ['java.project.createModuleInfo.command', 'jawata Java: Create module-info.java'],
+  ['java.action.filesExplorerPasteAction', 'jawata Java: Paste Files and Fix Package'],
+];
+
+test('the six project and paste commands are listed once each with the titles named in the brief, and no command id occurs twice', () => {
+  const commands = contributes.commands;
+  for (const [id, title] of PROJECT_COMMANDS_MANIFEST) {
+    const rows = commands.filter((c) => c.command === id);
+    assert.equal(rows.length, 1, `${id} listed ${rows.length} times`);
+    assert.equal(rows[0].title, title, `${id} has the wrong title`);
+  }
+  const ids = commands.map((c) => c.command);
+  assert.equal(new Set(ids).size, ids.length, 'a command id is listed twice');
+});
+
+test('the keybinding for the paste command names the key ctrl+v, the mac key cmd+v and the when clause named in the brief', () => {
+  const rows = (contributes.keybindings ?? []).filter((k) => k.command === 'java.action.filesExplorerPasteAction');
+  assert.equal(rows.length, 1, `the paste command has ${rows.length} keybindings`);
+  assert.equal(rows[0].key, 'ctrl+v');
+  assert.equal(rows[0].mac, 'cmd+v');
+  assert.equal(rows[0].when, 'filesExplorerFocus && !explorerResourceIsRoot && !inputFocus');
+});
+
+test('the earlier java.* and jawataJava.* command ids are still listed', () => {
+  const ids = contributes.commands.map((c) => c.command);
+  for (const [id] of NEW_COMMANDS) {
+    assert.ok(ids.includes(id), `${id} is no longer listed`);
+  }
+  for (const id of EXISTING_COMMANDS) {
+    assert.ok(ids.includes(id), `${id} is no longer listed`);
+  }
+});

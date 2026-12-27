@@ -16,6 +16,7 @@
     "src/createProject.ts",
     "src/javaCommands.ts",
     "src/runtimes.ts",
+    "src/projectCommands.ts",
     "src/extension.ts"
   ]
 }

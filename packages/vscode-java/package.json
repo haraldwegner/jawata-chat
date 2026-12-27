@@ -107,6 +107,38 @@
       {
         "command": "java.runtimes.add",
         "title": "jawata Java: Add a Java Runtime"
+      },
+      {
+        "command": "java.project.updateSourceAttachment.command",
+        "title": "jawata Java: Attach Source to a Library"
+      },
+      {
+        "command": "java.project.addToSourcePath.command",
+        "title": "jawata Java: Add Folder to Java Source Path"
+      },
+      {
+        "command": "java.project.removeFromSourcePath.command",
+        "title": "jawata Java: Remove Folder from Java Source Path"
+      },
+      {
+        "command": "java.project.listSourcePaths.command",
+        "title": "jawata Java: List Java Source Paths"
+      },
+      {
+        "command": "java.project.createModuleInfo.command",
+        "title": "jawata Java: Create module-info.java"
+      },
+      {
+        "command": "java.action.filesExplorerPasteAction",
+        "title": "jawata Java: Paste Files and Fix Package"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "java.action.filesExplorerPasteAction",
+        "key": "ctrl+v",
+        "mac": "cmd+v",
+        "when": "filesExplorerFocus && !explorerResourceIsRoot && !inputFocus"
       }
     ],
     "configuration": {

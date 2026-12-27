@@ -41,6 +41,22 @@ const diskFiles: RuntimeFiles = {
 };
 
 /**
+ * The one route to the engine's commands: sends a command with its arguments through the running language client and answers
+ * the engine's answer. Rejects with 'the jawata language server is not running' when no client runs.
+ * @param getClient the running language client, or undefined when none runs
+ * @returns a function that sends one engine command with its arguments
+ */
+export function engineCall(getClient: () => LanguageClient | undefined): (command: string, args: Record<string, unknown>) => Promise<unknown> {
+  return async (command, args) => {
+    const client = getClient();
+    if (client === undefined) {
+      throw new Error('the jawata language server is not running');
+    }
+    return client.sendRequest(ExecuteCommandRequest.type, { command, arguments: [args] });
+  };
+}
+
+/**
  * Registers the Java commands this extension serves and leaves to the extension that registered an id first. The five
  * engine-backed commands run through runJavaCommand, java.runtimes.add through addJavaRuntime. Each registration is pushed
  * into the context's subscriptions. An id skipped because another extension already has it is written to the log.
@@ -58,13 +74,7 @@ export async function registerJavaCommands(
   const ids = [...JAVA_COMMANDS.map(c => c.id), RUNTIMES_ADD];
   const registered = await vscode.commands.getCommands(true);
   const door: JavaDoor = {
-    execute: async (tool, args) => {
-      const client = getClient();
-      if (client === undefined) {
-        throw new Error('the jawata language server is not running');
-      }
-      return client.sendRequest(ExecuteCommandRequest.type, { command: tool, arguments: [args] });
-    },
+    execute: engineCall(getClient),
     pickFolder,
     restart,
   };

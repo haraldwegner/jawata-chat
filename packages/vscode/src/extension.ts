@@ -219,8 +219,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     : Promise.resolve();
 
   log('jawata chat extension activated.');
-  // handed out in test mode, and in a run that sets JAWATA_SCREENS_REPLAY_OUT (the jawata-ide replay reads screensOwners from here); production hands out nothing otherwise
-  return apiFor(testMode, process.env, { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners });
+  // handed out in test mode only; production hands out nothing
+  return apiFor(testMode, { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners });
 }
 
 /** @public called by the editor */

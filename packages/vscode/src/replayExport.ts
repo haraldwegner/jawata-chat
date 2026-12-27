@@ -1,17 +1,12 @@
 /**
- * Decides whether activate hands the chat api out to its caller.
- *
- * The jawata-ide replay run needs the screens owners in a production-mode window, so the variable JAWATA_SCREENS_REPLAY_OUT is read
- * only for that replay: a window without it hands out nothing, as before.
+ * Decides whether activate hands the chat api out to its caller: in the editor's test mode only. A production window hands out nothing,
+ * whatever its environment holds, so no other extension loaded beside this one reaches the chat, the session manager, the host or the
+ * screens owners.
  *
  * @param testMode true in the editor's test mode
- * @param env the process environment
  * @param api the api object activate would hand out
- * @returns api when testMode is true or JAWATA_SCREENS_REPLAY_OUT is a non-empty string; otherwise undefined
+ * @returns api when testMode is true; otherwise undefined
  */
-export function apiFor<T>(testMode: boolean, env: Readonly<Record<string, string | undefined>>, api: T): T | undefined {
-  if (testMode || (env.JAWATA_SCREENS_REPLAY_OUT ?? '') !== '') {
-    return api;
-  }
-  return undefined;
+export function apiFor<T>(testMode: boolean, api: T): T | undefined {
+  return testMode ? api : undefined;
 }

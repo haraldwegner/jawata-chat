@@ -1,4 +1,4 @@
-// The replay hand-out decision of the extension's activate (src/replayExport.ts) on its own: no vscode host. The file is compiled alone
+// The hand-out decision of the extension's activate (src/replayExport.ts) on its own, test mode only and no environment read: no vscode host. The file is compiled alone
 // with the package's TypeScript compiler into a fresh folder and imported inside each test, so a missing module fails only that test.
 // The extension file (extension.ts) is checked as text: it imports apiFor and its last return goes through it.
 import { describe, it } from 'node:test';
@@ -30,32 +30,29 @@ async function loadApiFor() {
 
 const api = { screensOwners: ['owner-a'], chat: 'chat' };
 
-describe('apiFor: the replay hand-out decision', () => {
-  it('(a) in test mode with an empty env it returns the very same object', async () => {
+describe('apiFor: the hand-out is test mode only', () => {
+  it('(a) in test mode apiFor(true, api) returns the very same object', async () => {
     const apiFor = await loadApiFor();
-    assert.strictEqual(apiFor(true, {}, api), api);
+    assert.strictEqual(apiFor(true, api), api);
   });
 
-  it('(b) outside test mode with JAWATA_SCREENS_REPLAY_OUT set it returns the very same object, so screensOwners is reachable', async () => {
+  it('(c) outside test mode apiFor(false, api) returns undefined', async () => {
     const apiFor = await loadApiFor();
-    const out = apiFor(false, { JAWATA_SCREENS_REPLAY_OUT: '/tmp/out.json' }, api);
-    assert.strictEqual(out, api);
-    assert.deepEqual(out.screensOwners, ['owner-a']);
+    assert.equal(apiFor(false, api), undefined);
+  });
+});
+
+describe('the hand-out no longer reads the environment', () => {
+  it('(g) outside test mode with JAWATA_SCREENS_REPLAY_OUT set to x it answers undefined', async () => {
+    const apiFor = await loadApiFor();
+    assert.strictEqual(apiFor(false, { JAWATA_SCREENS_REPLAY_OUT: 'x' }, api), undefined);
   });
 
-  it('(c) outside test mode with the variable unset it returns undefined', async () => {
-    const apiFor = await loadApiFor();
-    assert.equal(apiFor(false, {}, api), undefined);
-  });
-
-  it('(d) outside test mode with the variable set to the empty string it returns undefined', async () => {
-    const apiFor = await loadApiFor();
-    assert.equal(apiFor(false, { JAWATA_SCREENS_REPLAY_OUT: '' }, api), undefined);
-  });
-
-  it('(e) outside test mode with only JAWATA_SCREENS_RECORD set it returns undefined', async () => {
-    const apiFor = await loadApiFor();
-    assert.equal(apiFor(false, { JAWATA_SCREENS_RECORD: '/tmp/rec' }, api), undefined);
+  it('(h) neither replayExport.ts nor extension.ts contains the word JAWATA_SCREENS_REPLAY_OUT', () => {
+    const replaySource = fs.readFileSync(path.join(pkgRoot, 'src', 'replayExport.ts'), 'utf8');
+    const extensionSource = fs.readFileSync(path.join(pkgRoot, 'src', 'extension.ts'), 'utf8');
+    assert.ok(!replaySource.includes('JAWATA_SCREENS_REPLAY_OUT'), 'replayExport.ts still names the variable');
+    assert.ok(!extensionSource.includes('JAWATA_SCREENS_REPLAY_OUT'), 'extension.ts still names the variable');
   });
 });
 
@@ -64,7 +61,7 @@ describe('extension.ts wiring (extension.ts as text)', () => {
 
   it('(f) extension.ts imports apiFor from ./replayExport and its last return goes through apiFor', () => {
     assert.match(source, /import\s*\{[^}]*\bapiFor\b[^}]*\}\s*from\s*'\.\/replayExport'/);
-    assert.ok(source.includes('return apiFor(testMode, process.env, {'), 'the return reads return apiFor(testMode, process.env, {');
+    assert.ok(source.includes('return apiFor(testMode, {'), 'the return reads return apiFor(testMode, {');
     assert.ok(!source.includes('return testMode ?'), 'the old return testMode ? line is gone');
   });
 });

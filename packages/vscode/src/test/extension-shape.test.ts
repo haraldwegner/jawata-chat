@@ -108,6 +108,6 @@ suite('Extension shape', () => {
 		const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'extension.ts'), 'utf8');
 		assert.strictEqual((source.match(/readyPlaces\.push/g) ?? []).length, 1, 'readyPlaces is written in one place');
 		assert.match(source, /testMode \? place => \{ readyPlaces\.push\(place\); \} : undefined/, 'and only in test mode');
-		assert.match(source, /return apiFor\(testMode, process\.env, \{ chat/, 'the api is handed out in test mode, or in a jawata-ide replay run (JAWATA_SCREENS_REPLAY_OUT), and never otherwise');
+		assert.match(source, /return apiFor\(testMode, \{ chat/, 'the api is handed out in test mode and never otherwise');
 	});
 });

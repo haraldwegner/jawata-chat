@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
 import { addCopyButtons } from './copy.js';
+import { drawnIndices, PAGE_ENTRIES } from './entry-window.js';
 import { renderMarkdown } from './markdown.js';
 import { Picture } from './Picture.js';
 import type { PartView, ViewState } from '@jawata/chat-core/view';
@@ -74,12 +75,15 @@ export function Diff({ path, oldText, newText }: { path: string; oldText?: strin
   );
 }
 
-/** The parts of an answer in the order they came, without its tool calls: those are in Agent Control, below the agent that made them. */
-const TurnView = memo(function TurnView({ turn, streaming }: { turn: Turn; streaming: boolean }) {
+/**
+ * The parts of an answer in the order they came, without its tool calls: those are in Agent Control, below the agent that made them. `entry` is
+ * the answer's absolute position in the conversation, which the page keeps as its data-entry (the window of the list and the pins use it).
+ */
+const TurnView = memo(function TurnView({ turn, streaming, entry }: { turn: Turn; streaming: boolean; entry: number }) {
   const parts = turn.parts.filter((p): p is Exclude<PartView, { kind: 'tool' }> => p.kind !== 'tool');
   if (parts.length === 0) { return null; }
   return (
-    <div className="turn">
+    <div className="turn" data-entry={entry}>
       {parts.map((part, i) => {
         if (part.kind === 'thought') { return <Thought text={part.text} key={i} />; }
         return streaming && i === parts.length - 1
@@ -117,15 +121,21 @@ export function PlanBar({ plan }: { plan: NonNullable<ViewState['plan']> }) {
   );
 }
 
-/** The conversation's entries in order: what the person sent, what the agent answered, what went wrong. The side thread draws its own the same way. */
-export function EntryList({ entries, processing }: { entries: ViewState['entries']; processing: boolean }) {
+/**
+ * The conversation's entries in order: what the person sent, what the agent answered, what went wrong. The side thread draws its own the same
+ * way. `indices` names the entries to draw (their absolute positions, in order); absent, every entry is drawn. Each entry keeps its absolute
+ * position as its key and data-entry, so an entry drawn after older ones are added keeps its identity.
+ */
+export function EntryList({ entries, processing, indices }: { entries: ViewState['entries']; processing: boolean; indices?: readonly number[] }) {
   const last = entries.length - 1;
+  const shown = indices ?? entries.map((_, i) => i);
   return (
     <>
-      {entries.map((entry, i) => {
+      {shown.map((i) => {
+        const entry = entries[i];
         switch (entry.kind) {
           case 'user': return (
-            <div className="message user" key={i}>
+            <div className="message user" key={i} data-entry={i}>
               <UserText text={entry.text} />
               {entry.images && entry.images.length > 0
                 ? <div className="user-images">{entry.images.map((src, j) => <Picture src={src} name={`picture ${j + 1}`} key={j} />)}</div>
@@ -133,8 +143,8 @@ export function EntryList({ entries, processing }: { entries: ViewState['entries
               {entry.files.length > 0 ? <div className="user-files">{entry.files.map((f, j) => <span className="attachment-chip" key={j}><span className="chip-name">{f}</span></span>)}</div> : null}
             </div>
           );
-          case 'error': return <div className="message error" key={i} title="The agent or the connection reported this. Sending again tries again.">{entry.message}</div>;
-          case 'turn': return <TurnView turn={entry.turn} streaming={processing && i === last} key={i} />;
+          case 'error': return <div className="message error" key={i} data-entry={i} title="The agent or the connection reported this. Sending again tries again.">{entry.message}</div>;
+          case 'turn': return <TurnView turn={entry.turn} streaming={processing && i === last} entry={i} key={i} />;
         }
       })}
     </>
@@ -144,28 +154,90 @@ export function EntryList({ entries, processing }: { entries: ViewState['entries
 /** How far from the bottom of the list counts as being at it, in pixels. */
 const AT_THE_BOTTOM = 24;
 
+/** How far from the top of the list counts as being at it, in pixels: there the older entries are drawn (28i nr-f3). */
+const AT_THE_TOP = 24;
+
+/** The absolute position of the entry a node sits in (its closest data-entry), or null when it sits in none. */
+function entryIndexOf(node: Node | null): number | null {
+  const element = node && node.nodeType === 1 ? node as Element : node?.parentElement ?? null;
+  const holder = element?.closest('[data-entry]');
+  return holder ? Number(holder.getAttribute('data-entry')) : null;
+}
+
 export function Messages({ state, onConnect, onConfigure, onHistory }: { state: ViewState; onConnect: () => void; onConfigure: () => void; onHistory: () => void }) {
   const el = useRef<HTMLDivElement>(null);
   // The list follows the output only while the person is at its bottom: once he scrolls up to read, new output leaves him where he is (28h S19-3).
   const following = useRef(true);
   const shown = useRef(0);
+  // How many entries older than the newest PAGE_ENTRIES are drawn (each load adds PAGE_ENTRIES), and the entries the person pinned: an answer
+  // whose thought he opened, and the entry his text selection is in. A pinned entry stays drawn until he closes it or the selection leaves it.
+  const [extra, setExtra] = useState(0);
+  const [openPins, setOpenPins] = useState<Set<number>>(() => new Set());
+  const [selectedPin, setSelectedPin] = useState<number | null>(null);
+  // A load waits until the one before it is drawn: where the list was, and how tall it was then, so the entry first seen keeps its place.
+  const loading = useRef<{ top: number; height: number } | null>(null);
   useEffect(() => {
     const list = el.current;
     if (!list) { return; }
     const last = state.entries.at(-1);
+    // a conversation that is shorter than the one before (another one opened) starts again at its newest entries, with no pins
+    if (state.entries.length < shown.current) { setExtra(0); setOpenPins(new Set()); setSelectedPin(null); }
     // his own message takes him to the bottom, where the answer comes; so does a conversation that is shorter than the one before (another one opened)
     if (state.entries.length < shown.current || (state.entries.length > shown.current && last?.kind === 'user')) { following.current = true; }
     shown.current = state.entries.length;
     if (following.current) { list.scrollTop = list.scrollHeight; }
   }, [state.entries, state.processing]);
+  // A details of an entry opened or closed pins the entry while it is open. The toggle event does not bubble, so it is heard on the way down.
+  useEffect(() => {
+    const list = el.current;
+    if (!list) { return; }
+    const onToggle = (event: Event) => {
+      const index = entryIndexOf(event.target as Node);
+      if (index === null) { return; }
+      const open = (event.target as HTMLDetailsElement).open;
+      setOpenPins(prev => {
+        const next = new Set(prev);
+        if (open) { next.add(index); } else { next.delete(index); }
+        return next;
+      });
+    };
+    // one selection at a time: the entry it is in is pinned, and the pin is dropped when the selection is empty or in no entry
+    const onSelectionChange = () => {
+      const selection = window.getSelection();
+      setSelectedPin(selection && selection.rangeCount > 0 ? entryIndexOf(selection.anchorNode) : null);
+    };
+    list.addEventListener('toggle', onToggle, true);
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => {
+      list.removeEventListener('toggle', onToggle, true);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    };
+  }, []);
+  // The list keeps the entry it showed first where it was: it moves by the height the older entries added, before the page is painted.
+  useLayoutEffect(() => {
+    const list = el.current;
+    const was = loading.current;
+    if (!list || !was) { return; }
+    list.scrollTop = was.top + (list.scrollHeight - was.height);
+    loading.current = null;
+  }, [extra]);
   const noticeScroll = () => {
     const list = el.current;
-    if (list) { following.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_THE_BOTTOM; }
+    if (!list) { return; }
+    following.current = list.scrollHeight - list.scrollTop - list.clientHeight <= AT_THE_BOTTOM;
+    // at the top, older entries are drawn, as long as there are any and no load is still waiting to be drawn
+    const older = state.entries.length > PAGE_ENTRIES + extra;
+    if (list.scrollTop <= AT_THE_TOP && older && !loading.current) {
+      loading.current = { top: list.scrollTop, height: list.scrollHeight };
+      setExtra(extra + PAGE_ENTRIES);
+    }
   };
+  const pinned = new Set<number>(openPins);
+  if (selectedPin !== null) { pinned.add(selectedPin); }
   return (
     <div className="messages" ref={el} onScroll={noticeScroll}>
       {!state.session && state.entries.length === 0 && !state.loading ? <EmptyState onConnect={onConnect} onConfigure={onConfigure} onHistory={onHistory} /> : null}
-      <EntryList entries={state.entries} processing={state.processing} />
+      <EntryList entries={state.entries} processing={state.processing} indices={drawnIndices(state.entries, extra, pinned)} />
     </div>
   );
 }

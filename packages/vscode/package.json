@@ -59,10 +59,10 @@
       "explorer": [
         {
           "id": "jawataChat.project",
-          "name": "Jawata Project Manager",
+          "name": "Jawata Sprint Manager",
           "type": "webview",
           "icon": "resources/project-icon.svg",
-          "contextualTitle": "Jawata Project Manager"
+          "contextualTitle": "Jawata Sprint Manager"
         }
       ],
       "jawata-chat": [
@@ -203,6 +203,10 @@
         "title": "Start a sprint"
       },
       {
+        "command": "jawataChat.closeStatusNotice",
+        "title": "Close this notice"
+      },
+      {
         "command": "jawataChat.usePlansFolder",
         "title": "Use as plans folder"
       },
@@ -219,6 +223,18 @@
       {
         "command": "jawataChat.importExistingSprints",
         "title": "Import existing sprints…"
+      },
+      {
+        "command": "jawataChat.openPlansFolder",
+        "title": "Open the plans folder"
+      },
+      {
+        "command": "jawataChat.changePlansFolder",
+        "title": "Change the plans folder…"
+      },
+      {
+        "command": "jawataChat.openWorkflowFile",
+        "title": "Open the workflow file"
       }
     ],
     "menus": {
@@ -232,6 +248,21 @@
           "command": "jawataChat.refreshProjectRunning",
           "when": "view == jawataChat.project && jawataChat.refreshRunning",
           "group": "navigation"
+        },
+        {
+          "command": "jawataChat.openPlansFolder",
+          "when": "view == jawataChat.project",
+          "group": "folders@1"
+        },
+        {
+          "command": "jawataChat.changePlansFolder",
+          "when": "view == jawataChat.project",
+          "group": "folders@2"
+        },
+        {
+          "command": "jawataChat.openWorkflowFile",
+          "when": "view == jawataChat.project",
+          "group": "folders@3"
         },
         {
           "command": "jawataChat.importExistingSprints",
@@ -295,6 +326,10 @@
       ],
       "commandPalette": [
         {
+          "command": "jawataChat.closeStatusNotice",
+          "when": "false"
+        },
+        {
           "command": "jawataChat.startSprint",
           "when": "false"
         },
@@ -312,6 +347,18 @@
         },
         {
           "command": "jawataChat.importExistingSprints",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.openPlansFolder",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.changePlansFolder",
+          "when": "false"
+        },
+        {
+          "command": "jawataChat.openWorkflowFile",
           "when": "false"
         }
       ]

@@ -1,4 +1,4 @@
-// The empty project page draws no Set up this project button: the page sends no typed text, so the set-up entry is gone.
+// The empty project page draws the Set up this project → chat button first (28i R1.2 ruling 7); its old premise, that no set-up entry is drawn, is gone.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -52,13 +52,14 @@ async function mount(source) {
   };
 }
 
-test('the empty page draws no Set up this project button', async () => {
+test('the empty page draws the Set up this project → chat button first', async () => {
   const { source } = stubSource(fixture('empty.json'));
   const v = await mount(source);
   try {
-    assert.equal(v.container.querySelector('[data-role="set-up-project"]'), null, 'no set-up button on the empty page');
-    const texts = [...v.container.querySelectorAll('button')].map(b => b.textContent);
-    assert.equal(texts.includes('Set up this project'), false, 'no button reads Set up this project');
+    const first = v.container.querySelector('[data-role="empty-start"] button');
+    assert.ok(first, 'the empty start holds a button');
+    assert.equal(first.getAttribute('data-role'), 'set-up-project', 'the first button is the set-up button');
+    assert.equal(first.textContent, 'Set up this project → chat', 'the button reads Set up this project → chat');
   } finally {
     v.unmount();
   }

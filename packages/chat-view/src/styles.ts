@@ -61,7 +61,10 @@ const RULES: Rule[] = [
   ['.banner-btn:hover', 'background: var(--jc-mine);'],
 
   // the conversation
-  ['.messages', 'flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--jc-gap); padding: var(--jc-pad);'],
+  ['.messages', 'flex: 1; min-height: 0; overflow-y: auto; overflow-anchor: none; display: flex; flex-direction: column; gap: var(--jc-gap); padding: var(--jc-pad);'],
+  // the sentence above the first entry while older turns exist, and the spacers that stand for the entries not drawn (28i round 8, step 8c)
+  ['.earlier-turns', 'align-self: center; font-size: 0.9em; opacity: 0.8; padding: 4px 8px;'],
+  ['.entry-gap', 'flex: none;'],
   ['.message', 'padding: 8px 12px; border-radius: var(--jc-round); overflow-wrap: anywhere;'],
   ['.message.user', 'align-self: flex-end; max-width: 92%; white-space: pre-wrap; background: var(--jc-mine); color: var(--jc-mine-text);'],
   // a message of his of more than six lines is shown folded: its first six lines under a fade, and a button to open it (Stage 27 (z3))
@@ -159,6 +162,8 @@ const RULES: Rule[] = [
   // 28hb-135: a warning, read before the cards: what keeps an agent from loading or a seat of the working chain from being hired
   ['.agents-not-loaded', 'margin: 2px 0 4px; padding: 3px 8px; border-left: 3px solid var(--jc-warn); display: flex; flex-direction: column; gap: 2px;'],
   ['.agents-not-loaded-line', 'color: var(--jc-warn); overflow-wrap: anywhere;'],
+  ['.agents-not-loaded-close', 'font: inherit; margin-left: 6px; padding: 0 4px; border: none; background: transparent; color: var(--jc-quiet); cursor: pointer;'],
+  ['.agents-not-loaded-close::before', "content: '×';"],
   ['.brain-wrap', 'position: relative; display: inline-block;'],
   ['.brain-btn', 'font: inherit; font-size: 0.9em; padding: 0 6px; border-radius: 4px; cursor: pointer; color: var(--jc-quiet); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.brain-btn:hover', 'background: var(--jc-mine);'],
@@ -221,6 +226,7 @@ const RULES: Rule[] = [
   ['.hire-exception-reason', 'color: var(--jc-quiet);'],
   ['.agents-earlier', 'color: var(--jc-quiet); margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--jc-edge);'],
   ['.agents-earlier-title', 'font-weight: 600; padding-left: 18px;'],
+  ['.agents-earlier-check', 'padding-left: 18px; overflow-wrap: anywhere;'],
   ['.agents-earlier-run > summary', 'cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; list-style: none;'],
   ['.agents-earlier-run > summary::-webkit-details-marker', 'display: none;'],
   ['.agents-earlier-run > summary::before', "content: '▸'; display: inline-block; width: 18px;"],
@@ -293,7 +299,7 @@ const RULES: Rule[] = [
   ['.side-thread.side-panel', 'flex: 1; min-height: 0; max-height: none; height: 100%; margin: 0; border: 0; border-radius: 0;'],
   ['.side-panel .side-entries', 'flex: 1;'],
   ['.consult-agent', 'font-size: 11px; color: var(--jc-quiet);'],
-  // the quiet button; every button of the Jawata Project Manager's page is one, whatever class it has, so none there can keep the browser's look
+  // the quiet button; every button of the Jawata Sprint Manager's page is one, whatever class it has, so none there can keep the browser's look
   ['.tool-btn, .project-view button, .project-note button', 'font: inherit; padding: 1px 8px; border-radius: 4px; cursor: pointer; color: var(--jc-text); background: transparent; border: 1px solid var(--jc-edge);'],
   ['.tool-btn:hover, .project-view button:hover, .project-note button:hover', 'background: var(--jc-mine);'],
   ['.tool-btn:disabled, .project-view button:disabled, .project-note button:disabled', 'opacity: 0.5; cursor: default;'],
@@ -338,7 +344,7 @@ const RULES: Rule[] = [
   ['.load-overlay.visible', 'display: flex;'],
   ['.page-failed', 'display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; color: var(--jc-text);'],
 
-  // the Jawata Project Manager's page (packages/project-view), one category of the Explorer: the same tokens as the chat, no colour of its own.
+  // the Jawata Sprint Manager's page (packages/project-view), one category of the Explorer: the same tokens as the chat, no colour of its own.
   // Its root scrolls by a rule of its own element; here it is given its place under a line the page says above it, and its room.
   ['.project-view', 'flex: 1 1 auto; min-height: 0; padding: var(--jc-gap) var(--jc-pad);'],
   ['.project-note', 'flex: none; margin: 0; padding: var(--jc-gap) var(--jc-pad);'],
@@ -374,7 +380,7 @@ export const CHAT_CSS = `${hostRule}\n${scoped(RULES)}\n${MOTION}\n`;
 
 /**
  * Puts the stylesheet into a page's head and returns its element, which the one who put it there takes out again. Every page of ours
- * gets its look this way, the chat's and the Jawata Project Manager's, so there is one stylesheet and no second one beside it.
+ * gets its look this way, the chat's and the Jawata Sprint Manager's, so there is one stylesheet and no second one beside it.
  */
 export function installStyle(page: Document): HTMLStyleElement {
   const style = page.createElement('style');

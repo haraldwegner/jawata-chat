@@ -48,61 +48,12 @@ function stageOf(id, bar) {
 }
 
 import { importedState } from './imported-state.mjs';
-test('the found sprint 28k draws its raw, spec and plan documents in that order, each with one Open, and Open of the spec calls onOpen once with the full path only', async () => {
-  const snapshot = importedState();
-  const found = snapshot.notInTheRecordYet.sprints.find(s => s.name === '28k');
-  const opened = [];
-  let commands = 0;
-  const v = await shown(snapshot, { onOpen: (path) => opened.push(path), onCommand: () => { commands += 1; } });
-  try {
-    const row = v.$$('[data-role="found-sprint"]')[0];
-    const items = [...row.querySelectorAll('[data-role="found-document"]')];
-    assert.equal(items.length, 3, 'three found-document elements');
-    assert.deepEqual(items.map(li => li.getAttribute('data-document')), ['raw', 'spec', 'plan']);
-    assert.deepEqual(items.map(li => li.textContent.replace(/\s*Open$/, '')), ['raw spec: raw.md', 'spec: spec.md', 'plan: plan.md']);
-    for (const li of items) {
-      assert.equal(li.querySelectorAll('[data-role="open-found-document"]').length, 1, 'each has one Open');
-    }
-    const specOpen = items[1].querySelector('[data-role="open-found-document"]');
-    act(() => specOpen.click());
-    assert.equal(opened.length, 1, 'onOpen called once');
-    assert.equal(opened[0], found.documents.spec, 'onOpen called with the full spec path');
-    assert.equal(commands, 0, 'no command sent');
-  } finally { v.dispose(); }
-});
-
-test('the found sprint 28l draws exactly one found-document, the raw one, and a found sprint with all documents empty draws its list with no item', async () => {
-  const snapshot = importedState();
-  const v = await shown(snapshot);
-  try {
-    const rows = v.$$('[data-role="found-sprint"]');
-    const row28l = rows[1];
-    const items = [...row28l.querySelectorAll('[data-role="found-document"]')];
-    assert.equal(items.length, 1, 'one found-document');
-    assert.equal(items[0].getAttribute('data-document'), 'raw');
-  } finally { v.dispose(); }
-
-  const empty = importedState();
-  empty.notInTheRecordYet.sprints = [{
-    name: '28m',
-    documents: { raw: '', brainstorm: '', spec: '', plan: '', design: '' },
-    stageCount: 0, progress: { passed: 0, entered: 0 }, unread: [], phases: [], unplaced: [], deliverables: [],
-  }];
-  empty.notInTheRecordYet.count = 1;
-  const none = await shown(empty);
-  try {
-    const list = none.$('[data-role="found-documents"]');
-    assert.ok(list, 'the found-documents list is drawn');
-    assert.equal(list.querySelectorAll('[data-role="found-document"]').length, 0, 'the list holds no item');
-  } finally { none.dispose(); }
-});
-
 test('the progress of a found sprint reads passed of entered steps (P19)', async () => {
   const snapshot = importedState();
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="found-sprint"]');
-    const spans = (row) => [...row.querySelectorAll(':scope > span')].map(s => s.textContent);
+    const spans = (row) => [...row.querySelectorAll(':scope > div > span')].map(s => s.textContent);
     assert.ok(spans(rows[0]).includes('1 of 4 steps'), `28k reads "1 of 4 steps": ${spans(rows[0]).join(' | ')}`);
     assert.ok(spans(rows[1]).includes('0 of 0 steps'), `28l reads "0 of 0 steps": ${spans(rows[1]).join(' | ')}`);
   } finally { v.dispose(); }
@@ -129,7 +80,7 @@ test('with a release word bound the header still draws no menu (P3)', async () =
   } finally { v.dispose(); }
 });
 
-test('a done stage of an imported sprint reads imported, not seen run; a stage not done, or of an open sprint, does not', async () => {
+test('a done stage of an imported sprint has its bar say jawata did not see the checks run; a stage not done, or of an open sprint, does not', async () => {
   const snapshot = importedState();
   const imported = snapshot.sprints.find(s => s.name === '28h');
   const open = snapshot.sprints.find(s => s.name === '28i');
@@ -146,9 +97,10 @@ test('a done stage of an imported sprint reads imported, not seen run; a stage n
   const v = await shown(snapshot);
   try {
     const row = (sprint, id) => v.$(`[data-role="sprint"][data-sprint="${sprint}"] [data-role="stage-row"][data-stage-id="${id}"]`);
-    const reads = (sprint, id) => row(sprint, id).querySelector('[data-role="imported-not-seen-run"]') !== null;
+    // The reading now sits in the bar's mouseover; the row draws no imported-not-seen-run element.
+    const reads = (sprint, id) => row(sprint, id).querySelector('[data-role="bar"]').getAttribute('title').includes('jawata did not see these checks run.');
     assert.equal(reads('28h', '1'), true, 'imported, done by passed === entered');
-    assert.equal(row('28h', '1').querySelector('[data-role="imported-not-seen-run"]').textContent, 'imported, not seen run');
+    assert.ok(row('28h', '1').querySelector('[data-role="imported-not-seen-run"]') === null, 'the row draws no imported-not-seen-run element');
     assert.equal(reads('28h', '2'), false, 'imported, not done (1 of 2) and not closed');
     assert.equal(reads('28h', '3'), true, 'imported, listed in closed with a 0 of 0 bar');
     assert.equal(reads('28h', '4'), false, 'imported, 0 of 0 and not listed in closed: not done');

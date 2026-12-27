@@ -56,9 +56,9 @@ describe('project page html', () => {
     assert.ok(!scriptSrc.includes('unsafe-inline'), scriptSrc);
   });
 
-  it('has the root element the entry mounts into, and the title Jawata Project Manager', () => {
+  it('has the root element the entry mounts into, and the title Jawata Sprint Manager', () => {
     assert.ok(html().includes('<div id="root"></div>'), html());
-    assert.ok(html().includes('<title>Jawata Project Manager</title>'), html());
+    assert.ok(html().includes('<title>Jawata Sprint Manager</title>'), html());
   });
 
   it('carries the editor\'s colours it is given, in one style element in the head, and no other style (28i-UX-2: it carried none, so nothing followed the theme)', () => {

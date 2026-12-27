@@ -365,3 +365,14 @@ test('(3) 28hb-233: a failed hire of an ended lead is counted once: the lead and
     assert.deepEqual(planIdsIn(v, '.agents-done').sort(), ['fd', 'pm'], 'CONTROL: Done shows the ended lead and its failed hire, each once');
   } finally { v.dispose(); }
 });
+
+test('8b: the Agent Control rows are held by the model; a fold click changes no row and a changed hire shows its new state', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, card('dev', 'dev', 'done'));
+    await act(async () => { v.$('.hire[data-plan-id="dev"] .hire-fold').click(); });
+    await post(v, card('dev', 'dev', 'failed'));
+    assert.match(v.$('.hire[data-plan-id="dev"] .hire-state').textContent, /failed/, '8b: the row does not show the new state');
+  } finally { v.dispose(); }
+});

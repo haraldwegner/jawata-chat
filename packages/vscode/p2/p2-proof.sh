@@ -20,7 +20,8 @@ P1="/home/harald/CursorProjects/jawata-plans/sprint-28/mcp/28i-evidence/b1-cut/p
 P1_DIST="${P2_DIST:-/home/harald/CursorProjects/jawata-mcp/build/dist/target/dist}"
 JAR="$P1_DIST/jawata.jar"
 FWD="${P2_FORWARDER:-/home/harald/CursorProjects/jawata-studio/src-tauri/binaries/jawata-forwarder-x86_64-unknown-linux-gnu}"
-EDITOR="$VSC/.vscode-test/vscode-linux-x64-1.148.0"
+EDITOR_VERSION="${P2_EDITOR_VERSION:-1.148.0}"
+EDITOR="$VSC/.vscode-test/vscode-linux-x64-$EDITOR_VERSION"
 CLI="$REPO/node_modules/@vscode/test-cli/out/bin.mjs"
 NODE="$(command -v node)"
 WINDOW_LIMIT=330
@@ -30,7 +31,7 @@ T="/var/tmp/jawata-b1-p2-$$"
 for need in "$JAR" "$FWD" "$P1/p1-cases.py" "$P1/p1-standin.py" "$CLI"; do
     [ -e "$need" ] || { echo "missing: $need (exit 2)"; exit 2; }
 done
-[ -d "$EDITOR" ] || { echo "the editor 1.148.0 is not cached under packages/vscode/.vscode-test (exit 2): nothing is downloaded"; exit 2; }
+[ -d "$EDITOR" ] || { echo "the editor $EDITOR_VERSION is not cached under packages/vscode/.vscode-test (exit 2): nothing is downloaded"; exit 2; }
 [ -d "$REPO/packages/vscode/out/test-p2" ] || { echo "packages/vscode/out/test-p2 is missing: run the rows build and package-build first (exit 2)"; exit 2; }
 for tool in xvfb-run import node java; do command -v "$tool" >/dev/null || { echo "$tool is missing (exit 2)"; exit 2; }; done
 [ -x "$FWD" ] || { echo "no forwarder at $FWD (exit 2)"; exit 2; }
@@ -209,11 +210,12 @@ run_window() {
     python3 -I "$P1/p1-cases.py" prompts "$n" "$T" "$T/p2-prompt-$w.json" || { echo "FAIL $(echo "$w" | tr a-z A-Z): the prompt could not be written (exit 2)"; exit 2; }
     settings_for "$w"
     export P2_CASE="$w" P2_ROOT="$T" P2_PROMPT="$T/p2-prompt-$w.json" P2_PICTURE_DIR="$EVID" P2_W1_FOLDER="$T/t/docs" P2_W2_FOLDER="$T/t/b" \
-           P2_USER_DATA="$T/user-$w" P2_EXTENSIONS="$T/ext" P2_HOME="$T/home" P2_PATH="$PROOF_PATH" P2_NODE="$NODE" P2_CLI="$CLI"
+           P2_USER_DATA="$T/user-$w" P2_EXTENSIONS="$T/ext" P2_HOME="$T/home" P2_PATH="$PROOF_PATH" P2_NODE="$NODE" P2_CLI="$CLI" \
+           P2_EDITOR_VERSION="$EDITOR_VERSION"
     ( cd "$REPO/packages/vscode" && exec xvfb-run -a bash -c '
         env -i DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-}" HOME="$P2_HOME" PATH="$P2_PATH" LANG=C.UTF-8 JAWATA_CHAT_CONNECT_AT_START=1 \
             P2_CASE="$P2_CASE" P2_ROOT="$P2_ROOT" P2_PROMPT="$P2_PROMPT" P2_PICTURE_DIR="$P2_PICTURE_DIR" P2_W1_FOLDER="$P2_W1_FOLDER" \
-            P2_W2_FOLDER="$P2_W2_FOLDER" P2_USER_DATA="$P2_USER_DATA" P2_EXTENSIONS="$P2_EXTENSIONS" \
+            P2_W2_FOLDER="$P2_W2_FOLDER" P2_USER_DATA="$P2_USER_DATA" P2_EXTENSIONS="$P2_EXTENSIONS" P2_EDITOR_VERSION="$P2_EDITOR_VERSION" \
             "$P2_NODE" "$P2_CLI" --config .vscode-test-p2.mjs --label "$1"
     ' bash "$w" ) > "$T/window-$w.log" 2>&1 &
     wpid=$!; WPID="$wpid"; echo "$wpid" > "$T/driver.pid"

@@ -20,7 +20,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 20,
+      "contractVersion": 22,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",
@@ -40,7 +40,23 @@
     {
       "type": "snapshot",
       "state": {
-        "contractVersion": 20,
+        "contractVersion": 22,
+        "agentRows": {
+          "agents": [],
+          "aloneChecks": [],
+          "checks": {},
+          "done": [],
+          "earlier": {},
+          "earlierNeverStarted": [],
+          "neverStarted": [],
+          "orphanChecks": [],
+          "others": [],
+          "rows": [],
+          "runs": []
+        },
+        "earlierTurns": 0,
+        "olderAsking": false,
+        "runTurns": {},
         "session": {
           "sessionId": "sessionId#1",
           "agentName": "Claude Agent",
@@ -95,7 +111,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 20,
+      "contractVersion": 22,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",
@@ -311,6 +327,10 @@
           "count": 0
         }
       }
+    },
+    {
+      "type": "earlierTurns",
+      "count": 0
     },
     {
       "type": "loadSessionEnd",

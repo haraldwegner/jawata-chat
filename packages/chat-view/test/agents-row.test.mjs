@@ -272,3 +272,72 @@ test('28h z85: a working agent\'s row shows the latest line it wrote about what 
     assert.ok(!v.$('.hire[data-plan-id="p-s"] .hire-step'), 'an ended agent still says what it is doing');
   } finally { v.dispose(); }
 });
+
+// 8f-b (banner half): each notice of an agent that cannot load carries a close control; a closed notice stays closed for the same words.
+const noticeOf = (agent, why) => ({ sessionUpdate: 'session_info_update', _meta: { 'jawata/loadError': { agent, why } } });
+const noticeLines = v => v.$$('.agents-not-loaded-line').map(e => e.textContent);
+const closeOf = (v, index) => v.$$('.agents-not-loaded-line .agents-not-loaded-close')[index];
+
+test('8f-b (a): a notice for developer has one line, and inside it a close button with the aria-label `Close this notice`', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, noticeOf('developer', 'developer: Cursor is not logged in; log in with: cursor-agent login'));
+    assert.equal(v.$$('.agents-not-loaded .agents-not-loaded-line').length, 1, 'one line');
+    const close = closeOf(v, 0);
+    assert.ok(close, 'the line has a close button');
+    assert.equal(close.getAttribute('aria-label'), 'Close this notice');
+    assert.equal(close.closest('.agents-not-loaded-line')?.className, 'agents-not-loaded-line', 'the button is inside the line');
+  } finally { v.dispose(); }
+});
+
+test('8f-b (b): a click on the close button removes that line; when it was the only line the whole `.agents-not-loaded` block is gone', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, noticeOf('developer', 'developer: Cursor is not logged in; log in with: cursor-agent login'));
+    await v.click(closeOf(v, 0));
+    assert.equal(v.$$('.agents-not-loaded-line').length, 0, 'the line is gone');
+    assert.equal(v.$('.agents-not-loaded'), null, 'the banner is gone with its last line');
+  } finally { v.dispose(); }
+});
+
+test('8f-b (c): with two notices, closing one leaves the other', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, noticeOf('developer', 'developer: Cursor is not logged in.'));
+    await post(v, noticeOf('main', 'main: no program is set for it.'));
+    await v.click(closeOf(v, 0));
+    assert.deepEqual(noticeLines(v), ['main: no program is set for it.'], 'only developer was closed');
+    assert.ok(v.$('.agents-not-loaded'), 'the banner stays for main');
+  } finally { v.dispose(); }
+});
+
+test('8f-b (d): the same notice with the same words does not come back once closed; other words, or other words after an empty reason, show', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, noticeOf('developer', 'developer: Cursor is not logged in.'));
+    await v.click(closeOf(v, 0));
+    await post(v, noticeOf('developer', 'developer: Cursor is not logged in.'));
+    assert.deepEqual(noticeLines(v), [], 'the same words stay closed');
+    await post(v, noticeOf('developer', 'developer: a different reason.'));
+    assert.deepEqual(noticeLines(v), ['developer: a different reason.'], 'other words show');
+    await v.click(closeOf(v, 0));
+    await post(v, noticeOf('developer', ''));
+    await post(v, noticeOf('developer', 'developer: a third reason.'));
+    assert.deepEqual(noticeLines(v), ['developer: a third reason.'], 'after the engine took it back and said it anew with other words, it shows');
+  } finally { v.dispose(); }
+});
+
+test('8f-b (e) CONTROL: with no click both notice lines stay', async () => {
+  const v = await viewOn('R12', { role: 'agents' });
+  try {
+    await ready(v);
+    await post(v, noticeOf('developer', 'developer: one.'));
+    await post(v, noticeOf('main', 'main: two.'));
+    assert.deepEqual(noticeLines(v), ['developer: one.', 'main: two.']);
+    assert.equal(v.$$('.agents-not-loaded-close').length, 2, 'each line has its close button');
+  } finally { v.dispose(); }
+});

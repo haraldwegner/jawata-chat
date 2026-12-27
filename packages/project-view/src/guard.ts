@@ -17,6 +17,7 @@ import type { ProjectSnapshot } from './types.js';
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isText = (v: unknown): v is string => typeof v === 'string';
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isWholeCount = (v: unknown): boolean => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 const isTextList = (v: unknown): boolean => Array.isArray(v) && v.every(isText);
 const oneOf = (values: readonly string[]) => (v: unknown): boolean => isText(v) && values.includes(v);
 
@@ -37,12 +38,20 @@ function isPlan(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isText(v.name) && isNumber(v.passed) && isNumber(v.entered);
 }
 
+/** A findings object: a whole count not below least and a text file. Callers accept an absent key and refuse a null one. */
+function isFindings(v: unknown, least: number): boolean {
+  return isRecord(v) && typeof v.count === 'number' && Number.isInteger(v.count) && v.count >= least && isText(v.file);
+}
+
 function isStage(v: unknown): boolean {
   return isRecord(v) && isText(v.id) && isNumber(v.order) && isText(v.title) && isText(v.origin) && isText(v.checkpoint)
     && typeof v.mark === 'boolean' && isText(v.phase) && isRecord(v.release) && isRecord(v.bar) && isNumber(v.bar.passed) && isNumber(v.bar.entered)
     && typeof v.running === 'boolean' && Array.isArray(v.plans) && v.plans.every(isPlan)
     && (v.audit === undefined || v.audit === null || isAuditState(v.audit))
-    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'));
+  && (v.checkpointSummary === undefined || v.checkpointSummary === null || typeof v.checkpointSummary === 'string')
+    && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
+    && (v.findings === undefined || isFindings(v.findings, 1))
+    && (v.runEndsHere === undefined || typeof v.runEndsHere === 'boolean');
 }
 
 const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];
@@ -52,7 +61,13 @@ const isTextOrNull = (v: unknown): boolean => v === null || isText(v);
 /** A progress row of a sprint (PM12): one of the four row words, text name and said, numbers passed and total, percent, changedAt and changedBy null or typed, stages a list of text. */
 function isProgressRow(v: unknown): boolean {
   return isRecord(v) && oneOf(PROGRESS_ROWS)(v.row) && isText(v.name) && isText(v.said) && isNumber(v.passed) && isNumber(v.total)
-    && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt) && isNumberOrNull(v.changedBy) && isTextList(v.stages);
+    && isNumberOrNull(v.percent) && isTextOrNull(v.changedAt) && isNumberOrNull(v.changedBy) && isTextList(v.stages)
+    && (v.releaseState === undefined || isReleaseState(v.releaseState));
+}
+
+/** The release row's state word: released, waits for you, or after a stage with at least one character after the word after. */
+function isReleaseState(v: unknown): boolean {
+  return v === 'released' || v === 'waits for you' || (typeof v === 'string' && v.startsWith('after ') && v.length > 'after '.length);
 }
 
 /** The whole of a sprint's progress (PM12). */
@@ -96,17 +111,25 @@ function isOrder(v: unknown): boolean {
 }
 
 /** A waiting row: a signOff row holds its documentStep, an approvePlan row its documentStep (and phase and reason as text when present); any other row is a release row. */
+/** The two words a waiting row may carry (gateWord, needWord): absent is accepted, and a present one must be text. */
+const optionalWords = (v: Record<string, unknown>): boolean =>
+  (v.gateWord === undefined || isText(v.gateWord)) && (v.needWord === undefined || isText(v.needWord));
+
+/** A waiting row: a signOff row holds its documentStep, an approvePlan row its documentStep (and phase and reason as text when present), a decisions row its sprint and documentStep; any other row is a release row. */
 function isWaitingRow(v: unknown): boolean {
   if (!isRecord(v)) { return false; }
-  if (v.kind === 'signOff') { return isText(v.sprint) && isText(v.documentStep); }
+  if (v.kind === 'signOff') { return isText(v.sprint) && isText(v.documentStep) && optionalWords(v); }
   if (v.kind === 'approvePlan') {
-    return isText(v.sprint) && isText(v.documentStep) && (v.phase === undefined || isText(v.phase)) && (v.reason === undefined || isText(v.reason));
+    return isText(v.sprint) && isText(v.documentStep) && (v.phase === undefined || isText(v.phase)) && (v.reason === undefined || isText(v.reason))
+      && optionalWords(v);
   }
+  if (v.kind === 'decisions') { return isText(v.sprint) && isText(v.documentStep) && optionalWords(v); }
   if (v.kind === 'showstopper') {
     return isText(v.sprint) && isText(v.id) && (v.stage === null || isText(v.stage)) && (v.documentStep === null || isText(v.documentStep))
       && isRecord(v.step) && isText(v.step.gate) && isText(v.step.checkpoint) && (v.step.phase === undefined || v.step.phase === null || isText(v.step.phase))
       && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
-      && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind));
+      && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind))
+      && optionalWords(v);
   }
   return true;
 }
@@ -120,7 +143,14 @@ function isSprint(v: unknown): boolean {
   }
   if (v.standing !== undefined && !oneOf(STANDINGS)(v.standing)) { return false; }
   if (v.cutFrom !== undefined && !isText(v.cutFrom)) { return false; }
+  // the state phrase: any string, the empty string included (it draws nothing); an absent key is accepted
+  if (v.statePhrase !== undefined && typeof v.statePhrase !== 'string') { return false; }
   if (v.unread !== undefined && !isTextList(v.unread)) { return false; }
+  if (v.otherHeadings !== undefined && !isWholeCount(v.otherHeadings)) { return false; }
+  if (v.findings !== undefined && !isFindings(v.findings, 0)) { return false; }
+  if (v.stagesDone !== undefined && !isWholeCount(v.stagesDone)) { return false; }
+  if (v.stagesTotal !== undefined && !isWholeCount(v.stagesTotal)) { return false; }
+  if (v.additions !== undefined && !isWholeCount(v.additions)) { return false; }
   if (v.audits !== undefined && !(Array.isArray(v.audits) && v.audits.every(isAudit))) { return false; }
   if (v.progress !== undefined && !(Array.isArray(v.progress) && v.progress.every(isProgressRow))) { return false; }
   if (v.whole !== undefined && !isProgressWhole(v.whole)) { return false; }
@@ -163,7 +193,7 @@ function isRefreshState(v: unknown): boolean {
 function isOrderWords(v: unknown): boolean {
   if (v === undefined) { return true; }
   if (!isRecord(v)) { return false; }
-  for (const key of ['IMPORT', 'STARTUP_DOCUMENT', 'RELEASE', 'REFRESH'] as const) {
+  for (const key of ['IMPORT', 'STARTUP_DOCUMENT', 'RELEASE', 'REFRESH', 'SETUP', 'CUT_AGAIN'] as const) {
     if (v[key] !== undefined && !isText(v[key])) { return false; }
   }
   if (v.PHASES !== undefined && !(Array.isArray(v.PHASES) && v.PHASES.every(r => isRecord(r) && isText(r.sprint) && isText(r.words)))) { return false; }
@@ -179,5 +209,12 @@ function isPathMark(v: unknown): boolean {
 
 /** The engine's releaseWordBindsTo: absent or null, or a record whose sprint and stage are both text; anything else is refused. */
 function isReleaseWordBinding(v: unknown): boolean {
-  return v === undefined || v === null || (isRecord(v) && isText(v.sprint) && isText(v.stage));
+  if (v === undefined || v === null) { return true; }
+  if (!isRecord(v) || !isText(v.sprint) || !isText(v.stage)) { return false; }
+  if (v.ships !== undefined && !isTextList(v.ships)) { return false; }
+  if (v.checkpoints !== undefined && !(Array.isArray(v.checkpoints)
+    && v.checkpoints.every(c => isRecord(c) && isText(c.stage) && isText(c.checkpoint) && typeof c.passed === 'boolean'))) { return false; }
+  if (v.checksPassed !== undefined && !isWholeCount(v.checksPassed)) { return false; }
+  if (v.checksEntered !== undefined && !isWholeCount(v.checksEntered)) { return false; }
+  return true;
 }

@@ -1,5 +1,5 @@
 // The page's work entries give an order: a click opens one question and sends nothing, Confirm sends the one give_order command, Cancel
-// sends nothing; nothing is ever passed to the prompt channel. The empty page keeps two of its buttons; a work entry's mouseover shows
+// sends nothing; nothing is ever passed to the prompt channel. The empty page keeps its start buttons after the set-up button; a work entry's mouseover shows
 // the words of the newest order of its kind; a sprint not open has no cut-into-phases menu.
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
@@ -94,16 +94,6 @@ test('a page with sprints draws no Import existing sprints entry and no header m
   } finally { m.unmount(); }
 });
 
-test('Import existing sprints on the empty page opens the question and Confirm sends give_order IMPORT', async () => {
-  const snap = fixture('empty.json');
-  await checkEntry({
-    snapshot: snap,
-    open: m => m.$('[data-role="import-existing"]'),
-    question: 'Import the existing sprints of this project?',
-    command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: snap.plansFolder ?? '' } },
-  });
-});
-
 test('New start-up document on the empty page opens the question and Confirm sends give_order STARTUP_DOCUMENT', async () => {
   await checkEntry({
     snapshot: fixture('empty.json'),
@@ -120,69 +110,52 @@ test('Release from the Waiting-for-you row opens the release question and Confir
   try {
     assert.ok(gone.$('[data-role="menu-release"]') === null, 'no menu-release');
   } finally { gone.unmount(); }
-  await checkEntry({
-    snapshot: snap,
-    open: m => m.$$('[data-role="waiting-row"] button').find(b => b.textContent === 'Release…'),
-    question: `Release ${binds.sprint} ${binds.stage}?`,
-    command: { name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } },
-  });
+  // the release entry lives in the bound stage's row menu (census: the release row menu); its question is drawn inside that row
+  const stage = `[data-role="sprint"][data-sprint="${binds.sprint}"] [data-role="stage-row"][data-stage-id="${binds.stage}"]`;
+  const first = stubSource(snap);
+  const m = await mount(first.source);
+  try {
+    await m.click(m.$(`${stage} [data-role="stage-more"]`));
+    await m.click(m.$(`${stage} [data-role="release-entry"]`));
+    assert.deepEqual(first.state.commands, []);
+    assert.deepEqual(first.state.prompts, []);
+    assert.equal(m.$('[data-role="question-text"]').textContent, `Release R${binds.stage} now?`);
+    await m.click(m.$('[data-role="confirm-question"]'));
+    assert.deepEqual(first.state.commands, [{ name: 'give_order', arguments: { kind: 'RELEASE', subject: binds.stage } }]);
+    assert.deepEqual(first.state.prompts, []);
+  } finally { m.unmount(); }
+  const second = stubSource(snap);
+  const n = await mount(second.source);
+  try {
+    await n.click(n.$(`${stage} [data-role="stage-more"]`));
+    await n.click(n.$(`${stage} [data-role="release-entry"]`));
+    await n.click(n.$('[data-role="cancel-question"]'));
+    assert.deepEqual(second.state.commands, []);
+    assert.deepEqual(second.state.prompts, []);
+  } finally { n.unmount(); }
 });
 
-test('Cut this sprint into phases opens the question and Confirm sends give_order PHASES for the sprint', async () => {
-  await checkEntry({
-    snapshot: fixture('marked-two.json'),
-    open: m => m.$('[data-role="menu-cut-phases"]'),
-    question: 'Cut sprint 28j into phases?',
-    command: { name: 'give_order', arguments: { kind: 'PHASES', subject: '28j' } },
-  });
-});
-
-test('the empty page draws no Start a sprint and no Set up this project button', async () => {
+test('the empty page draws no Start a sprint button', async () => {
   const m = await mount(stubSource(fixture('empty.json')).source);
   try {
     assert.equal(m.$$('button').filter(b => b.textContent === 'Start a sprint').length, 0);
-    assert.equal(m.$$('button').filter(b => b.textContent === 'Set up this project').length, 0);
   } finally { m.unmount(); }
 });
 
-test('the empty page Import entry shows the import sentence as its mouseover, not the IMPORT words or the words of an order row', async () => {
-  const snap = fixture('empty.json');
-  snap.orders = [{ id: 'o1', kind: 'IMPORT', state: 'WAITING', words: 'W-IMPORT', waits: '', withdrawable: true }];
-  snap.orderWords = { ...(snap.orderWords ?? {}), IMPORT: 'THE-IMPORT-WORDS' };
-  const m = await mount(stubSource(snap).source);
-  try {
-    const title = m.$('[data-role="import-existing"]').title;
-    assert.equal(title, 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.');
-    assert.notEqual(title, 'THE-IMPORT-WORDS');
-    assert.notEqual(title, 'W-IMPORT');
-  } finally { m.unmount(); }
-});
-
-test('the empty page Import entry with no IMPORT words in orderWords still shows the import sentence as its mouseover', async () => {
-  const snap = fixture('empty.json');
-  snap.orderWords = { ...(snap.orderWords ?? {}) };
-  delete snap.orderWords.IMPORT;
-  const m = await mount(stubSource(snap).source);
-  try {
-    assert.equal(m.$('[data-role="import-existing"]').title, 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.');
-  } finally { m.unmount(); }
-});
-
-test('a closed sprint has no sprint ⋯ menu; an open one and an imported one have it (P11)', async () => {
+test('a closed sprint draws no section; an open one and an imported one draw their sprint ⋯ (P11)', async () => {
   const snap = fixture('marked-two.json');
+  const name = snap.sprints[0].name;
   snap.sprints[0].standing = 'closed';
   const m = await mount(stubSource(snap).source);
   try {
-    assert.equal(m.$$('[data-role="sprint-menu"]').length, 0);
+    assert.ok(m.$(`[data-role="sprint"][data-sprint="${name}"]`) === null, 'a closed sprint draws no section');
   } finally { m.unmount(); }
   for (const standing of ['open', 'imported']) {
     const s = fixture('marked-two.json');
     s.sprints[0].standing = standing;
     const n = await mount(stubSource(s).source);
     try {
-      assert.equal(n.$$('[data-role="sprint-menu"]').length, 1, `a ${standing} sprint draws its ⋯`);
-      assert.ok(n.$('[data-role="sprint-menu"] [data-role="close-sprint"]'), `its ⋯ holds Close sprint (${standing})`);
-      assert.equal(n.$$('[data-role="menu-cut-phases"]').length, standing === 'open' ? 1 : 0, `cut into phases only for an open sprint (${standing})`);
+      assert.ok(n.$(`[data-role="sprint"][data-sprint="${name}"] [data-role="sprint-more"]`), `a ${standing} sprint draws its ⋯`);
     } finally { n.unmount(); }
   }
 });

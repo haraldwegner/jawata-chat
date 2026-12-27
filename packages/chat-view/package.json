@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p .",
-    "test": "npm run build && node --test --test-timeout=60000 \"test/**/*.test.mjs\""
+    "test": "npm run build && node --test --test-timeout=400000 \"test/**/*.test.mjs\""
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

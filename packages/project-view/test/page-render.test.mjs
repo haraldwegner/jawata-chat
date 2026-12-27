@@ -44,13 +44,16 @@ test('the stage rows come in the fixture order, and each bar reads passed of ent
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="stage-row"]');
-    assert.deepEqual(rows.map(r => r.getAttribute('data-stage-id')), expectedIds);
+    // T2d (ruling 15): the stages stand in no group, but the rows of the deliverable, fix and release rows hold some
+    // of them; the order of the DOM is not the fixture order, so each stage is checked once, by its id
+    assert.deepEqual(rows.map(r => r.getAttribute('data-stage-id')).sort(), [...expectedIds].sort());
     rows.forEach((row, i) => {
-      const bar = stages[i].bar;
+      const stage = stages.find(s => s.id === row.getAttribute('data-stage-id'));
+      const bar = stage.bar;
       // the bar is drawn: its fill width is the percent, and the words passed of entered are its title only
       const percent = bar.entered > 0 ? Math.round((100 * bar.passed) / bar.entered) : 0;
-      assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stages[i].id}`);
-      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} checks passed`, `bar title of stage ${stages[i].id}`);
+      assert.equal(row.querySelector('[data-role="bar-fill"]').style.width, `${percent}%`, `drawn bar of stage ${stage.id}`);
+      assert.equal(row.querySelector('[data-role="bar"]').getAttribute('title'), `${bar.passed} of ${bar.entered} steps passed`, `bar title of stage ${stage.id}`);
     });
     // not published with a folder: the header line is empty, and the folder segment is not drawn
     const folderSegment = snapshot.plansFolder.split('/').pop();
@@ -65,7 +68,7 @@ test('with two marked stages the top action reads Run the marked stages (2), and
   assert.equal(marked.length, 2, 'the fixture marks two stages');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (2)');
+    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (2) → chat');
     for (const row of v.$$('[data-role="stage-row"]')) {
       assert.equal(row.querySelectorAll('[data-role="row-run-marked"]').length, 0, `stage ${row.getAttribute('data-stage-id')} holds no row-run-marked`);
     }
@@ -77,7 +80,7 @@ test('with three marked stages the top action reads Run the marked stages (3)', 
   assert.equal(stagesOf(snapshot).filter(s => s.mark).length, 3, 'the fixture marks three stages');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (3)');
+    assert.equal(v.$('[data-role="run-marked"]').textContent, 'Run the marked stages (3) → chat');
   } finally { v.dispose(); }
 });
 
@@ -86,24 +89,24 @@ test('an empty record shows the empty start, and no top action and no stage row'
   assert.equal(snapshot.sprints.length, 0, 'the fixture holds no sprint');
   const v = await shown(snapshot);
   try {
-    assert.match(v.$('[data-role="empty-start"]').textContent, /No sprints yet\./);
-    assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Import existing sprints…');
+    assert.match(v.$('[data-role="empty-start"]').textContent, /This workspace has no project plan yet\./);
+    assert.equal(v.$('[data-role="empty-start"] button').textContent, 'Set up this project → chat');
     assert.equal(v.$('[data-role="run-marked"]'), null);
     assert.equal(v.$$('[data-role="stage-row"]').length, 0);
   } finally { v.dispose(); }
 });
 
-test('the empty page draws Import existing sprints… and New start-up document', async () => {
+test('the empty page draws Set up this project → chat and New start-up document → chat, in that order, and no Import existing sprints… button', async () => {
   const v = await shown(fixture('empty.json'));
   try {
     const labels = v.$$('[data-role="empty-start"] button').map(b => b.textContent);
-    assert.deepEqual(labels, ['Import existing sprints…', 'New start-up document']);
-    assert.ok(v.$('[data-role="import-existing"]'));
+    assert.deepEqual(labels, ['Set up this project → chat', 'New start-up document → chat']);
+    assert.equal(v.$('[data-role="import-existing"]'), null);
     assert.ok(v.$('[data-role="new-startup-document"]'));
   } finally { v.dispose(); }
 });
 
-test('Choose plans folder… is drawn with a null plans folder and a chooser, not with a path, and not without a chooser', async () => {
+test('the plans-folder change button is drawn beside a named plans folder when a chooser is given, and not without a chooser or with no plans folder named', async () => {
   const nullFolder = structuredClone(fixture('empty.json'));
   nullFolder.plansFolder = null;
   const chooser = async () => null;
@@ -112,16 +115,16 @@ test('Choose plans folder… is drawn with a null plans folder and a chooser, no
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => { root.render(createElement(ProjectView, { snapshot, onChoosePlansFolder, onCommand() {}, onOpen() {} })); });
-    const found = container.querySelector('[data-role="choose-plans-folder"]');
+    const found = container.querySelector('[data-role="plans-folder-change"]');
     act(() => root.unmount()); container.remove();
     return found !== null;
   };
-  assert.equal(await drawn(nullFolder, chooser), true, 'null plans folder and a chooser: drawn');
-  assert.equal(await drawn(fixture('empty.json'), chooser), false, 'a plans folder path: not drawn');
+  assert.equal(await drawn(nullFolder, chooser), false, 'null plans folder and a chooser: not drawn; the editor title bar offers the choice then');
+  assert.equal(await drawn(fixture('empty.json'), chooser), true, 'a named plans folder and a chooser: the change button is drawn');
   assert.equal(await drawn(nullFolder, undefined), false, 'no chooser given: not drawn');
 });
 
-test('with a waiting release the Waiting for you list holds its row, and the stage row shows release: yes', async () => {
+test('with a waiting release the Waiting for you list holds its row, and the stage row is drawn with no release-mark element', async () => {
   const snapshot = fixture('release-waiting.json');
   assert.ok(snapshot.waitingForYou.length >= 1, 'the fixture holds a waiting row');
   const waiting = snapshot.waitingForYou[0];
@@ -129,9 +132,10 @@ test('with a waiting release the Waiting for you list holds its row, and the sta
   try {
     const items = v.$$('[data-role="waiting-row"]');
     assert.equal(items.length, snapshot.waitingForYou.length);
-    assert.match(items[0].textContent, new RegExp(`${waiting.sprint}.*${waiting.stage}.*ready to release`));
+    assert.match(items[0].textContent, new RegExp(`${waiting.sprint} · R${waiting.stage}.*release sign-off`));
     const row = v.$(`[data-role="stage-row"][data-stage-id="${waiting.stage}"]`);
-    assert.ok(row.querySelector('[data-role="release-mark"]'), 'the stage row shows a release mark');
+    assert.ok(row, 'the stage row is drawn');
+    assert.ok(row.querySelector('[data-role="release-mark"]') === null, 'the stage row draws no release-mark element; its release is in the menu');
   } finally { v.dispose(); }
 });
 
@@ -172,34 +176,18 @@ test('a not-in-the-record count of 0 has no such line', async () => {
   } finally { none.dispose(); }
 });
 
-test('the import-found sprints: the closed 28g is greyed and holds no button, 28h has Close sprint, Sign off import and Add audit from file…, 28i has Close sprint and Add audit from file… and no Sign off import', async () => {
+test('the import-found sprints: the closed 28g is not drawn, and 28h and 28i draw no Sign off import', async () => {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   await act(async () => { root.render(createElement(ProjectView, { snapshot: importedState(), onCommand() {}, onOpen() {}, onChooseFile: async () => null })); });
   const v = { $: (s) => container.querySelector(s), dispose: () => { act(() => root.unmount()); container.remove(); } };
   try {
-    const closed = v.$('[data-role="sprint"][data-sprint="28g"]');
-    assert.equal(closed.getAttribute('data-standing'), 'closed');
-    assert.ok(Number(closed.style.opacity) < 1, 'the closed sprint is greyed');
-    assert.equal(closed.querySelectorAll('button:not([data-role="fold-sprint"]):not([data-role="fold-documents"])').length, 0, 'no action button; the fold toggles are drawn on every sprint');
+    assert.ok(v.$('[data-role="sprint"][data-sprint="28g"]') === null, 'the closed 28g is not drawn');
     const imported = v.$('[data-role="sprint"][data-sprint="28h"]');
-    for (const role of ['sign-import-sprint', 'add-audit-from-file']) { assert.ok(imported.querySelector(`[data-role="${role}"]`), `28h has ${role}`); }
-    assert.ok(imported.querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close sprint is in the sprint ⋯ of 28h');
+    assert.ok(imported.querySelector('[data-role="sign-import-sprint"]') === null, '28h has no Sign off import');
     const open = v.$('[data-role="sprint"][data-sprint="28i"]');
-    assert.ok(open.querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close sprint is in the sprint ⋯ of 28i');
-    assert.ok(open.querySelector('[data-role="add-audit-from-file"]'));
     assert.equal(open.querySelector('[data-role="sign-import-sprint"]'), null);
-  } finally { v.dispose(); }
-});
-
-test('the audit rows show the imported file, the unsigned state and the hire audit', async () => {
-  const v = await shown(importedState());
-  try {
-    const text = v.container.textContent;
-    assert.match(text, /imported from R1-spec-audit\.md, not run by the engine/);
-    assert.match(text, /, not yet signed/);
-    assert.ok(!text.includes('audited by a hire'), 'the hire audit is not labelled');
   } finally { v.dispose(); }
 });
 

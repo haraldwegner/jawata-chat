@@ -94,67 +94,14 @@ test('a document row reads step · state · file name in words', async () => {
   try {
     const row = view.$('[data-role="phase"][data-phase="SPEC"]');
     assert.ok(row, 'the SPEC document row is drawn');
-    assert.equal(row.textContent.split(/Sign off|Open/)[0].trim(), 'spec · in progress · spec.md');
-  } finally { view.unmount(); }
-});
-
-test('an audit of gate RAW_SPEC reads the spec\'s audit in words', async () => {
-  const snapshot = fixture('marked-two.json');
-  const sprint = snapshot.sprints[0];
-  sprint.audits = [{ id: 'a1', gate: 'RAW_SPEC', checkpoint: 'spec', round: 1, verdict: 'SIGN_OFF', kind: 'imported', file: '/a/b/audit.md', baseline: '', audited: '', counts: true, signedAt: null, awaitsSignature: true }];
-  const { source } = stubSource(snapshot);
-  const view = await mount(source);
-  try {
-    assert.match(view.text(), /the spec's audit round/);
+    assert.equal(row.textContent.split('⋯')[0].trim(), 'spec · in progress\u00a0·\u00a0spec.md');
   } finally { view.unmount(); }
 });
 
 // FX-C5 (P16, P20): the verdict in words, the import said once, the raw document as the raw spec.
 import { importedState } from './imported-state.mjs';
 
-test('the audit lines read the verdict in words and say imported once; no line reads audited by a hire or SIGN-OFF (P16)', async () => {
-  const { source } = stubSource(importedState());
-  const view = await mount(source);
-  try {
-    const linesOf = (name) => view.$$(`[data-role="sprint"][data-sprint="${name}"] [data-role="audit-row"]`).map(li => li.textContent);
-    assert.deepEqual(linesOf('28h'), [
-      "the spec's audit round 1 signed off, imported from R1-spec-audit.md, not run by the engine, not yet signed",
-      "the spec's audit round 2 refused, imported from R2-spec-audit.md, not run by the engine, not yet signed",
-    ]);
-    assert.deepEqual(linesOf('28i'), [
-      "the spec's audit round 1 signed off, imported from R1-spec-audit.md, not run by the engine",
-      "the spec's audit round 2 signed off",
-    ]);
-    for (const line of [...linesOf('28h'), ...linesOf('28i')]) {
-      assert.ok((line.match(/imported/g) ?? []).length <= 1, `imported is said at most once: ${line}`);
-    }
-    assert.ok(!view.text().includes('audited by a hire'), 'no "audited by a hire"');
-    assert.ok(!view.text().includes('SIGN-OFF'), 'no SIGN-OFF capitals');
-  } finally { view.unmount(); }
-});
-
-test('any other verdict (the guard lets NONE through) reads lower case (P16)', async () => {
-  const snapshot = importedState();
-  snapshot.sprints.find(s => s.name === '28h').audits[0].verdict = 'NONE';
-  const { source } = stubSource(snapshot);
-  const view = await mount(source);
-  try {
-    const first = view.$('[data-role="sprint"][data-sprint="28h"] [data-role="audit-row"]').textContent;
-    assert.ok(first.startsWith("the spec's audit round 1 none, imported from"), first);
-  } finally { view.unmount(); }
-});
-
-test('the found document of the kind raw reads raw spec and keeps data-document raw; the other kinds read as they are (P20)', async () => {
-  const { source } = stubSource(importedState());
-  const view = await mount(source);
-  try {
-    const items = view.$$('[data-role="found-sprint"]')[0].querySelectorAll('[data-role="found-document"]');
-    assert.deepEqual([...items].map(li => li.getAttribute('data-document')), ['raw', 'spec', 'plan']);
-    assert.deepEqual([...items].map(li => li.textContent.replace(/\s*Open$/, '')), ['raw spec: raw.md', 'spec: spec.md', 'plan: plan.md']);
-  } finally { view.unmount(); }
-});
-
-test('the sign-off question of a document step reads in words and Confirm still sends sign_off', async () => {
+test('the sign-off question of a document step, asked from the row menu, reads in words and Confirm still sends sign_off', async () => {
   const snapshot = fixture('marked-two.json');
   const sprint = snapshot.sprints[0];
   sprint.documentSteps = [{ documentStep: 'SPEC', state: 'IN_PROGRESS', document: '/a/b/spec.md', documentMissing: false }];
@@ -162,7 +109,8 @@ test('the sign-off question of a document step reads in words and Confirm still 
   const { source, state } = stubSource(snapshot);
   const view = await mount(source);
   try {
-    await view.click(view.$('[data-role="sign-off"]'));
+    await view.click(view.$('[data-role="phase"][data-phase="SPEC"] [data-role="document-more"]'));
+    await view.click(view.$('[data-role="doc-sign-off-entry"]'));
     assert.match(view.text(), new RegExp(`Sign off the spec of ${sprint.name}\\?`));
     await view.click(view.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands.at(-1), { name: 'sign_off', arguments: { sprint: sprint.name, documentStep: 'SPEC' } });

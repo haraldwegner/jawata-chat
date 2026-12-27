@@ -47,8 +47,11 @@ export interface Disposable {
  * 20: a prompt that waits behind the running turn can be taken out before it is sent (28i R1.1 D25): `promptQueued` gives it a number
  *    (`id`), the page asks with `dropQueued` and that number, and `promptDropped` takes it off the page; the state's waiting prompts
  *    carry the number.
+ * 21: the paged replay: a load replays the last page and says what is older (`earlierTurns`, `olderAsking`, `olderPage`, `sessionRuns`;
+ *    the intent `askOlder`); the state's `earlierTurns`, `olderAsking` and `runTurns`.
+ * 22: the rows of the Agent Control panel are derived by the reducer and held in the state (28i R1.2 round 9, ARCH-4); the state's `agentRows`.
  */
-export const VIEW_CONTRACT_VERSION = 20;
+export const VIEW_CONTRACT_VERSION = 22;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -131,6 +134,14 @@ export type ViewMessage =
   | { type: 'sideClosed'; thread?: 'consult' }
   /** The agent that answers the consult, as the engine says it: its program and model. */
   | { type: 'consultAgent'; brain: string; model: string }
+  /** How many turns are older than the first one the chat holds: the page offers to ask for them. */
+  | { type: 'earlierTurns'; count: number }
+  /** An ask for an older page is on its way. */
+  | { type: 'olderAsking' }
+  /** The updates of an older page, oldest turn first, to put before those held; `earlierTurns` counts the turns still older. */
+  | { type: 'olderPage'; updates: SessionNotification['update'][]; earlierTurns: number }
+  /** The turn each hire ran in and its card as it ended, one row per hire of the conversation. */
+  | { type: 'sessionRuns'; runs: { turn: number; card: object }[] }
   /** The whole view state, sent after `state` to a page that says `ready`: a page that comes late, reloads or is relayed is caught up from it, not from a replay of the deltas. */
   | { type: 'snapshot'; state: ViewState };
 
@@ -186,6 +197,8 @@ export type ViewIntent =
   | { type: 'chooseBrain'; planId: string; brain: string; model: string }
   /** Pick the agent and model that answer the consult, from its next question; stored for the consultant seat. */
   | { type: 'chooseConsultBrain'; brain: string; model: string }
+  /** Ask for the older turns: the core asks the agent for the page from the cursor it kept, and the page is told what comes. */
+  | { type: 'askOlder' }
   /** The page hit an error it could not draw past and shows the person a notice; the core writes it down. */
   | { type: 'pageFailed'; message: string };
 
@@ -237,6 +250,10 @@ export const VIEW_MESSAGE_FIELDS = {
   sideError: ['message', 'thread'],
   sideClosed: ['thread'],
   consultAgent: ['brain', 'model'],
+  earlierTurns: ['count'],
+  olderAsking: [],
+  olderPage: ['updates', 'earlierTurns'],
+  sessionRuns: ['runs'],
   snapshot: ['state'],
 } as const satisfies { readonly [T in ViewMessage['type']]: readonly FieldsOf<Extract<ViewMessage, { type: T }>>[] };
 
@@ -274,6 +291,7 @@ export const VIEW_INTENT_FIELDS = {
   chooseBrain: ['planId', 'brain', 'model'],
   chooseConsultBrain: ['brain', 'model'],
   answerPermission: ['requestId', 'optionId'],
+  askOlder: [],
   pageFailed: ['message'],
 } as const satisfies { readonly [T in ViewIntent['type']]: readonly FieldsOf<Extract<ViewIntent, { type: T }>>[] };
 
@@ -302,7 +320,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
   const v = value as Record<string, unknown>;
   switch (v.type) {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
-    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': return true;
+    case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': case 'askOlder': return true;
     case 'dropQueued': return typeof v.id === 'number';
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);

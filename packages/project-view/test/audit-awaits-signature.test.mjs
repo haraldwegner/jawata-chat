@@ -70,36 +70,6 @@ function threeRows(r1Awaits, r2Awaits, r3Awaits) {
   return snapshot;
 }
 
-test('the sign-off question of 28h lists exactly the rows whose awaitsSignature is true, in order, with their rounds and verdict words', async () => {
-  const { source } = stubSource(threeRows(false, true, true));
-  const v = await mount(source);
-  try {
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    assert.equal(questionOf(v), 'Sign off the import of 28h? It signs: R2-spec-audit.md (round 2, refused), R3-spec-audit.md (round 3, signed off).');
-  } finally { v.unmount(); }
-});
-
-test('the sign-off question of 28h reads No audit is waiting for it when no row has awaitsSignature true', async () => {
-  const { source } = stubSource(threeRows(false, false, false));
-  const v = await mount(source);
-  try {
-    await v.click(sprintOf(v, '28h').querySelector('[data-role="sign-import-sprint"]'));
-    assert.equal(questionOf(v), 'Sign off the import of 28h? No audit is waiting for it.');
-  } finally { v.unmount(); }
-});
-
-test('the audit rows R2 and R3 draw the words not yet signed, and R1 does not', async () => {
-  const { source } = stubSource(threeRows(false, true, true));
-  const v = await mount(source);
-  try {
-    const rows = sprintOf(v, '28h').querySelectorAll('[data-role="audit-row"]');
-    assert.equal(rows.length, 3, 'three audit rows are drawn');
-    assert.equal(rows[0].textContent.includes(', not yet signed'), false, 'R1 does not read not yet signed');
-    assert.equal(rows[1].textContent.includes(', not yet signed'), true, 'R2 reads not yet signed');
-    assert.equal(rows[2].textContent.includes(', not yet signed'), true, 'R3 reads not yet signed');
-  } finally { v.unmount(); }
-});
-
 test('the guard refuses an audit row with no awaitsSignature, and one whose awaitsSignature is the text "true"', () => {
   const missing = threeRows(false, true, true);
   delete missing.sprints.find(s => s.name === '28h').audits[0].awaitsSignature;

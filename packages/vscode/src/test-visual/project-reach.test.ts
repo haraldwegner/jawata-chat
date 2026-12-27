@@ -22,13 +22,13 @@ const TO_THE_END = `(() => {
 })()`;
 
 /**
- * Visual, 28i R1.1 page repair cut 1: can the person reach everything the Jawata Project Manager draws, inside a category of the Explorer?
+ * Visual, 28i R1.1 page repair cut 1: can the person reach everything the Jawata Sprint Manager draws, inside a category of the Explorer?
  * In a real VS Code window the page draws a recorded project that is longer than the category; it is scrolled to its end and its last
  * element must then lie inside the window, first as the page stands and then with a line the page says above the project (a command the
  * engine did not take), which takes room from it. The window is started with a debugging port (`.vscode-test.project-reach.mjs`).
  * Writes a picture of the page at its end and `project-reach.json` to JAWATA_REACH_OUT; it does nothing when the run does not ask for it.
  */
-suite('Visual: everything the Jawata Project Manager draws can be reached', function () {
+suite('Visual: everything the Jawata Sprint Manager draws can be reached', function () {
 	this.timeout(240000);
 	let folder: string | undefined;
 

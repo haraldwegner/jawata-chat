@@ -92,31 +92,22 @@ const ROWS = [
   '[data-role="plan-row"]', '[data-role="waiting-row"]', '[data-role="found-sprint"]',
 ].join(', ');
 
-/** Every open question of the page: a command's, the release word's, and the Remove stage's confirm. */
-const QUESTIONS = '[data-role="question"], [data-role="release-question"], [data-role="confirm-remove-stage"]';
+/** Every open question of the page: a command's and the release word's. */
+const QUESTIONS = '[data-role="question"], [data-role="release-question"]';
 
 /** Each question the page asks: its name, the button that opens it, and the words it asks with. */
 const ASKED = [
-  ['Sign off on a document step', v => v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'), 'Sign off the spec of 28j?'],
-  ['Close sprint, in the sprint ⋯', v => v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'), 'Close 28j?'],
-  ['Sign off import', v => v.sprint('28h').querySelector('[data-role="sign-import-sprint"]'), 'Sign off the import of 28h?'],
-  ['Close plan', v => v.stage('28j', '1').querySelector('[data-role="close-plan"]'), 'Close plan the release of the page?'],
+  ['Sign off on a document step', async v => { await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]')); return v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'); }, 'Sign off the spec of 28j?'],
   ['Run the marked stages, the top button', v => v.$('[data-role="run-marked"]'), 'Run the marked stages (1)?'],
-  ['Add audit from file… on the SPEC step', v => v.phase('28j', 'SPEC').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
-  ['Add audit from file… on a stage\'s checkpoint', v => v.stage('28j', '1').querySelector('[data-role="add-audit-from-file"]'), 'Add audit.md as the audit of 28j, round 1?'],
-  ['Import of a found sprint', v => v.$('[data-role="import-sprint"]'), 'Import 28k?'],
-  ['Close sprint of a found sprint', v => v.$('[data-role="close-found-sprint"]'), 'Close 28k?'],
-  ['Sign off in a waiting row', v => v.$('[data-role="waiting-sign-off"]'), 'Sign off the spec of 28j?'],
-  ['Approve plan in a waiting row', v => v.$('[data-role="waiting-approve-plan"]'), 'Approve the plan of 28j?'],
-  ['Release… in a waiting row', v => v.waiting('ready to release').querySelector('button'), 'Release 28j 1?'],
-  ['Remove stage', v => v.stage('28j', '1').querySelector('[data-role="remove-stage"]'), 'Confirm remove stage'],
+  ['Approve plan in the PLAN row menu', async v => { await v.click(v.phase('28j', 'PLAN').querySelector('[data-role="document-more"]')); return v.phase('28j', 'PLAN').querySelector('[data-role="doc-approve-plan-entry"]'); }, 'Approve the plan of 28j?'],
+  ['Release… in the stage row menu', async v => { await v.click(v.stage('28j', '1').querySelector('[data-role="stage-more"]')); return v.stage('28j', '1').querySelector('[data-role="release-entry"]'); }, 'Release R1 now?'],
 ];
 
 for (const [name, opener, words] of ASKED) {
   test(`${name}: the question opens in the row that was clicked, and the click sends nothing`, async () => {
     const v = await shown(everythingAsks());
     try {
-      const button = opener(v);
+      const button = await opener(v);
       assert.ok(button, `${name}: the page draws its button`);
       const row = button.closest(ROWS);
       assert.ok(row, `${name}: its button is in a row`);
@@ -145,8 +136,9 @@ test('the page draws no Approve plan in a sprint head and no header menu with Re
 test('one question is open at a time: asking in another row moves it there', async () => {
   const v = await shown(everythingAsks());
   try {
-    await v.click(v.sprint('28j').querySelector('[data-role="sprint-menu"] [data-role="close-sprint"]'));
-    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="sign-off"]'));
+    await v.click(v.$('[data-role="run-marked"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
     const open = v.$$('[data-role="question"]');
     assert.equal(open.length, 1, 'one question');
     assert.ok(open[0].closest(ROWS) === v.phase('28j', 'SPEC'), 'it is in the row clicked last');
@@ -157,14 +149,16 @@ test('one question is open at a time: asking in another row moves it there', asy
 test('Confirm in the row sends the row\'s command once and ends the question; Cancel sends nothing and ends it', async () => {
   const v = await shown(everythingAsks());
   try {
-    await v.click(v.stage('28j', '1').querySelector('[data-role="close-plan"]'));
-    await v.click(v.stage('28j', '1').querySelector('[data-role="cancel-question"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="cancel-question"]'));
     assert.deepEqual(v.sent.commands, [], 'Cancel sends nothing');
     assert.equal(v.$('[data-role="question"]'), null, 'Cancel ends the question');
 
-    await v.click(v.stage('28j', '1').querySelector('[data-role="close-plan"]'));
-    await v.click(v.stage('28j', '1').querySelector('[data-role="confirm-question"]'));
-    assert.deepEqual(v.sent.commands, [{ name: 'close_plan', arguments: { plan: 'plan-fixture-01' } }]);
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="document-more"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="doc-sign-off-entry"]'));
+    await v.click(v.phase('28j', 'SPEC').querySelector('[data-role="confirm-question"]'));
+    assert.deepEqual(v.sent.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } }]);
     assert.equal(v.$('[data-role="question"]'), null, 'Confirm ends the question');
   } finally { v.dispose(); }
 });

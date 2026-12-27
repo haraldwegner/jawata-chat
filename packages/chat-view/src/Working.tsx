@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { Activity } from '@jawata/chat-core/view';
 
-/** Whole seconds since `running` last became true. */
-export function useRunningSeconds(running: boolean): number {
+/**
+ * Whole seconds since `running` last became true. While `paused` (a card folded or on a hidden page) no clock runs and the start time is
+ * kept, so the figure does not restart at 0; when `paused` turns false the figure is current at once and counts on again.
+ */
+export function useRunningSeconds(running: boolean, paused: boolean = false): number {
   const [startedAt, setStartedAt] = useState<number | null>(running ? Date.now() : null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!running) { setStartedAt(null); return undefined; }
     setStartedAt(at => at ?? Date.now());
+    if (paused) { return undefined; }
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, paused]);
   return startedAt === null ? 0 : Math.max(0, Math.round((now - startedAt) / 1000));
 }
 

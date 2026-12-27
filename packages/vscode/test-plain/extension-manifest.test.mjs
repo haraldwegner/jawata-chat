@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TITLE_ENTRIES } from '@jawata/acp-contract';
 
 const PACKAGE = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(PACKAGE, 'package.json'), 'utf8'));
@@ -89,6 +90,45 @@ test('Import existing sprints… is contributed with its title and sits in the t
   const palette = (contributes.menus.commandPalette ?? []).find(e => e.command === 'jawataChat.importExistingSprints');
   assert.ok(palette, 'the import command is listed in the command palette');
   assert.strictEqual(palette.when, 'false');
+});
+
+// The plug contract declares the three title entries once (@jawata/acp-contract, TITLE_ENTRIES: id and words); this host adds only the menu group of each, which is its own chrome.
+const FOLDER_GROUPS = ['folders@1', 'folders@2', 'folders@3'];
+const FOLDER_COMMANDS = TITLE_ENTRIES.map((entry, i) => [entry.id, entry.title, FOLDER_GROUPS[i]]);
+
+test('the per-host contract test runs over the three entries of the plug contract, none left out', () => {
+  assert.strictEqual(FOLDER_COMMANDS.length, 3);
+  assert.deepStrictEqual(FOLDER_COMMANDS.map(([id]) => id), ['jawataChat.openPlansFolder', 'jawataChat.changePlansFolder', 'jawataChat.openWorkflowFile']);
+});
+
+test('the three folder commands are contributed with exactly their titles', () => {
+  for (const [id, title] of FOLDER_COMMANDS) {
+    const command = contributes.commands.find(c => c.command === id);
+    assert.ok(command, `${id} is contributed`);
+    assert.strictEqual(command.title, title);
+  }
+});
+
+test('each folder command has a view/title entry for the project view, outside navigation, and the three sort in order', () => {
+  const entries = contributes.menus['view/title'] ?? [];
+  for (const [id, , group] of FOLDER_COMMANDS) {
+    const entry = entries.find(e => e.command === id);
+    assert.ok(entry, `${id} has a view/title entry`);
+    assert.strictEqual(entry.when, 'view == jawataChat.project');
+    assert.strictEqual(entry.group, group);
+    assert.notStrictEqual(entry.group, 'navigation');
+  }
+  const groups = FOLDER_COMMANDS.map(([id]) => entries.find(e => e.command === id).group);
+  assert.deepStrictEqual(groups, [...groups].sort());
+});
+
+test('each folder command is listed in the command palette with the when text false', () => {
+  const palette = contributes.menus.commandPalette ?? [];
+  for (const [id] of FOLDER_COMMANDS) {
+    const entry = palette.find(e => e.command === id);
+    assert.ok(entry, `${id} is listed in the command palette`);
+    assert.strictEqual(entry.when, 'false');
+  }
 });
 
 test('jawataChat.releaseNow is not among the contributed commands', () => {

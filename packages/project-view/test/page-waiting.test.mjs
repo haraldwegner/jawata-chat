@@ -68,20 +68,36 @@ const withWaiting = (rows) => {
   return snapshot;
 };
 const waitingRows = (v) => v.$$('[data-role="waiting-row"]');
+// The snapshot with the DESIGN document given a path, so its menu draws the sign-off entry (an entry needs a document to sign).
+const withDesignDocument = (rows) => {
+  const snapshot = withWaiting(rows);
+  for (const sprint of snapshot.sprints) {
+    for (const p of sprint.documentSteps ?? []) {
+      if (p.documentStep === 'DESIGN' && p.document === '') { p.document = 'C:/plans/28j/design.md'; }
+    }
+  }
+  return snapshot;
+};
 const questionText = (v) => v.$('[data-role="question-text"]')?.textContent ?? null;
+// Opens the document menu of one document row and returns that row: the entries of the menu are drawn while it is open.
+const docMenu = async (v, phase) => {
+  await v.click(v.$(`[data-role="phase"][data-phase="${phase}"] [data-role="document-more"]`));
+  return v.$(`[data-role="phase"][data-phase="${phase}"]`);
+};
 
 test('a signOff row of 28j for DESIGN reads Sign off the design of 28j; its button asks the question and sends nothing, Confirm sends sign_off once', async () => {
-  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
+  const { source, state } = stubSource(withDesignDocument([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
   const v = await mount(source);
   try {
     const rows = waitingRows(v);
     assert.equal(rows.length, 1, 'one waiting row');
     assert.ok(rows[0].textContent.startsWith('Sign off the design of 28j'), rows[0].textContent);
-    const button = rows[0].querySelector('[data-role="waiting-sign-off"]');
-    assert.ok(button, 'the row has a waiting-sign-off button');
-    assert.equal(button.textContent, 'Sign off');
+    const designRow = await docMenu(v, 'DESIGN');
+    const button = designRow.querySelector('[data-role="doc-sign-off-entry"]');
+    assert.ok(button, 'the DESIGN menu holds the sign-off entry');
+    assert.equal(button.textContent, 'Sign off…');
     await v.click(button);
-    assert.deepEqual(state.commands, [], 'the button sends nothing');
+    assert.deepEqual(state.commands, [], 'the entry sends nothing');
     assert.equal(questionText(v), 'Sign off the design of 28j?');
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'DESIGN' } }]);
@@ -89,10 +105,10 @@ test('a signOff row of 28j for DESIGN reads Sign off the design of 28j; its butt
 });
 
 test('on a signOff row, Sign off then Cancel sends nothing and closes the question', async () => {
-  const { source, state } = stubSource(withWaiting([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
+  const { source, state } = stubSource(withDesignDocument([{ kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' }]));
   const v = await mount(source);
   try {
-    await v.click(waitingRows(v)[0].querySelector('[data-role="waiting-sign-off"]'));
+    await v.click((await docMenu(v, 'DESIGN')).querySelector('[data-role="doc-sign-off-entry"]'));
     assert.equal(questionText(v), 'Sign off the design of 28j?');
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, [], 'Cancel sends nothing');
@@ -121,15 +137,16 @@ test('an approvePlan row of 28j reads Approve the plan of 28j; its button sends 
     const rows = waitingRows(v);
     assert.equal(rows.length, 1, 'one waiting row');
     assert.ok(rows[0].textContent.startsWith('Approve the plan of 28j'), rows[0].textContent);
-    const button = rows[0].querySelector('[data-role="waiting-approve-plan"]');
-    assert.ok(button, 'the row has a waiting-approve-plan button');
-    assert.equal(button.textContent, 'Approve plan');
+    const planRow = await docMenu(v, 'PLAN');
+    const button = planRow.querySelector('[data-role="doc-approve-plan-entry"]');
+    assert.ok(button, 'the PLAN menu holds the approve-plan entry');
+    assert.equal(button.textContent, 'Approve plan…');
     await v.click(button);
-    assert.deepEqual(state.commands, [], 'the button sends nothing');
+    assert.deepEqual(state.commands, [], 'the entry sends nothing');
     assert.equal(questionText(v), 'Approve the plan of 28j?');
     await v.click(v.$('[data-role="cancel-question"]'));
     assert.deepEqual(state.commands, [], 'Cancel sends nothing');
-    await v.click(waitingRows(v)[0].querySelector('[data-role="waiting-approve-plan"]'));
+    await v.click((await docMenu(v, 'PLAN')).querySelector('[data-role="doc-approve-plan-entry"]'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j' } }]);
   } finally { v.unmount(); }
@@ -146,9 +163,11 @@ test('two approvePlan rows of phases P1 and P2 of 28j read Approve the plan of p
   let rows;
   try {
     v = await mount(source);
-    rows = waitingRows(v).map(row => ({
+    const planRow = await docMenu(v, 'PLAN');
+    const entries = [...planRow.querySelectorAll('[data-role="doc-approve-plan-entry"]')];
+    rows = waitingRows(v).map((row, i) => ({
       text: row.textContent,
-      title: row.querySelector('[data-role="waiting-approve-plan"]')?.getAttribute('title') ?? null,
+      title: entries[i]?.getAttribute('title') ?? null,
     }));
   } finally {
     if (v) { v.unmount(); }
@@ -167,18 +186,18 @@ test('on an approvePlan row of phase P1 the button asks the question of the phas
   const { source, state } = stubSource(withWaiting([phaseRow('P1'), phaseRow('P2')]));
   const v = await mount(source);
   try {
-    await v.click(waitingRows(v)[0].querySelector('[data-role="waiting-approve-plan"]'));
-    assert.deepEqual(state.commands, [], 'the button sends nothing');
+    await v.click((await docMenu(v, 'PLAN')).querySelectorAll('[data-role="doc-approve-plan-entry"]')[0]);
+    assert.deepEqual(state.commands, [], 'the entry sends nothing');
     assert.equal(questionText(v), 'Approve the plan of phase P1 of 28j?');
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j', phase: 'P1' } }]);
-    await v.click(waitingRows(v)[1].querySelector('[data-role="waiting-approve-plan"]'));
+    await v.click((await docMenu(v, 'PLAN')).querySelectorAll('[data-role="doc-approve-plan-entry"]')[1]);
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands.slice(1), [{ name: 'approve_plan', arguments: { sprint: '28j', phase: 'P2' } }]);
   } finally { v.unmount(); }
 });
 
-test('a list of a release row without kind, a signOff row and an approvePlan row draws three waiting rows in that order, the first reading 28j 1 ready to release', async () => {
+test('a list of a release row without kind, a signOff row and an approvePlan row draws three waiting rows in that order, the first reading 28j · R1 release sign-off', async () => {
   const { source } = stubSource(withWaiting([
     { sprint: '28j', stage: '1', state: 'ready' },
     { kind: 'signOff', sprint: '28j', documentStep: 'DESIGN' },
@@ -188,18 +207,18 @@ test('a list of a release row without kind, a signOff row and an approvePlan row
   try {
     const texts = waitingRows(v).map(row => row.textContent);
     assert.equal(texts.length, 3, 'three waiting rows');
-    assert.ok(texts[0].startsWith('28j 1 ready to release'), texts[0]);
+    assert.ok(texts[0].startsWith('28j · R1 release sign-off'), texts[0]);
     assert.ok(texts[1].startsWith('Sign off the design of 28j'), texts[1]);
     assert.ok(texts[2].startsWith('Approve the plan of 28j'), texts[2]);
   } finally { v.unmount(); }
 });
 
-test('a release row with kind release reads 28j 1 ready to release as a release row does', async () => {
+test('a release row with kind release reads 28j · R1 release sign-off as a release row does', async () => {
   const { source } = stubSource(withWaiting([{ kind: 'release', sprint: '28j', stage: '1', state: 'ready' }]));
   const v = await mount(source);
   try {
     const rows = waitingRows(v);
     assert.equal(rows.length, 1, 'one waiting row');
-    assert.ok(rows[0].textContent.startsWith('28j 1 ready to release'), rows[0].textContent);
+    assert.ok(rows[0].textContent.startsWith('28j · R1 release sign-off'), rows[0].textContent);
   } finally { v.unmount(); }
 });

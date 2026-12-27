@@ -54,17 +54,19 @@ test('H1: a null plans folder reads exactly "⚠ No plans folder is named." and 
   } finally { v.dispose(); }
 });
 
-test('H2: a null plans folder with a chooser draws Choose plans folder…, and without a chooser draws none', async () => {
+test('H2: a null plans folder with a chooser draws no header menu and no Change the plans folder… entry, and without a chooser draws no menu', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = null;
   snapshot.pushState = { state: 'not published', reason: '', commit: '' };
   const withChooser = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.equal(withChooser.$('[data-role="choose-plans-folder"]').textContent, 'Choose plans folder…');
+    assert.equal(withChooser.$('[data-role="choose-plans-folder"]'), null, 'the Choose plans folder… button is gone');
+    assert.ok(withChooser.$('[data-role="header-more"]') === null, 'the header draws no menu button, with a chooser given too');
+    assert.ok(withChooser.$('[data-role="change-plans-folder"]') === null, 'the change entry is no longer in the header');
   } finally { withChooser.dispose(); }
   const without = await drawWith(structuredClone(snapshot));
   try {
-    assert.ok(without.$('[data-role="choose-plans-folder"]') === null, 'no chooser is given, so no button');
+    assert.ok(without.$('[data-role="header-more"]') === null, 'no chooser is given and no folder is named, so no menu button');
   } finally { without.dispose(); }
 });
 
@@ -80,7 +82,7 @@ test('H3: a named folder not published reads an empty header line, draws no Choo
   } finally { v.dispose(); }
 });
 
-test('H4: on the empty page with no release word there is no header menu and no import entry in it, and one Import existing sprints… button', async () => {
+test('H4: on the empty page with no release word there is no header menu and no import entry in it, and no Import existing sprints… button', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.releaseWordBindsTo = null;
   const v = await drawWith(snapshot);
@@ -88,7 +90,7 @@ test('H4: on the empty page with no release word there is no header menu and no 
     assert.ok(v.$('[data-role="header-menu"]') === null, 'no header menu is drawn on the empty page');
     assert.ok(v.$('[data-role="menu-import-existing"]') === null, 'no import entry in a header menu on an empty page');
     const importButtons = v.$$('button').filter(b => b.textContent === 'Import existing sprints…');
-    assert.equal(importButtons.length, 1, `exactly one Import existing sprints… button, found ${importButtons.length}`);
+    assert.equal(importButtons.length, 0, `no Import existing sprints… button on the empty page, found ${importButtons.length}`);
   } finally { v.dispose(); }
 });
 

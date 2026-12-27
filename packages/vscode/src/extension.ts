@@ -26,7 +26,7 @@ import { nodePorts, StudioStart } from './studio';
 import { forgetWindow, handOnEveryFolderChange, handOnEveryProjectMarkerOnce, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
 import { nameThePlansFolder, startSprint, useAsPlansFolder, type EntryDeps } from './host/plansFolderEntries';
-import { importExistingSprintsNow, readRefreshRunning, refreshProjectNow, type TitleBarDeps } from './host/titleBarCommands';
+import { changePlansFolderNow, importExistingSprintsNow, openPlansFolderNow, openWorkflowFileNow, readRefreshRunning, refreshProjectNow, type TitleBarDeps } from './host/titleBarCommands';
 import { PathMarksView, followMarks } from './host/pathMarks';
 import { listPlansFolderPaths } from './host/plansFolderPaths';
 import { createRecordWatcher } from './host/recordWatcher';
@@ -56,7 +56,7 @@ async function openInEditor(file: string): Promise<void> {
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   const full = path.isAbsolute(file) ? file : folder ? path.join(folder, file) : undefined;
   if (!full || !fs.existsSync(full)) {
-    void vscode.window.showInformationMessage(`Jawata Project Manager: no file at ${full ?? file}`);
+    void vscode.window.showInformationMessage(`Jawata Sprint Manager: no file at ${full ?? file}`);
     return;
   }
   await vscode.window.showTextDocument(vscode.Uri.file(full));
@@ -85,6 +85,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   context.subscriptions.push({ dispose: () => { void forgetWindow(studioStart); } });
   const built = createChat(host);
   const sessionManager = built.sessions;
+  // The status bar and its close control: the close item sits beside the bar (the default item is made by StatusBar when none is given).
+  const statusBar = new StatusBar(sessionManager, undefined, vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99));
   const chat = built.controller;
   const readyPlaces: Place[] = [];
   // only a test asks which places said ready; production keeps no list
@@ -119,7 +121,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
   /** Agent Control's page, the same in the side panel and in the editor tab: one mount, one chat connection. */
   const mountAgents = (host: PageHost): void => {
     host.webview.onDidReceiveMessage((message: EditorTheme) => { if (message?.type === 'editorTheme') { void saveEditorTheme(message); } });
-    chat.attachPanel(new WebviewViewPort(host));
+    chat.attachPanel(new WebviewViewPort(host), 'agents');
   };
   const agentsPanel = new AgentsPanel(context.extensionUri, mountAgents);
 
@@ -207,6 +209,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     confirm: entryDeps.confirm,
     snapshot: () => projectSource.snapshot(),
     setRefreshRunning: running => { void vscode.commands.executeCommand('setContext', 'jawataChat.refreshRunning', running); },
+    open: file => { void openInEditor(file); },
+    choosePlansFolder: () => choosers.choosePlansFolder(),
   };
   readRefreshRunning(titleBarDeps);
   const offRefreshRunning = projectSource.onChanged(() => { readRefreshRunning(titleBarDeps); });
@@ -243,6 +247,9 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     vscode.commands.registerCommand('jawataChat.refreshProject', () => refreshProjectNow(titleBarDeps)),
     vscode.commands.registerCommand('jawataChat.refreshProjectRunning', () => refreshProjectNow(titleBarDeps)),
     vscode.commands.registerCommand('jawataChat.importExistingSprints', () => importExistingSprintsNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.openPlansFolder', () => openPlansFolderNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.changePlansFolder', () => changePlansFolderNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.openWorkflowFile', () => openWorkflowFileNow(titleBarDeps)),
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),
@@ -250,7 +257,8 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
       chat.attachPanel(new WebviewViewPort(host));
     }, 'consult'), { webviewOptions: { retainContextWhenHidden: true } }),
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
-    new StatusBar(sessionManager),
+    statusBar,
+    vscode.commands.registerCommand('jawataChat.closeStatusNotice', () => statusBar.close()),
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),
     {

@@ -92,43 +92,45 @@ function unlockedSnapshot() {
   return snap;
 }
 
-test('Sign off on the SPEC row asks Sign off the spec of 28j?, and Confirm sends sign_off for SPEC once', async () => {
+test('Sign off in the SPEC row menu asks Sign off the spec of 28j?, and Confirm sends sign_off for SPEC once', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
-    await assertAsksTwice(v,
-      state,
-      () => v.phase('SPEC').querySelector('[data-role="sign-off"]'),
-      'Sign off the spec of 28j?',
-      { name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } });
+    const more = () => v.phase('SPEC').querySelector('[data-role="document-more"]');
+    const entry = () => v.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]');
+    await v.click(more());
+    await v.click(entry());
+    assert.deepEqual(state.commands, [], 'one click sends nothing');
+    assert.equal(questionOf(v), 'Sign off the spec of 28j?');
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, [], 'Cancel sends nothing');
+    assert.equal(questionOf(v), null, 'Cancel ends the question');
+    await v.click(more());
+    await v.click(entry());
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint: '28j', documentStep: 'SPEC' } }], 'Confirm sends the command once');
+    assert.equal(questionOf(v), null, 'Confirm ends the question');
   } finally { v.unmount(); }
 });
 
-test('Approve plan in the Waiting-for-you row asks Approve the plan of 28j?, and Confirm sends approve_plan once; the sprint head draws none (P10)', async () => {
+test('Approve plan in the PLAN row menu asks Approve the plan of 28j?, and Confirm sends approve_plan once; the sprint head draws none (P10)', async () => {
   const { source, state } = stubSource(unlockedSnapshot());
   const v = await mount(source);
   try {
     assert.ok(v.$('[data-role="approve-plan"]') === null, 'the sprint head draws no Approve plan');
-    await assertAsksTwice(v,
-      state,
-      () => v.$('[data-role="waiting-approve-plan"]'),
-      'Approve the plan of 28j?',
-      { name: 'approve_plan', arguments: { sprint: '28j' } });
-  } finally { v.unmount(); }
-});
-
-test('Close plan on a plan under a stage asks Close plan <its name>?, and Confirm sends close_plan with the plan id once', async () => {
-  const snap = unlockedSnapshot();
-  snap.sprints[0].stages[0].plans = [{ id: 'plan-close-1', name: 'a plan to close', entered: 1, passed: 1 }];
-  const planName = snap.sprints[0].stages[0].plans[0].name;
-  const { source, state } = stubSource(snap);
-  const v = await mount(source);
-  try {
-    await assertAsksTwice(v,
-      state,
-      () => v.row('1').querySelector('[data-role="close-plan"]'),
-      `Close plan ${planName}?`,
-      { name: 'close_plan', arguments: { plan: 'plan-close-1' } });
+    const plan = () => v.$('[data-role="phase"][data-phase="PLAN"]');
+    await v.click(plan().querySelector('[data-role="document-more"]'));
+    await v.click(plan().querySelector('[data-role="doc-approve-plan-entry"]'));
+    assert.deepEqual(state.commands, [], 'one click sends nothing');
+    assert.equal(questionOf(v), 'Approve the plan of 28j?');
+    await v.click(v.$('[data-role="cancel-question"]'));
+    assert.deepEqual(state.commands, [], 'Cancel sends nothing');
+    assert.equal(questionOf(v), null, 'Cancel ends the question');
+    await v.click(plan().querySelector('[data-role="document-more"]'));
+    await v.click(plan().querySelector('[data-role="doc-approve-plan-entry"]'));
+    await v.click(v.$('[data-role="confirm-question"]'));
+    assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint: '28j' } }], 'Confirm sends approve_plan once');
+    assert.equal(questionOf(v), null, 'Confirm ends the question');
   } finally { v.unmount(); }
 });
 
@@ -154,8 +156,9 @@ test('a locked Sign off sends nothing and opens no question; no Approve plan is 
   const { source, state } = stubSource(snap);
   const v = await mount(source);
   try {
-    const signOff = v.phase('SPEC').querySelector('[data-role="sign-off"]');
-    assert.equal(signOff.disabled, true, 'a locked Sign off is disabled');
+    await v.click(v.phase('SPEC').querySelector('[data-role="document-more"]'));
+    const signOff = v.phase('SPEC').querySelector('[data-role="doc-sign-off-entry"]');
+    assert.equal(signOff.disabled, true, 'a locked Sign off entry is disabled');
     await v.click(signOff);
     assert.equal(questionOf(v), null, 'a locked Sign off opens no question');
 

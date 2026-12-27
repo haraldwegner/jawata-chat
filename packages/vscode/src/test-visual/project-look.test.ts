@@ -15,11 +15,11 @@ const shoot = (name: string) => execFileSync('import', ['-window', windowOfTheRu
 const PUT_AWAY = ['workbench.explorer.emptyView', 'outline', 'timeline'];
 
 /**
- * Visual: the Jawata Project Manager's page with the chat's stylesheet, in the dark and in the light theme (28i R1.1 page repair P2, row
+ * Visual: the Jawata Sprint Manager's page with the chat's stylesheet, in the dark and in the light theme (28i R1.1 page repair P2, row
  * 28i-UX-2), screenshotted to JAWATA_VISUAL_OUT for a person to look at: evidence, not a gate. The agent is a replay of a recorded session
  * that also answers the project record; nothing is sent to it but the page's own reading.
  */
-suite('Visual: the look of the Jawata Project Manager', () => {
+suite('Visual: the look of the Jawata Sprint Manager', () => {
 	let folder: string | undefined;
 	const putAway: string[] = [];
 

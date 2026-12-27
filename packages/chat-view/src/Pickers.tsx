@@ -104,6 +104,6 @@ export function ModeSwitch({ team, onPress }: { team: boolean; onPress: (value: 
         onClick={e => { e.stopPropagation(); if (!on) { onPress(value); } }}>{label}</button>
     );
   };
-  return <span className="switch" title={MODE_TITLE} data-config-id={MODE_OPTION}>{part('single', 'Single')}{part('team', 'Team')}</span>;
+  return <span className="switch" title={MODE_TITLE} data-config-id={MODE_OPTION}>{part('team', 'Team')}{part('single', 'Single')}</span>;
 }
 

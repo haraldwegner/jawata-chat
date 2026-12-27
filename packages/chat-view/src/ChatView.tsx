@@ -51,6 +51,7 @@ export function ChatView({ transport, role = 'chat' }: { transport: PageTranspor
       {state.plan && state.plan.length > 0 ? <PlanBar plan={state.plan} /> : null}
       {history ? <History state={state} send={transport.send.bind(transport)} onClose={() => setHistory(false)} /> : null}
       <Messages state={state}
+        send={transport.send.bind(transport)}
         onHistory={toggleHistory}
         onConnect={() => transport.send({ type: 'connectAgent' })}
         onConfigure={() => transport.send({ type: 'configureAgent' })} />

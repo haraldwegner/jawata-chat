@@ -50,7 +50,12 @@ function withReleaseWaiting() {
 }
 
 // The four mouseover sentences of the work entries, as the page holds them.
-const ENTRY_RELEASE = 'Asks main to release the stage that is ready; you are asked first.';
+const ENTRY_RELEASE = 'Your release word for R3. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.';
+const STAGE3_RELEASE_ENTRY = '[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="3"] [data-role="release-entry"]';
+/** Opens the ⋯ menu of stage 3 of 28j (the release entry lives in the stage row's menu). */
+async function openStage3Menu(v) {
+  await act(async () => { v.$('[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="3"] [data-role="stage-more"]').click(); });
+}
 const ENTRY_IMPORT = 'Asks main to find the sprints already in your plans folder and enter them into the project record; you are asked first.';
 const ENTRY_STARTUP = 'Asks main to write a start-up document with you and cut it into sprints; you are asked first.';
 const ENTRY_PHASES = 'Asks main to cut this sprint into phases with you, entering only the phases you agree to and placing the stages in them; you are asked first.';
@@ -79,35 +84,26 @@ test("every work entry's mouseover is one plain sentence that says what happens 
   const empty = fixture('empty.json');
   const emptyView = await shown(empty);
   try {
-    assertPlainSentence(emptyView.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT, empty);
+    assert.equal(emptyView.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
     assertPlainSentence(emptyView.$('[data-role="new-startup-document"]').getAttribute('title'), ENTRY_STARTUP, empty);
   } finally { emptyView.dispose(); }
 
   const waiting = withReleaseWaiting();
   const waitingView = await shown(waiting);
   try {
-    const row = waitingView.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assertPlainSentence(button.getAttribute('title'), ENTRY_RELEASE, waiting);
+    await openStage3Menu(waitingView);
+    const entry = waitingView.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE, 'the release entry carries the release title (two sentences by the census, frame 5, so not the one-sentence rule)');
   } finally { waitingView.dispose(); }
 
-  const marked = fixture('marked-two.json');
-  const markedView = await shown(marked);
-  try {
-    const entry = markedView.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]');
-    assert.ok(entry, 'the cut-into-phases entry of 28j is drawn');
-    assertPlainSentence(entry.getAttribute('title'), ENTRY_PHASES, marked);
-  } finally { markedView.dispose(); }
 });
 
 test('the import-existing button of an empty page carries the page\'s import sentence, not the IMPORT words of orderWords', async () => {
   const snapshot = fixture('empty.json');
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT);
-    assert.notEqual(v.$('[data-role="import-existing"]').getAttribute('title'), snapshot.orderWords.IMPORT);
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
   } finally { v.dispose(); }
 });
 
@@ -134,24 +130,11 @@ test('the Release… button of the waiting row of 28j stage 3 carries the page\'
   const snapshot = withReleaseWaiting();
   const v = await shown(snapshot);
   try {
-    const row = v.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assert.equal(button.getAttribute('title'), ENTRY_RELEASE);
-    assert.notEqual(button.getAttribute('title'), snapshot.orderWords.RELEASE);
-  } finally { v.dispose(); }
-});
-
-test('the cut-into-phases entry of 28j carries its sentence whatever PHASES rows orderWords holds', async () => {
-  const snapshot = structuredClone(fixture('marked-two.json'));
-  snapshot.orderWords.PHASES = snapshot.orderWords.PHASES.filter(r => r.sprint !== '28j');
-  const v = await shown(snapshot);
-  try {
-    const entry = v.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]');
-    assert.ok(entry, 'the cut-into-phases entry of 28j is drawn');
-    assert.equal(entry.getAttribute('title'), ENTRY_PHASES);
-    assert.notEqual(entry.getAttribute('title'), PHASES_28J(fixture('marked-two.json')));
+    await openStage3Menu(v);
+    const entry = v.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE);
+    assert.notEqual(entry.getAttribute('title'), snapshot.orderWords.RELEASE);
   } finally { v.dispose(); }
 });
 
@@ -161,8 +144,7 @@ test('the import-existing button carries the page\'s sentence, not the words of 
   snapshot.orders = [{ kind: 'IMPORT', state: 'WAITING', words: 'typed in the order row', waits: '', withdrawable: true, id: 'ord-1' }];
   const v = await shown(snapshot);
   try {
-    assert.equal(v.$('[data-role="import-existing"]').getAttribute('title'), ENTRY_IMPORT);
-    assert.notEqual(v.$('[data-role="import-existing"]').getAttribute('title'), 'typed in the order row');
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
   } finally { v.dispose(); }
 });
 
@@ -174,12 +156,10 @@ test('with no orderWords key the page still accepts the snapshot and the four en
   try {
     assert.ok(v.$('[data-role="menu-import-existing"]') === null, 'no menu-import-existing');
     assert.ok(v.$('[data-role="menu-release"]') === null, 'no menu-release');
-    const row = v.$$('[data-role="waiting-row"]').find(r => r.textContent.startsWith('28j 3'));
-    assert.ok(row, 'the waiting row of 28j stage 3 is drawn');
-    const button = [...row.querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(button, 'the Release… button is in the row');
-    assert.equal(button.getAttribute('title'), ENTRY_RELEASE);
-    assert.equal(v.$('[data-role="sprint"][data-sprint="28j"] [data-role="menu-cut-phases"]').getAttribute('title'), ENTRY_PHASES);
+    await openStage3Menu(v);
+    const entry = v.$(STAGE3_RELEASE_ENTRY);
+    assert.ok(entry !== null, 'the release entry is in the menu of stage 3');
+    assert.equal(entry.getAttribute('title'), ENTRY_RELEASE);
   } finally { v.dispose(); }
 });
 
@@ -228,8 +208,13 @@ import { importedState } from './imported-state.mjs';
 
 const MARKS = 'Marked stages are worked, in order, when you press Run.';
 const SIGN_OFF_WORDS = 'Signs this document off as yours. You are asked first.';
-const ADD_AUDIT_WORDS = 'Takes in an audit that was written elsewhere: you choose its file, and you are asked before it is added.';
-const chooseAFile = async () => '/x/audit.md';
+const SIGN_OFF_ENTRY_WORDS = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
+const OPEN_ENTRY_WORDS = 'Opens the sprint document in the editor.';
+
+/** Opens the ⋯ menu of the document row of the step given (T6b: the document rows' entries live in that menu). */
+async function openDocumentMenu(v, step) {
+  await act(async () => { v.$(`[data-role="phase"][data-phase="${step}"] [data-role="document-more"]`).click(); });
+}
 
 /** marked-two.json with its SPEC document row drawn with a document and a waiting sign-off row for it; lock is the engine's lock text or none. */
 function withSpecToSign(lock) {
@@ -251,38 +236,35 @@ function withPhases() {
   return snapshot;
 }
 
-const CONTROLS = [
-  ['P7 the withdraw ×', () => {
-    const s = structuredClone(fixture('marked-two.json'));
-    s.orders = [{ id: 'o-1', kind: 'IMPORT', state: 'WAITING', words: 'w', waits: '', withdrawable: true }];
-    return s;
-  }, {}, '[data-role="order-row"] [data-role="withdraw-order"]', 'Withdraw this order. Main never gets it.'],
-  ['P9 the document row Sign off, no lock', () => withSpecToSign(null), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', SIGN_OFF_WORDS],
-  ['P9 the document row Sign off, with a lock', () => withSpecToSign('the spec cannot be signed yet'), {}, '[data-role="phase"][data-phase="SPEC"] [data-role="sign-off"]', 'the spec cannot be signed yet'],
-  ['P9 the waiting Sign off', () => withSpecToSign(null), {}, '[data-role="waiting-sign-off"]', SIGN_OFF_WORDS],
-  ['P9 the waiting Approve plan', () => {
-    const s = structuredClone(fixture('marked-two.json'));
-    s.waitingForYou = [{ kind: 'approvePlan', sprint: s.sprints[0].name }];
-    return s;
-  }, {}, '[data-role="waiting-approve-plan"]', 'Approves this plan as yours. You are asked first.'],
-  ['P12 the sprint mark box', () => fixture('marked-two.json'), {}, '[data-role="mark-sprint"]', `Marks every stage of this sprint, or takes the marks off. ${MARKS}`],
-  ['P12 the phase mark box', withPhases, {}, '[data-role="mark-phase"]', `Marks every stage of this phase, or takes the marks off. ${MARKS}`],
-  ['P15 Add audit from file… on the document row', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="phase"][data-phase="SPEC"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
-  ['P15 Add audit from file… in the stage menu', () => fixture('marked-two.json'), { onChooseFile: chooseAFile }, '[data-role="stage-row"][data-stage-id="3"] [data-role="add-audit-from-file"]', ADD_AUDIT_WORDS],
-  ['P21 the found Import', importedState, {}, '[data-role="found-sprint"] [data-role="import-sprint"]', 'Brings this sprint into the record from its files. You are asked first.'],
-  ['P21 the found Close sprint', importedState, {}, '[data-role="found-sprint"] [data-role="close-found-sprint"]', 'Closes this sprint without bringing it into the record. You are asked first.'],
-  ['P24 Sign off import', importedState, {}, '[data-sprint="28h"] [data-role="sign-import-sprint"]', 'Signs the imported audits of this sprint as yours, so that they count. You are asked first.'],
-];
 
-for (const [name, build, props, selector, words] of CONTROLS) {
-  test(`${name} has a non-empty mouseover and it reads: ${words}`, async () => {
-    const v = await shown(build(), props);
-    try {
-      const control = v.$(selector);
-      assert.ok(control !== null, `the control ${selector} is drawn`);
-      const title = control.getAttribute('title');
-      assert.ok(title !== null && title !== '', `${name} has a mouseover`);
-      assert.equal(title, words);
-    } finally { v.dispose(); }
-  });
-}
+test('P9 the document row menu holds Sign off… with its mouseover, when no lock holds it', async () => {
+  const v = await shown(withSpecToSign(null));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-sign-off-entry"]');
+    assert.ok(entry !== null, 'the sign-off entry is drawn in the menu');
+    assert.equal(entry.getAttribute('title'), SIGN_OFF_ENTRY_WORDS);
+  } finally { v.dispose(); }
+});
+
+test('P9 the document row menu Sign off… with a lock is disabled and its mouseover is the lock', async () => {
+  const v = await shown(withSpecToSign('the spec cannot be signed yet'));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-sign-off-entry"]');
+    assert.ok(entry !== null, 'the sign-off entry is drawn in the menu');
+    assert.equal(entry.disabled, true);
+    assert.equal(entry.getAttribute('title'), 'the spec cannot be signed yet');
+  } finally { v.dispose(); }
+});
+
+test('the document row menu holds Open the document with its mouseover', async () => {
+  const v = await shown(withSpecToSign(null));
+  try {
+    await openDocumentMenu(v, 'SPEC');
+    const entry = v.$('[data-role="doc-open-entry"]');
+    assert.ok(entry !== null, 'the open entry is drawn in the menu');
+    assert.equal(entry.getAttribute('title'), OPEN_ENTRY_WORDS);
+  } finally { v.dispose(); }
+});
+

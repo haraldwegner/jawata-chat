@@ -1,4 +1,4 @@
-// The Jawata Project Manager is one category of the Explorer, where the folders are, and has no side bar of its own
+// The Jawata Sprint Manager is one category of the Explorer, where the folders are, and has no side bar of its own
 // (signed sprint 28i D2: "A fold/unfold category in VS Code's left side bar"; 28i R1.1 D14: "the view as a category of the side
 // bar"; ledger row 28i-UX-1). Until 0.2.30 this file pinned the opposite: a container of its own in the activity bar, and
 // "not under views explorer"; he looked for the page in the Explorer and it was not there.
@@ -17,11 +17,11 @@ const views = pkg.contributes.views;
 /** The view groups that are VS Code's own places and need no container of ours. */
 const HOST_PLACES = ['explorer'];
 
-test('the project view is one category of the Explorer: a webview named Jawata Project Manager under views explorer', () => {
+test('the project view is one category of the Explorer: a webview named Jawata Sprint Manager under views explorer', () => {
   const inExplorer = (views.explorer ?? []).filter((v) => v.id === 'jawataChat.project');
   assert.equal(inExplorer.length, 1, 'jawataChat.project is not under views explorer exactly once');
   assert.equal(inExplorer[0].type, 'webview');
-  assert.equal(inExplorer[0].name, 'Jawata Project Manager');
+  assert.equal(inExplorer[0].name, 'Jawata Sprint Manager');
   const elsewhere = Object.entries(views).filter(([place, list]) => place !== 'explorer' && list.some((v) => v.id === 'jawataChat.project')).map(([place]) => place);
   assert.deepEqual(elsewhere, [], 'jawataChat.project is also contributed outside the Explorer');
 });
@@ -41,7 +41,7 @@ test('the category keeps its own icon and title for the case that the person dra
   assert.ok(view, 'jawataChat.project is not under views explorer');
   assert.equal(view.icon, 'resources/project-icon.svg');
   assert.ok(existsSync(join(pkgDir, view.icon)), `icon file missing: ${view.icon}`);
-  assert.equal(view.contextualTitle, 'Jawata Project Manager');
+  assert.equal(view.contextualTitle, 'Jawata Sprint Manager');
 });
 
 test('the flat list of view ids keeps its manifest order', () => {

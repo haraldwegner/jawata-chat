@@ -55,7 +55,7 @@ const sprintSection = (view, name) => view.$(`[data-role="sprint"][data-sprint="
 const docsButton = (view, name) => sprintSection(view, name).querySelector('[data-role="fold-documents"]');
 const docsList = (view, name) => sprintSection(view, name).querySelector('[data-role="phases"]');
 
-test('every document list is hidden by default and its fold button reads ▸ Documents (6) on marked-two', async () => {
+test('every document list is drawn visible on marked-two, with no Documents fold button', async () => {
   const snapshot = fixture('marked-two.json');
   const { source } = stubSource(snapshot);
   const view = await mount(source);
@@ -63,28 +63,13 @@ test('every document list is hidden by default and its fold button reads ▸ Doc
     for (const sprint of snapshot.sprints) {
       const list = docsList(view, sprint.name);
       assert.ok(list, `the document list of ${sprint.name} is drawn`);
-      assert.equal(list.hasAttribute('hidden'), true, `the document list of ${sprint.name} is hidden`);
+      assert.equal(list.hasAttribute('hidden'), false, `the document list of ${sprint.name} is visible`);
+      assert.ok(docsButton(view, sprint.name) === null, `no Documents fold button in ${sprint.name}`);
     }
-    assert.equal(docsButton(view, '28j').textContent, '▸ Documents (6)');
-    assert.equal(docsButton(view, '28j').getAttribute('aria-expanded'), 'false');
   } finally { view.unmount(); }
 });
 
-test('a click on the fold button opens the document list and a second click folds it again', async () => {
-  const snapshot = fixture('marked-two.json');
-  const { source } = stubSource(snapshot);
-  const view = await mount(source);
-  try {
-    await view.click(docsButton(view, '28j'));
-    assert.equal(docsList(view, '28j').hasAttribute('hidden'), false);
-    assert.equal(docsButton(view, '28j').textContent, '▾ Documents (6)');
-    await view.click(docsButton(view, '28j'));
-    assert.equal(docsList(view, '28j').hasAttribute('hidden'), true);
-    assert.equal(docsButton(view, '28j').textContent, '▸ Documents (6)');
-  } finally { view.unmount(); }
-});
-
-test('with a question open in a document row the document list is not hidden', async () => {
+test('a Sign off from the document row menu asks its question in the row, and the list stays drawn', async () => {
   const snapshot = fixture('marked-two.json');
   const sprint = snapshot.sprints[0];
   sprint.documentSteps = [{ documentStep: 'SPEC', state: 'IN_PROGRESS', document: '/a/b/spec.md', documentMissing: false }];
@@ -92,8 +77,10 @@ test('with a question open in a document row the document list is not hidden', a
   const { source } = stubSource(snapshot);
   const view = await mount(source);
   try {
-    await view.click(view.$('[data-role="sign-off"]'));
-    assert.equal(docsList(view, '28j').hasAttribute('hidden'), false, 'the list opens for the question in its row');
+    await view.click(view.$('[data-role="phase"][data-phase="SPEC"] [data-role="document-more"]'));
+    await view.click(view.$('[data-role="doc-sign-off-entry"]'));
+    assert.equal(docsList(view, '28j').hasAttribute('hidden'), false, 'the list is drawn');
+    assert.ok(view.$('[data-role="question-text"]') !== null, 'the question is asked in the row');
   } finally { view.unmount(); }
 });
 
@@ -121,15 +108,14 @@ test('the waiting section comes before the first sprint section on marked-two wi
   } finally { view.unmount(); }
 });
 
-test('the closed section and the not-in-record section come after the sprints', async () => {
+test('no closed section is drawn, and the not-in-record section comes after the sprints', async () => {
   const snapshot = fixture('release-waiting.json');
   const { source } = stubSource(snapshot);
   const view = await mount(source);
   try {
     const lastSprint = view.$$('[data-role="sprint"]').at(-1);
-    const closed = view.$('[data-role="closed"]');
-    assert.ok(lastSprint && closed, 'the last sprint and the closed section are drawn');
-    assert.ok(lastSprint.compareDocumentPosition(closed) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the closed section comes after the sprints');
+    assert.ok(lastSprint, 'the last sprint is drawn');
+    assert.ok(view.$('[data-role="closed"]') === null, 'no closed section is drawn');
     const notInRecord = view.$('[data-role="not-in-record"]');
     if (notInRecord) {
       assert.ok(lastSprint.compareDocumentPosition(notInRecord) & window.Node.DOCUMENT_POSITION_FOLLOWING, 'the not-in-record section comes after the sprints');

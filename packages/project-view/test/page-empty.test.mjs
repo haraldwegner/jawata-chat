@@ -41,29 +41,55 @@ async function drawWith(snapshot, props = {}) {
 const chooser = async () => null;
 const buttonTexts = (v) => v.$$('button').map(b => b.textContent);
 
-test('empty page with no plans folder and a chooser draws exactly the three buttons', async () => {
+test('empty page with no plans folder and a chooser draws the set-up button and the two start buttons', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = null;
   const v = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.deepEqual(new Set(buttonTexts(v)), new Set(['Choose plans folder…', 'Import existing sprints…', 'New start-up document']));
-    assert.equal(buttonTexts(v).length, 3);
+    assert.deepEqual(new Set(buttonTexts(v)), new Set(['Set up this project → chat', 'New start-up document → chat']));
+    assert.equal(buttonTexts(v).length, 2);
   } finally { v.dispose(); }
 });
 
-test('empty page with a named plans folder and a chooser draws exactly the two start buttons', async () => {
+test('empty page with a named plans folder and a chooser draws the set-up button, the two start buttons and the Change… button', async () => {
   const snapshot = structuredClone(fixture('empty.json'));
   snapshot.plansFolder = '/home/me/jawata-plans';
   const v = await drawWith(snapshot, { onChoosePlansFolder: chooser });
   try {
-    assert.deepEqual(buttonTexts(v), ['Import existing sprints…', 'New start-up document']);
+    assert.deepEqual(buttonTexts(v), ['Set up this project → chat', 'New start-up document → chat', 'Change…']);
   } finally { v.dispose(); }
 });
 
-test('empty page holds the one hint line in empty-hint', async () => {
+test('empty page holds no hint paragraph', async () => {
   const v = await drawWith(fixture('empty.json'));
   try {
-    assert.equal(v.$('[data-role="empty-hint"]').textContent, 'Right-click a brainstorm document and choose Start a sprint');
+    assert.ok(v.$('[data-role="empty-hint"]') === null, 'no empty-hint is drawn');
+  } finally { v.dispose(); }
+});
+
+test('the empty page reads "This workspace has no project plan yet.", holds no Import existing sprints… button, and draws the start-up line under New start-up document → chat', async () => {
+  const v = await drawWith(fixture('empty.json'));
+  try {
+    const block = v.$('[data-role="empty-start"]');
+    assert.ok(block.textContent.includes('This workspace has no project plan yet.'), `the sentence is drawn, got: ${block.textContent}`);
+    assert.ok(!block.textContent.includes('No sprints yet.'), 'the old sentence is gone');
+    assert.equal(v.$('[data-role="import-existing"]'), null, 'no import-existing button on the empty page');
+    const start = v.$('[data-role="new-startup-document"]');
+    assert.equal(start.textContent, 'New start-up document → chat', 'the start-up button says its arrow');
+    assert.equal(v.$('[data-role="startup-says"]')?.textContent, 'The first description of what you want; it is cut into sprints later.', 'the start-up line is drawn under the button');
+  } finally { v.dispose(); }
+});
+
+test('the empty page draws the plans folder with its path from the snapshot and a Change… button beside the label', async () => {
+  const snapshot = structuredClone(fixture('empty.json'));
+  snapshot.plansFolder = '/home/me/jawata-plans';
+  const v = await drawWith(snapshot, { onChoosePlansFolder: chooser });
+  try {
+    const line = v.$('[data-role="plans-folder-line"]');
+    assert.ok(line, 'the plans-folder line is drawn');
+    assert.ok(line.textContent.includes('Plans folder'), `the label is drawn, got: ${line.textContent}`);
+    assert.equal(v.$('[data-role="plans-folder-path"]')?.textContent, '/home/me/jawata-plans', 'the path is drawn under the label');
+    assert.equal(v.$('[data-role="plans-folder-change"]')?.textContent, 'Change…', 'Change… is beside the label');
   } finally { v.dispose(); }
 });
 

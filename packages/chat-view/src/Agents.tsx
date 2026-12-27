@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { callSignal, everRan, isWorking, latestAttempts, latestTeam, workingTree } from '@jawata/chat-core/view';
-import type { HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
+import { callSignal, everRan, firstWords, isWorking, workingTree } from '@jawata/chat-core/view';
+import type { DoneGroup, EarlierRun, HireFacts, HireView, JawataAnswer, ToolCallView, ToolUseView, ViewIntent, ViewState } from '@jawata/chat-core/view';
 import { StatusMark, Tool } from './Calls.js';
 import { Diff } from './Messages.js';
 import { PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { useRunningSeconds } from './Working.js';
-import { doneGroups, splitObservers, unhandledFailed, unshownChecks } from './team-sections.js';
-import type { DoneGroup } from './team-sections.js';
 
 /** Elapsed time as the person reads it: seconds under a minute, then minutes and seconds. */
 const elapsed = (ms: number): string => {
@@ -154,31 +152,6 @@ const FOLD_COLUMN_PX = 18;
 /** How long a second task of an agent is marked as new on its card. */
 const NEW_TASK_MS = 5 * 60_000;
 
-/**
- * The agents among the hires (28h-bugfixes D4): a hire that continues an agent (the same role and name, which the engine keeps for a continued
- * session) is that agent's new task, so each agent is shown once, by its latest task, with its earlier tasks newest first. A hire hired under an
- * earlier task of an agent stands under the agent.
- */
-function agentsOf(hires: readonly HireView[]): { agents: HireView[]; earlier: Map<string, HireView[]> } {
-  const tasksOf = new Map<string, HireView[]>();
-  for (const h of hires) {
-    const key = h.name ? `${h.seat}\n${h.name}` : `\n${h.planId}`;
-    tasksOf.set(key, [...(tasksOf.get(key) ?? []), h]);
-  }
-  const agentOf = new Map<string, string>();
-  const earlier = new Map<string, HireView[]>();
-  const latest: HireView[] = [];
-  for (const tasks of tasksOf.values()) {
-    const now = tasks[tasks.length - 1];
-    tasks.forEach(t => agentOf.set(t.planId, now.planId));
-    earlier.set(now.planId, tasks.slice(0, -1).reverse());
-    latest.push(now);
-  }
-  const agents = latest.map(h => (h.parentPlanId !== undefined && agentOf.has(h.parentPlanId) && agentOf.get(h.parentPlanId) !== h.parentPlanId
-    ? { ...h, parentPlanId: agentOf.get(h.parentPlanId) } : h));
-  return { agents, earlier };
-}
-
 /** One earlier task of an agent as its fold lists it: what it was, how it ended, how long it took, its cost and the files it changed. */
 function earlierTaskLine(task: HireView): string {
   return [
@@ -214,13 +187,29 @@ function TaskLine({ hire, workingMs, earlier }: { hire: HireView; workingMs: num
 /** A separator between the figures of a card's second line. */
 const dot = <span className="hire-dot" aria-hidden="true">{' · '}</span>;
 
-/** Seconds since this value last changed, counted on each second while on: the engine's figures are told when they change, and the page counts on. */
+/** Whether the page is shown: true while the document is not hidden, following its visibilitychange event. */
+function usePageShown(): boolean {
+  const [shown, setShown] = useState(() => !document.hidden);
+  useEffect(() => {
+    const onChange = () => setShown(!document.hidden);
+    document.addEventListener('visibilitychange', onChange);
+    onChange();
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, []);
+  return shown;
+}
+
+/**
+ * Seconds since this value last changed. Counted on each second only while on (a folded card or a hidden page takes no ticks); when on
+ * turns true again the count is current at once. The engine's figures are told when they change, and the page counts on.
+ */
 function useSecondsSince(value: unknown, on: boolean): number {
   const [since, setSince] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { setSince(Date.now()); setNow(Date.now()); }, [value]);
   useEffect(() => {
     if (!on) { return undefined; }
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [on]);
@@ -235,10 +224,11 @@ const WHERE_TO_ASK = 'To ask what it is doing, press Ask the team on the princip
  * for its own hires and for how long, the call it is on, how many steps of its plan passed, a missing kick-off; then its own last sentence,
  * marked as its words.
  */
-function FactsLines({ hire }: { hire: HireView }) {
+function FactsLines({ hire, shown = true }: { hire: HireView; shown?: boolean }) {
   const f: HireFacts | undefined = hire.facts;
   const working = !!f && isWorking(hire);
-  const later = useSecondsSince(f, working);
+  // 8d: the figures count on only while the card is shown; a card not shown takes no ticks and is current again when shown
+  const later = useSecondsSince(f, working && shown);
   if (!f || !working) { return null; }
   const waiting = f.state === 'waiting';
   return (
@@ -322,9 +312,10 @@ function EngineCalls({ calls, answers }: { calls: readonly string[]; answers: re
   );
 }
 
-function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [], observers = [] }: {
+/** `shown` (8d): false while the card is folded away or the page is hidden; its clocks then take no ticks and are current when shown again. */
+function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, earlier = [], observers = [], shown = true }: {
   hire: HireView; depth: number; state: ViewState; send: (intent: ViewIntent) => void;
-  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[]; observers?: readonly HireView[];
+  unfolded: boolean; onFold: () => void; menuOpen: boolean; onMenu: () => void; earlier?: readonly HireView[]; observers?: readonly HireView[]; shown?: boolean;
 }) {
   const turns = unfolded ? state.transcripts[hire.planId] : undefined;
   // The fold shows the agent's calls only: what it said is not drawn.
@@ -335,7 +326,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
   const detailed = calls.some(t => t.status !== undefined || t.diff !== undefined || t.output !== undefined);
   const engineShown = engineCalls.length > 0 && !detailed;
   // The agent's own figures arrive with its tool calls, so between them the clock runs here.
-  const seconds = useRunningSeconds(isWorking(hire));
+  const seconds = useRunningSeconds(isWorking(hire), !shown);
   // An opened agent is asked again when its card changes or a call of it arrives (the signal of callSignal), so the calls it has made so far
   // show (28h D57 (i), z97); the first ask is the fold's own. Not on a clock.
   const card = `${hire.state}/${hire.elapsedMs}/${hire.tokens}/${callSignal(hire)}`;
@@ -399,7 +390,7 @@ function Row({ hire, depth, state, send, unfolded, onFold, menuOpen, onMenu, ear
         </span>
       </div>
       <TaskLine hire={hire} workingMs={workingMs} earlier={earlier} />
-      <FactsLines hire={hire} />
+      <FactsLines hire={hire} shown={shown} />
       {hire.refusal ? (
         <div className="hire-refusal" title="The engine's own words for why it did not start this agent">
           <span className="hire-brief-label">Refused:</span> {hire.refusal}
@@ -516,7 +507,9 @@ function StopAllButton({ count, send }: { count: number; send: (intent: ViewInte
 
 /** The principal, from the moment a message is sent: its brain is a control, and a change holds from the next message. */
 function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; send: (intent: ViewIntent) => void; menuOpen: boolean; onMenu: () => void }) {
-  const seconds = useRunningSeconds(state.processing);
+  // 8d: the principal's running time counts on only while the page is shown
+  const pageShown = usePageShown();
+  const seconds = useRunningSeconds(state.processing, !pageShown);
   const brain = principalBrainOf(state.session);
   const asked = [...state.entries].reverse().find(e => e.kind === 'user');
   return (
@@ -550,66 +543,8 @@ function PrincipalRow({ state, send, menuOpen, onMenu }: { state: ViewState; sen
   );
 }
 
-/** One earlier run: what the person asked, the agents it hired that have ended, and what they cost. */
-interface EarlierRun { key: string; task: string; hires: HireView[]; cost: number; unreported: number }
-
-const TASK_WORDS = 10;
-
 /** How many earlier runs are listed before "more..." is asked for. */
 const EARLIER_RUNS_SHOWN = 10;
-
-/** The first words of a message or brief, its first line only, with an ellipsis where words were left out. */
-function firstWords(text: string): string {
-  const words = (text.trim().split('\n')[0] ?? '').split(/\s+/).filter(w => w.length > 0);
-  return words.length > TASK_WORDS ? words.slice(0, TASK_WORDS).join(' ') + '…' : words.join(' ');
-}
-
-/**
- * The runs before the latest team, newest first: each turn that hired anyone, with the message of the person it answered and the hires under
- * them that have ended. A hire no turn of this conversation names (one a reloaded conversation brought back) forms a last run of its own.
- */
-function earlierRuns(state: ViewState, team: ReadonlySet<string>): EarlierRun[] {
-  const byPlan = new Map(state.hires.map(h => [h.planId, h]));
-  const taken = new Set<string>(team);
-  const groups: { ids: Set<string>; asked: string }[] = [];
-  let asked = '';
-  for (const entry of state.entries) {
-    if (entry.kind === 'user') { asked = entry.text; continue; }
-    if (entry.kind !== 'turn') { continue; }
-    const ids = new Set<string>();
-    for (const part of entry.turn.parts) {
-      if (part.kind === 'tool' && part.tool.planId && byPlan.has(part.tool.planId) && !taken.has(part.tool.planId)) { ids.add(part.tool.planId); }
-    }
-    ids.forEach(id => taken.add(id));
-    for (let grown = true; grown;) {
-      grown = false;
-      for (const h of state.hires) {
-        if (h.parentPlanId && ids.has(h.parentPlanId) && !taken.has(h.planId)) { ids.add(h.planId); taken.add(h.planId); grown = true; }
-      }
-    }
-    if (ids.size > 0) { groups.push({ ids, asked }); }
-  }
-  const unnamed = state.hires.filter(h => !taken.has(h.planId)).map(h => h.planId);
-  const runs = groups.map(g => ({ ids: g.ids, asked: g.asked }));
-  if (unnamed.length > 0) { runs.unshift({ ids: new Set(unnamed), asked: '' }); }
-  return runs.reverse().flatMap(g => {
-    const hires = state.hires.filter(h => g.ids.has(h.planId) && !isWorking(h) && everRan(h));
-    if (hires.length === 0) { return []; }
-    const reported = hires.filter(h => h.costUsd !== undefined);
-    // 28h-bugfixes H25 (e): a run is titled with what it did, the task of the hire the turn started, not with the first line of the message it
-    // answered (his screenshot of 2026-12-04: runs read "Resume 2a" and "Waiting for my commit by hand: …"); the message only when no task came.
-    // The few words the hirer gave come first, as on the agent's own card: a brief that continues an agent opens with the same sentence every
-    // time, and ten runs read "You continue Emil 2's run (same seat, your session is…" (his screenshot of 2026-12-06)
-    const started = hires.find(h => !h.parentPlanId || !g.ids.has(h.parentPlanId)) ?? hires[0];
-    return [{
-      key: hires[0].planId,
-      task: started.workingOn || firstWords(started.task) || firstWords(g.asked),
-      hires,
-      cost: reported.reduce((sum, h) => sum + (h.costUsd ?? 0), 0),
-      unreported: hires.length - reported.length,
-    }];
-  });
-}
 
 /** The line of one earlier run: its task, its agents and what they cost; a cost nobody reported is said, never shown as zero. */
 function earlierLine(run: EarlierRun): string {
@@ -632,15 +567,15 @@ function doneLine(group: DoneGroup): string {
   const cost = group.unreported === 0 ? costOf(group.cost)
     : group.unreported === hires ? 'cost not reported'
     : `${costOf(group.cost)} and ${group.unreported} not reported`;
-  const kinds = [...group.byOutcome.keys()];
+  const has = (k: string): boolean => group.byOutcome.some(o => o.kind === k);
   const order = [
-    ...OUTCOME_ORDER.filter(k => group.byOutcome.has(k)),
-    ...kinds.filter(k => !OUTCOME_ORDER.includes(k) && k !== 'failed'),
-    ...(group.byOutcome.has('failed') ? ['failed'] : []),
+    ...OUTCOME_ORDER.filter(has),
+    ...group.byOutcome.map(o => o.kind).filter(k => !OUTCOME_ORDER.includes(k) && k !== 'failed'),
+    ...(has('failed') ? ['failed'] : []),
   ];
   const counts: { count: number; counted: string }[] = [];
   for (const kind of order) {
-    const at = group.byOutcome.get(kind);
+    const at = group.byOutcome.find(o => o.kind === kind);
     if (!at || at.count === 0) { continue; }
     const last = counts[counts.length - 1];
     if (last && last.counted === at.counted) { last.count += at.count; } else { counts.push({ count: at.count, counted: at.counted }); }
@@ -651,41 +586,21 @@ function doneLine(group: DoneGroup): string {
 }
 
 /**
- * The latest team with the agents above each of its hires added (28h-bugfixes C2): the team holds the hires the principal made and those
- * under them, not the agents that hired those, so an ended agent whose hired agent is in the team stands in Done with its own lead.
- */
-function teamWithAncestors(team: ReadonlySet<string>, hires: readonly HireView[]): Set<string> {
-  const parentOf = new Map(hires.map(h => [h.planId, h.parentPlanId]));
-  const out = new Set(team);
-  for (const id of team) {
-    let up = parentOf.get(id);
-    while (up !== undefined && !out.has(up)) { out.add(up); up = parentOf.get(up); }
-  }
-  return out;
-}
-
-/**
  * The Agent Control panel: always shown, the principal from the moment a message is sent, and the agents that work as the tree they were
  * hired in. Each agent's talk is folded until asked for, and its brain is a control that replaces it. Nothing here is typed into.
  */
 export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: ViewIntent) => void }) {
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const [menu, setMenu] = useState<string | null>(null);
-  const team = latestTeam(state);
-  const ran = state.hires.filter(everRan);
-  // Phase 1b H6: only the refusals of this run are counted; an older one is said once, apart (his words 2026-12-03: "7 releases and 10 restarts")
-  const thisRun = latestAttempts(state);
-  const neverStarted = state.hires.filter(h => !everRan(h) && thisRun.has(h.planId));
-  const earlierNeverStarted = state.hires.filter(h => !everRan(h) && !thisRun.has(h.planId));
-  // 28h-bugfixes D4: one card per agent; a hire that continues an agent is its new task, and its earlier tasks are in its fold
-  const { agents, earlier } = agentsOf(ran);
-  // 28h-bugfixes C2: the observers are checks on an agent, not rows; a failed hire of the latest team stays in Hires until it is handled
-  const { others, checks } = splitObservers(agents);
-  const rows = workingTree(others, unhandledFailed(others, ran, team));
-  const shownIds = new Set(rows.map(r => r.hire.planId));
-  // 28h z42: a hire refused or never started under a team lead is in the team (latestTeam grows through parents), so it is this run's attempt
-  const done = doneGroups(others, shownIds, teamWithAncestors(team, others), state.hires.filter(h => !everRan(h) && team.has(h.planId)));
-  const runs = earlierRuns(state, team);
+  // 8f-b: the notice lines the user closed, page-local: an agent's closed words stay closed while the engine says the same words again
+  const [closedNotices, setClosedNotices] = useState<Record<string, string>>({});
+  // 8d: the Hires list is open while any hire works (and follows that when it changes); the cards' clocks count on only while it is open and the page is shown
+  const anyWorking = state.hires.some(isWorking);
+  const [hiresOpen, setHiresOpen] = useState(anyWorking);
+  const pageShown = usePageShown();
+  useEffect(() => { setHiresOpen(anyWorking); }, [anyWorking]);
+  // the rows are derived by the core (agentRows) and held in the state; the view only draws them
+  const { neverStarted, earlierNeverStarted, aloneChecks, earlier, checks, orphanChecks, rows, done, runs } = state.agentRows;
   const [openAttempts, setOpenAttempts] = useState(false);
   const [openRuns, setOpenRuns] = useState<Record<string, boolean>>({});
   const [allRuns, setAllRuns] = useState(false);
@@ -694,6 +609,8 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
   // 28hb-233: the ended hires of the latest team, the same set Hires and Done show, so the three figures of the line belong to one run
   const finished = rows.filter(r => !isWorking(r.hire)).length + done.reduce((n, g) => n + g.hires.length, 0);
   const attempts = neverStarted.length === 1 ? '1 hire never started' : `${neverStarted.length} hires never started`;
+  // 8f-b: a notice the user closed stays closed for the same words; other words of the same agent show again
+  const noticesShown = Object.entries(state.notLoaded).filter(([agent, why]) => closedNotices[agent] !== why);
   const fold = (planId: string) => {
     const opening = !unfolded[planId];
     setUnfolded(u => ({ ...u, [planId]: opening }));
@@ -709,27 +626,33 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
       <div className="agents-title" title="The agents of this conversation. The numbers are what the agent last reported.">
         {working === 1 ? '1 agent working' : `${working} agents working`}{finished > 0 ? ` · ${finished} finished` : ''}{neverStarted.length > 0 ? ` · ${neverStarted.length} never started` : ''}
       </div>
-      {Object.keys(state.notLoaded).length > 0 ? (
+      {noticesShown.length > 0 ? (
         // 28hb-135: what keeps an agent from loading, and each seat of the working chain whose hire cannot start, in the engine's words
         <div className="agents-not-loaded" role="alert"
-          title="Agents the engine says cannot be loaded or hired, and why. A seat named here is refused when it is hired; set its program on the Seats page. A line goes when its agent can be loaded again.">
-          {Object.entries(state.notLoaded).map(([agent, why]) => <div className="agents-not-loaded-line" key={agent}>{why}</div>)}
+          title="Agents the engine says cannot be loaded or hired, and why. A seat named here is refused when it is hired; set its program on the Seats page. A line goes when its agent can be loaded again, or when you close it.">
+          {noticesShown.map(([agent, why]) => (
+            // 8f-b: the close control has no text of its own; its × is drawn by the stylesheet, so the line's text is the reason alone
+            <div className="agents-not-loaded-line" key={agent}>{why}
+              <button type="button" className="agents-not-loaded-close" aria-label="Close this notice" title="Close this notice"
+                onClick={() => setClosedNotices(c => ({ ...c, [agent]: why }))} />
+            </div>
+          ))}
         </div>
       ) : null}
       {!state.session && !state.processing && rows.length === 0 && done.length === 0 ? <div className="agents-none">No agents are working.</div> : null}
       {state.session || state.processing ? <PrincipalRow state={state} send={send} menuOpen={menu === 'principal'} onMenu={() => setMenu(m => (m === 'principal' ? null : 'principal'))} /> : null}
       {rows.length > 0 ? (
-        <details className="agents-hires" open={hired > 0}>
+        <details className="agents-hires" open={hiresOpen} onToggle={e => setHiresOpen(e.currentTarget.open)}>
           <summary className="agents-hires-title hire-grid" title="The agents the principal hired in its latest team, and the agents they hired. Open while any of them works.">
             <span className="hire-fold-cell fold-mark" aria-hidden="true" /><span className="hire-line">{`Hires (${rows.length})`}</span>
           </summary>
           {rows.map(({ hire, depth }) => (
-            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []} observers={checks.get(hire.planId) ?? []}
-              unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
+            <Row key={hire.planId} hire={hire} depth={depth + HIRES_DEPTH} state={state} send={send} earlier={earlier[hire.planId] ?? []} observers={checks[hire.planId] ?? []}
+              unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} shown={hiresOpen && pageShown} />
           ))}
         </details>
       ) : null}
-      {unshownChecks(agents, others).map(o => (
+      {aloneChecks.map(o => (
         <div className="hire-observer-alone" key={o.planId} title="A check on an agent that is not shown in this panel: one check an observer made, with its state and what it cost">
           {['observer check', STATE_LABELS[o.state] ?? o.state, ...(o.costUsd !== undefined ? [costOf(o.costUsd)] : [])].join(' · ')}
         </div>
@@ -741,7 +664,7 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
             <details className="agents-done-lead" key={group.leadId ?? 'principal'}>
               <summary title="The lead, how many agents it hired that ended in this run, how many ended in each way in the engine's words, and what they cost. A cost an agent did not report is not counted as zero.">{doneLine(group)}</summary>
               {group.hires.map(hire => (
-                <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send} earlier={earlier.get(hire.planId) ?? []} observers={checks.get(hire.planId) ?? []}
+                <Row key={hire.planId} hire={hire} depth={HIRES_DEPTH} state={state} send={send} earlier={earlier[hire.planId] ?? []} observers={checks[hire.planId] ?? []}
                   unfolded={!!unfolded[hire.planId]} onFold={() => fold(hire.planId)} menuOpen={menu === hire.planId} onMenu={() => toggleMenu(hire.planId)} />
               ))}
             </details>
@@ -759,9 +682,14 @@ export function AgentsPanel({ state, send }: { state: ViewState; send: (intent: 
         </details>
       ) : null}
 
-      {runs.length > 0 || earlierNeverStarted.length > 0 ? (
+      {runs.length > 0 || earlierNeverStarted.length > 0 || orphanChecks.length > 0 ? (
         <div className="agents-earlier">
           <div className="agents-earlier-title" title="Runs of this conversation before the latest team, newest first. Each line gives what you asked, how many agents it used and what they cost; open one to see its team.">Earlier</div>
+          {orphanChecks.map(({ check, judged }) => (
+            <div className="agents-earlier-check" key={check.planId} title="An observer check of an agent no longer in the running list: one check an observer made, with its state and what it cost">
+              {['check on ' + judged, STATE_LABELS[check.state] ?? check.state, ...(check.costUsd !== undefined ? [costOf(check.costUsd)] : [])].join(' · ')}
+            </div>
+          ))}
           {(allRuns ? runs : runs.slice(0, EARLIER_RUNS_SHOWN)).map(run => (
             <details className="agents-earlier-run" key={run.key} open={!!openRuns[run.key]}
               onToggle={e => { const now = (e.currentTarget as HTMLDetailsElement).open; setOpenRuns(o => (!!o[run.key] === now ? o : { ...o, [run.key]: now })); }}>

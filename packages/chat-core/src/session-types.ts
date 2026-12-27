@@ -4,6 +4,7 @@ import type {
   PromptResponse,
   SessionConfigOption,
   SessionModeState,
+  SessionNotification,
 } from '@agentclientprotocol/sdk';
 import type { SessionModelState } from './view.js';
 import type { EndedRow, TeamRow, TranscriptTurn } from './view-state.js';
@@ -36,6 +37,29 @@ export interface SessionInfo {
   createdAt: string;
 }
 
+/** The replay an agent says a loaded conversation carries, in `_meta["jawata/replay"]`: how many of its turns there are and where the older ones begin. */
+export interface ReplayMeta {
+  /** How many turns the conversation has. */
+  total: number;
+  /** The absolute number of the first turn the replay holds (1 is the first turn of the conversation). */
+  first: number;
+  last: number;
+  page: number;
+  /** True when turns older than `first` exist. */
+  earlier: boolean;
+  /** The cursor of the older page; present only when `earlier` is true. */
+  cursor?: string;
+}
+
+/** One page of older turns, as `_jawata/session/older` answers: its updates, oldest turn first, and what is still older. */
+export interface OlderPage {
+  entries: SessionNotification['update'][];
+  /** The absolute number of the first turn of the page. */
+  first: number;
+  earlier: boolean;
+  cursor?: string;
+}
+
 /** What `session_info_update` may change. */
 interface SessionInfoUpdate {
   title?: string | null;
@@ -53,6 +77,8 @@ export type SessionEvents = {
   'prompted': [];
   /** An agent of the session could not be loaded, and why; an empty why says it loads again. */
   'load-error': [sessionId: string, agent: string, why: string];
+  /** A hire card the agent sent in an update (`_meta['jawata/hire']`), as it arrives; the notices it releases are the view's to decide (hire-notices). */
+  'hire-card': [sessionId: string, card: import('./hire-notices.js').HireCard];
   'agent-closed': [agentId: string, code: number | null];
   'active-session-changed': [sessionId: string | null];
   'clear-chat': [];
@@ -109,6 +135,12 @@ export interface ChatSessions {
   hireTeam(sessionId: string): Promise<{ running: TeamRow[]; ended: EndedRow[] }>;
   /** A hired agent's transcript (`_jawata/hire/transcript`). */
   hireTranscript(sessionId: string, planId: string): Promise<TranscriptTurn[]>;
+  /** The replay the agent sent with a loaded conversation (`_meta["jawata/replay"]`); undefined when the agent sent none. */
+  replayOf(sessionId: string): ReplayMeta | undefined;
+  /** One older page of a loaded conversation (`_jawata/session/older`), from the cursor the replay gave; `size` is how many turns, when given. */
+  olderTurns(sessionId: string, before: string, size?: number): Promise<OlderPage>;
+  /** One row per hire of the conversation over its whole recording: the turn it ran in and its card as it ended (`_jawata/session/runs`). */
+  sessionRuns(sessionId: string): Promise<{ turn: number; card: object }[]>;
 }
 
 /** What the conversation flow needs of the sessions: how one begins, ends and is opened, and the agent it is put on when reopened. */

@@ -5,6 +5,36 @@ import { VIEW_CONTRACT_VERSION } from '../dist/view.js';
 import assert from 'node:assert/strict';
 import { READY_INTENT, VIEW_INTENT_TYPES, isViewIntent } from '../dist/index.js';
 import { chatOn } from './play.mjs';
+import { AgentSideConnection, ndJsonStream } from '@agentclientprotocol/sdk';
+import { chatWith } from '../dist/test-support.js';
+
+/** Runs one prompt in which the agent streams a thought, a message and a hire card; two panels beside the chat record what they are told. */
+async function panelsHearing(attach) {
+  const c = chatWith((input, output) => {
+    const conn = new AgentSideConnection(() => ({
+      async initialize() { return { protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: 'one', version: '1' } }; },
+      async newSession() { return { sessionId: 's1' }; },
+      async prompt({ sessionId }) {
+        await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'thinking' } } });
+        await conn.sessionUpdate({ sessionId, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'words' } } });
+        await conn.sessionUpdate({ sessionId, update: { sessionId, sessionUpdate: 'tool_call', toolCallId: 't1', title: 'hire', status: 'pending',
+          _meta: { 'jawata/hire': { planId: 'P1', seat: 'developer', brain: 'b', model: 'm', state: 'running', elapsedMs: 1, tokens: 0 } } } });
+        return { stopReason: 'end_turn' };
+      },
+      async cancel() { /* not used */ },
+    }), ndJsonStream(output, input));
+  });
+  const agents = [];
+  const all = [];
+  const noop = () => ({ dispose() {} });
+  try {
+    await c.sessions.connectToAgent('agent');
+    attach(c.chat, { post: m => agents.push(m), onMessage: noop, onDispose: noop }, { post: m => all.push(m), onMessage: noop, onDispose: noop });
+    await c.chat.sendPrompt('go');
+    await new Promise(r => setTimeout(r, 100));
+    return { agents, all };
+  } finally { c.dispose(); }
+}
 
 const delivered = new Set();
 
@@ -364,6 +394,22 @@ test('a panel beside the chat is told what the chat is told, and what it asks is
   } finally { c.dispose(); }
 });
 
+test('a panel attached as agents is not told the streamed words, while a panel attached as all is told them', async () => {
+  const { agents, all } = await panelsHearing((chat, a, b) => { chat.attachPanel(a, 'agents'); chat.attachPanel(b); });
+  const words = m => m.type === 'sideUpdate' || (m.type === 'sessionUpdate' && ['agent_message_chunk', 'agent_thought_chunk'].includes(m.update.sessionUpdate));
+  assert.ok(all.some(words), 'the all panel is told the streamed words');
+  assert.ok(all.filter(words).length >= 2, 'the all panel is told both the thought and the message');
+  assert.equal(agents.filter(words).length, 0, 'the agents panel is not told a streamed word');
+});
+
+test('a panel attached as agents is still told the prompt, the hire card and the turn boundaries', async () => {
+  const { agents } = await panelsHearing((chat, a) => { chat.attachPanel(a, 'agents'); });
+  assert.ok(agents.some(m => m.type === 'userPrompt'), 'the user prompt reaches the agents panel');
+  assert.ok(agents.some(m => m.type === 'promptStart'), 'the turn start reaches the agents panel');
+  assert.ok(agents.some(m => m.type === 'sessionUpdate' && m.update.sessionUpdate === 'tool_call' && m.update._meta?.['jawata/hire']), 'the hire card reaches the agents panel');
+  assert.ok(agents.some(m => m.type === 'promptEnd'), 'the turn end reaches the agents panel');
+});
+
 test('newConversation: the session is ended, the chat is cleared and the agent is asked for a new session, from the page and with no messages to lose', async () => {
   const c = await connected('R1');
   try {
@@ -381,6 +427,15 @@ test('sendBack: with no consult open, nothing is asked of the agent and nothing 
     await c.port.deliver({ type: 'sendBack' });
     assert.deepEqual(c.sent('session/new'), [c.sent('session/new')[0]], 'no consult session was opened');
     assert.deepEqual(c.sent('session/prompt'), []);
+  } finally { c.dispose(); }
+});
+
+test('askOlder: with no older page to ask for, nothing is asked of the agent and nothing is told', async () => {
+  const c = await connected('R1');
+  try {
+    await c.port.deliver({ type: 'askOlder' });
+    assert.deepEqual(c.sent('_jawata/session/older'), []);
+    assert.deepEqual(c.port.toView, []);
   } finally { c.dispose(); }
 });
 

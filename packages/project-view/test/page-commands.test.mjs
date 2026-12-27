@@ -61,23 +61,6 @@ async function mount(source) {
   };
 }
 
-test('Approve plan of a sprint sends approve_plan with that sprint, from the Waiting-for-you row (the sprint head has none)', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  const sprint = snapshot.sprints[0].name;
-  for (const p of snapshot.sprints[0].documentSteps) { delete p.lock; } // the engine locks Approve plan in this fixture; the lock is pinned in audit-rows.test.mjs
-  snapshot.waitingForYou = [{ kind: 'approvePlan', sprint, documentStep: 'PLAN' }];
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const button = v.buttons('Approve plan');
-    assert.equal(button.length, 1, 'the page has one Approve plan button, the waiting row\'s');
-    assert.ok(button[0].closest('[data-role="waiting-row"]') !== null, 'it is in the Waiting-for-you row');
-    await v.click(button[0]);
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'approve_plan', arguments: { sprint } }]);
-  } finally { v.unmount(); }
-});
-
 test('a phase with a document shows Sign off and Open, a phase with none shows neither; Sign off sends sign_off with that phase, Open opens the path and sends nothing', async () => {
   const snapshot = fixture('stages-28h-bugfixes.json');
   const sprint = snapshot.sprints[0].name;
@@ -91,49 +74,20 @@ test('a phase with a document shows Sign off and Open, a phase with none shows n
   try {
     const spec = v.phase('SPEC');
     const brainstorm = v.phase('BRAINSTORM');
-    assert.equal(v.within(spec, 'Sign off').length, 1, 'the phase with a document has Sign off');
-    assert.equal(v.within(spec, 'Open').length, 1, 'the phase with a document has Open');
-    assert.equal(v.within(brainstorm, 'Sign off').length, 0, 'a phase with no document has no Sign off');
-    assert.equal(v.within(brainstorm, 'Open').length, 0, 'a phase with no document has no Open');
-    assert.equal(v.$$('[data-role="phase"]').filter(li => li.textContent.includes('Sign off')).length, 1, 'one phase in all has Sign off');
-    await v.click(v.within(spec, 'Sign off')[0]);
+    await v.click(spec.querySelector('[data-role="document-more"]'));
+    assert.ok(spec.querySelector('[data-role="doc-sign-off-entry"]'), 'the phase with a document has Sign off in its menu');
+    assert.ok(spec.querySelector('[data-role="doc-open-entry"]'), 'the phase with a document has Open in its menu');
+    assert.equal(brainstorm.querySelector('[data-role="document-more"]') === null, true, 'a phase without a document draws no ⋯');
+    assert.ok(brainstorm.querySelector('[data-role="doc-sign-off-entry"]') === null, 'a phase with no document has no Sign off');
+    assert.ok(brainstorm.querySelector('[data-role="doc-open-entry"]') === null, 'a phase with no document has no Open');
+    assert.equal(document.querySelectorAll('[data-role="doc-sign-off-entry"]').length, 1, 'one phase in all has Sign off');
+    await v.click(spec.querySelector('[data-role="doc-sign-off-entry"]'));
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'sign_off', arguments: { sprint, documentStep: 'SPEC' } }]);
-    await v.click(v.within(spec, 'Open')[0]);
+    await v.click(spec.querySelector('[data-role="document-more"]'));
+    await v.click(spec.querySelector('[data-role="doc-open-entry"]'));
     assert.deepEqual(state.opened, ['docs/SPEC.md'], 'Open calls open with the path');
     assert.equal(state.commands.length, 1, 'Open sends no command');
   } finally { v.unmount(); }
 });
 
-test('Close plan on a plan under a stage sends close_plan with the plan id', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  snapshot.sprints[0].stages[0].plans = [{ id: 'plan-close-1', name: 'a plan to close', entered: 1, passed: 1 }];
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const buttons = v.row('1').querySelectorAll('[data-role="close-plan"]');
-    assert.equal(buttons.length, 1, 'the one plan under stage 1 has one Close plan button');
-    await v.click(buttons[0]);
-    await v.click(v.$('[data-role="confirm-question"]'));
-    assert.deepEqual(state.commands, [{ name: 'close_plan', arguments: { plan: 'plan-close-1' } }]);
-  } finally { v.unmount(); }
-});
-
-test('Remove stage first sends nothing and shows Confirm remove stage; Cancel sends nothing and restores it; the confirm sends remove_stage once', async () => {
-  const snapshot = fixture('stages-28h-bugfixes.json');
-  const sprint = snapshot.sprints[0].name;
-  const { source, state } = stubSource(snapshot);
-  const v = await mount(source);
-  try {
-    const row = () => v.row('1');
-    await v.click(row().querySelector('[data-role="remove-stage"]'));
-    assert.equal(state.commands.length, 0, 'the first click sends nothing');
-    assert.equal(v.within(row(), 'Confirm remove stage').length, 1, 'the first click shows Confirm remove stage');
-    await v.click(row().querySelector('[data-role="cancel-remove-stage"]'));
-    assert.equal(state.commands.length, 0, 'Cancel sends nothing');
-    assert.equal(row().querySelector('[data-role="remove-stage"]') !== null, true, 'Cancel restores Remove stage');
-    await v.click(row().querySelector('[data-role="remove-stage"]'));
-    await v.click(row().querySelector('[data-role="confirm-remove-stage"]'));
-    assert.deepEqual(state.commands, [{ name: 'remove_stage', arguments: { sprint, stage: '1' } }]);
-  } finally { v.unmount(); }
-});

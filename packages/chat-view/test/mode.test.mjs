@@ -31,7 +31,7 @@ test('R11: the switch is drawn, Single is marked, and it says what each part mea
     await v.connect();
     await v.settle();
     assert.ok(switchEl(v), 'a switch for the mode option');
-    assert.deepEqual(parts(v).map(b => b.textContent), ['Single', 'Team'], 'Single is drawn first, Team second');
+    assert.deepEqual(parts(v).map(b => b.textContent), ['Team', 'Single'], 'Team is drawn first, Single second (T2e, mock-up v2)');
     assert.deepEqual(marked(v), ['Single'], 'R11 opens on single');
     assert.deepEqual(coloured(v), ['Single'], 'the part in use carries the accent colours and bold');
     assert.ok(hasNoColour(part(v, 'Team')), 'the part not in use carries none of the three');

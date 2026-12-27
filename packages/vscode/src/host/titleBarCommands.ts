@@ -18,6 +18,29 @@ export interface TitleBarDeps {
   snapshot(): PromiseLike<{ refresh?: { state?: string } | null }>;
   /** Sets whether the refresh icon spins. */
   setRefreshRunning(running: boolean): void;
+  /** Opens a file or folder path in the editor. */
+  open(path: string): void;
+  /** Asks the person for a plans folder with the editor's folder chooser; resolves when the chooser closes, with null when cancelled. */
+  choosePlansFolder(): PromiseLike<unknown>;
+}
+
+/** Open the plans folder of the title bar's folder entries: opens the named plans folder without its trailing slashes; nothing is opened while no plans folder is named. */
+export function openPlansFolderNow(deps: TitleBarDeps): void {
+  const plansFolderNow = deps.plansFolder();
+  if (plansFolderNow === null || plansFolderNow === '') { return; }
+  deps.open(plansFolderNow.replace(/[\\/]+$/, ''));
+}
+
+/** Change the plans folder… of the title bar's folder entries: asks the person for a folder through the editor's chooser; sends no command. */
+export async function changePlansFolderNow(deps: TitleBarDeps): Promise<void> {
+  await deps.choosePlansFolder();
+}
+
+/** Open the workflow file of the title bar's folder entries: opens project-control.json in the named plans folder; nothing is opened while no plans folder is named. */
+export function openWorkflowFileNow(deps: TitleBarDeps): void {
+  const plansFolderNow = deps.plansFolder();
+  if (plansFolderNow === null || plansFolderNow === '') { return; }
+  deps.open(`${plansFolderNow.replace(/[\\/]+$/, '')}/project-control.json`);
 }
 
 /** The title bar's refresh icon: sends the refresh order for the plans folder; nothing is sent while no plans folder is named. */

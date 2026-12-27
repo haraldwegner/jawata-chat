@@ -57,7 +57,7 @@ test('every stage bar is a drawn bar: a fill whose width is the percent, a progr
   const v = await shown(snapshot);
   try {
     const rows = v.$$('[data-role="stage-row"]');
-    assert.equal(rows.length, stages.length, 'one row per stage');
+    assert.equal(new Set(rows.map(r => r.getAttribute('data-stage-id'))).size, stages.length, 'one row per stage (a stage a row names is drawn under that row as well, T4b)');
     for (const stage of stages) {
       const row = v.$(`[data-role="stage-row"][data-stage-id="${stage.id}"]`);
       const bar = row.querySelector('[data-role="bar"]');
@@ -68,7 +68,7 @@ test('every stage bar is a drawn bar: a fill whose width is the percent, a progr
       assert.equal(bar.getAttribute('aria-valuemin'), '0', `stage ${stage.id} aria min`);
       assert.equal(bar.getAttribute('aria-valuemax'), String(stage.bar.entered), `stage ${stage.id} aria max`);
       assert.equal(bar.getAttribute('aria-valuenow'), String(stage.bar.passed), `stage ${stage.id} aria now`);
-      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered} checks passed`, `stage ${stage.id} title`);
+      assert.equal(bar.getAttribute('title'), `${stage.bar.passed} of ${stage.bar.entered} steps passed`, `stage ${stage.id} title`);
       assert.equal(row.querySelector('[data-role="bar-text"]'), null, `stage ${stage.id} has no bar-text element`);
       assert.equal(bar.textContent, '', `stage ${stage.id} bar holds no text`);
     }
@@ -91,47 +91,35 @@ test('a stage with checkpoint "checkpoint 1" draws one diamond mark with its tex
     const row = v.$(`[data-role="stage-row"][data-stage-id="${withMark.id}"]`);
     const marks = row.querySelectorAll('[data-role="checkpoint-mark"]');
     assert.equal(marks.length, 1, 'one checkpoint mark');
-    assert.equal(marks[0].textContent, '◆ checkpoint 1');
-    assert.equal(marks[0].getAttribute('title'), 'Ends in checkpoint checkpoint 1: audited before its release.');
+    // A warning audit reads as the hollow mark ◇; its text is added to the mouseover, after the old title.
+    const hollow = ['missing', 'refused', 'otherVersion', 'importedUnsigned'].includes(withMark.audit?.state);
+    assert.equal(marks[0].textContent, hollow ? '◇' : '◆', 'the mark is drawn alone (T2a: was the mark and the name)');
+    assert.ok(marks[0].getAttribute('title').startsWith('Ends in checkpoint checkpoint 1: audited before its release.'), 'the mark keeps the old title first');
     const plain = v.$(`[data-role="stage-row"][data-stage-id="${withoutMark.id}"]`);
     assert.equal(plain.querySelectorAll('[data-role="checkpoint-mark"]').length, 0, 'an empty checkpoint draws no mark');
   } finally { v.dispose(); }
 });
 
-test('every stage row holds exactly one row menu with the summary ⋯ and one remove-stage entry, and no row-run-marked is drawn anywhere, marked rows included', async () => {
+test('every stage row holds exactly one ⋯ menu button and no inline row menu or remove-stage, and no row-run-marked is drawn anywhere, marked rows included', async () => {
   const snapshot = fixture('marked-two.json');
   const v = await shown(snapshot);
   try {
     for (const row of v.$$('[data-role="stage-row"]')) {
-      const menus = row.querySelectorAll('[data-role="row-menu"]');
-      assert.equal(menus.length, 1, `stage ${row.getAttribute('data-stage-id')} holds one row menu`);
-      assert.equal(menus[0].tagName, 'DETAILS');
-      assert.equal(menus[0].querySelector('summary').textContent, '⋯');
-      assert.equal(menus[0].querySelectorAll('[data-role="remove-stage"]').length, 1, `remove-stage is in the menu of stage ${row.getAttribute('data-stage-id')}`);
+      const mores = row.querySelectorAll('[data-role="stage-more"]');
+      assert.equal(mores.length, 1, `stage ${row.getAttribute('data-stage-id')} holds one ⋯ menu button`);
+      assert.ok(row.querySelector('[data-role="row-menu"]') === null, `stage ${row.getAttribute('data-stage-id')} holds no inline row menu`);
+      assert.ok(row.querySelector('[data-role="remove-stage"]') === null, `stage ${row.getAttribute('data-stage-id')} holds no remove-stage`);
     }
     assert.equal(v.$$('[data-role="row-run-marked"]').length, 0, 'no row-run-marked is drawn anywhere on the page');
   } finally { v.dispose(); }
 });
 
-test('clicking Remove stage in a row menu puts Confirm remove stage and Cancel inside that same menu', async () => {
-  const snapshot = fixture('marked-two.json');
-  const stage = stagesOf(snapshot)[0];
-  const v = await shown(snapshot);
-  try {
-    const row = v.$(`[data-role="stage-row"][data-stage-id="${stage.id}"]`);
-    act(() => { row.querySelector('[data-role="remove-stage"]').click(); });
-    const menu = row.querySelector('[data-role="row-menu"]');
-    assert.equal(menu.querySelectorAll('[data-role="confirm-remove-stage"]').length, 1, 'confirm is inside the menu');
-    assert.equal(menu.querySelectorAll('[data-role="cancel-remove-stage"]').length, 1, 'cancel is inside the menu');
-    assert.equal(menu.querySelectorAll('[data-role="remove-stage"]').length, 0, 'Remove stage is replaced while asking');
-  } finally { v.dispose(); }
-});
-
 test('each prompt-sending control has a title equal to the prompt it sends, and a command button has no title', async () => {
-  // the empty page: Start a sprint, Import existing sprints…, Set up this project, New start-up document
+  // the empty page: Set up this project, New start-up document; no Import existing sprints… button (ruling 16)
   const empty = await shown(fixture('empty.json'));
   try {
-    for (const role of ['import-existing', 'new-startup-document']) {
+    assert.ok(empty.$('[data-role="import-existing"]') === null, 'no import-existing button on the empty page');
+    for (const role of ['new-startup-document']) {
       act(() => { empty.$(`[data-role="${role}"]`).click(); });
       assert.equal(empty.sent.prompts.length, 0, `${role} sends no prompt`);
     }
@@ -146,9 +134,11 @@ test('each prompt-sending control has a title equal to the prompt it sends, and 
 
   const withBinds = await shown(fixture('release-waiting.json'));
   try {
-    // the release question: the Release… of the Waiting-for-you row opens it, Confirm sends the release word
-    const releaseButton = [...withBinds.$('[data-role="waiting-row"]').querySelectorAll('button')].find(b => b.textContent === 'Release…');
-    assert.ok(releaseButton, 'the waiting row holds Release…');
+    // the release question: the Release… entry of the bound stage's row menu opens it, Confirm sends the release word
+    const stage1 = '[data-role="sprint"][data-sprint="28j"] [data-role="stage-row"][data-stage-id="1"]';
+    act(() => { withBinds.$(`${stage1} [data-role="stage-more"]`).click(); });
+    const releaseButton = withBinds.$(`${stage1} [data-role="release-entry"]`);
+    assert.ok(releaseButton !== null, 'the menu of stage 1 holds the release entry');
     act(() => { releaseButton.click(); });
     const confirm = withBinds.$('[data-role="confirm-question"]');
     act(() => { confirm.click(); });
@@ -156,11 +146,13 @@ test('each prompt-sending control has a title equal to the prompt it sends, and 
     assert.equal(withBinds.sent.prompts.length, 0, 'Confirm sends no prompt');
   } finally { withBinds.dispose(); }
 
-  // a command button: the release entry sends a command; its title is the release sentence (no engine reason in this fixture), not the prompt it sends
+  // a command entry: the release entry sends a command; its title is the census mouseover, not the prompt it sends
   const commands = await shown(fixture('marked-two.json'));
   try {
-    const releaseYes = commands.$('[data-role="release-yes"]');
-    assert.equal(releaseYes.getAttribute('title'), 'Whether this stage ends in a release of its own. A run stops before every release.', 'the release entry carries its mouseover');
+    const row = commands.$('[data-role="stage-row"][data-stage-id="2"]');
+    act(() => { row.querySelector('[data-role="stage-more"]').click(); });
+    const releaseYes = row.querySelector('[data-role="release-yes"]');
+    assert.equal(releaseYes.getAttribute('title'), '2 is followed by a release of its own (R2), which waits for your sign-off. Stages before it that have no release of their own ship with it.', 'the release entry carries its mouseover');
   } finally { commands.dispose(); }
 });
 
@@ -173,9 +165,11 @@ test('the stage rows are drawn by stage order, whatever the snapshot order, and 
   try {
     const drawn = v.$$('[data-role="stage-row"]').map(r => r.getAttribute('data-stage-id'));
     const first = reversed.sprints.find(s => s.stages.length > 0);
-    const drawnOrders = drawn.map(id => stagesOf(reversed).find(s => s.id === id).order);
-    assert.deepEqual(drawnOrders, drawnOrders.slice().sort((a, b) => a - b), 'the drawn stage orders ascend');
-    assert.equal(drawn.length, expected.length, 'every stage is drawn');
+    for (const list of v.$$('[data-role="loose-stages"], [data-role="row-stages"]')) {
+      const orders = [...list.querySelectorAll('[data-role="stage-row"]')].map(r => stagesOf(reversed).find(s => s.id === r.getAttribute('data-stage-id')).order);
+      assert.deepEqual(orders, orders.slice().sort((a, b) => a - b), 'the stages of each list ascend');
+    }
+    assert.equal(new Set(drawn).size, expected.length, 'every stage is drawn');
     assert.ok(first, 'a sprint holds stages');
   } finally { v.dispose(); }
 
@@ -200,7 +194,7 @@ test('the sprints are drawn by name ascending, the found sprints too, numericall
   try {
     const names = v.$$('[data-role="sprint"]').map(s => s.getAttribute('data-sprint'));
     assert.deepEqual(names, names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), 'sprints drawn by name');
-    assert.deepEqual(names, ['28g', '28h', '28i'], 'the fixture sprints 28g, 28h, 28i');
+    assert.deepEqual(names, ['28h', '28i'], 'the drawn fixture sprints 28h, 28i (the closed 28g is not drawn)');
   } finally { v.dispose(); }
   assert.equal(JSON.stringify(snapshot), before, 'the input snapshot is not mutated');
 

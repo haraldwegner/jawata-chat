@@ -21,7 +21,7 @@ suite('The editor supplies exactly the theme inputs the view reads', () => {
 		assert.ok(!/--vscode-/.test(bundle), 'the built view names an editor theme variable');
 	});
 
-	test('the Jawata Project Manager\'s page reads the editor\'s colours too, only inputs the editor sets, and names no editor variable (ledger 28i-UX-2: it read none)', () => {
+	test('the Jawata Sprint Manager\'s page reads the editor\'s colours too, only inputs the editor sets, and names no editor variable (ledger 28i-UX-2: it read none)', () => {
 		const project = fs.readFileSync(path.join(__dirname, '..', '..', 'dist', 'project-webview.js'), 'utf8');
 		const readByProject = [...new Set(project.match(/--jc-host-[a-z-]+/g) ?? [])].sort();
 		assert.ok(readByProject.length > 10, `the project page reads ${readByProject.length} theme inputs`);

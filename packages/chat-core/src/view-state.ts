@@ -1,6 +1,8 @@
 import type { PlanEntry, ToolCallContent, ToolCallStatus, ToolKind } from '@agentclientprotocol/sdk';
 
 import { VIEW_CONTRACT_VERSION, type ViewMessage, type ViewSession } from './view.js';
+import { noticeSeatsReleasedBy } from './hire-notices.js';
+import { agentRows, type AgentRows } from './agent-rows.js';
 
 /**
  * The view state: what a view shows, folded from the messages the core tells it. The core folds it
@@ -534,10 +536,25 @@ export interface ViewState {
    * a pm. Agent Control shows it; it belongs to the conversation.
    */
   notLoaded: Record<string, string>;
+  /** How many turns are older than the first one held, as the engine said on the last load or page; 0 when there are none. It belongs to the conversation. */
+  earlierTurns: number;
+  /** An ask for an older page is open. It belongs to the conversation. */
+  olderAsking: boolean;
+  /** The engine's turn number of each hire, by plan, as the engine's runs say. It belongs to the conversation. */
+  runTurns: Record<string, number>;
+  /**
+   * The rows of the Agent Control panel, derived from `hires`, `entries` and `runTurns` by {@link agentRows} and held here: the reducer derives them
+   * again only when one of the three changed, and the view only draws them. Plain data.
+   */
+  agentRows: AgentRows;
 }
 
-/** What the agents added to the state, as it is when there is no conversation. */
-const noAgents = () => ({ hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[] });
+/** What the agents added to the state, and the paging of the conversation, as it is when there is no conversation. */
+const noAgents = () => ({
+  hires: [] as HireView[], transcripts: {} as Record<string, TranscriptTurn[]>, proposals: [] as ProposalView[],
+  earlierTurns: 0, olderAsking: false, runTurns: {} as Record<string, number>,
+  agentRows: agentRows({ hires: [], entries: [], runTurns: {} }),
+});
 
 export function initialViewState(): ViewState {
   return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
@@ -674,6 +691,13 @@ function withNotLoaded(state: ViewState, meta: unknown): ViewState {
   return { ...state, notLoaded: notice.why ? { ...others, [notice.agent]: notice.why } : others };
 }
 
+/** The state with a hire card kept (`withHire`), and the notices that card releases (ruling 42) taken out of `notLoaded`: a notice leaves with its hire. */
+function withHireCard(state: ViewState, hire: HireView): ViewState {
+  const released = noticeSeatsReleasedBy(hire, state.hires);
+  const notLoaded = Object.fromEntries(Object.entries(state.notLoaded).filter(([agent]) => !released.includes(agent)));
+  return { ...state, hires: withHire(state.hires, hire), notLoaded };
+}
+
 function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'sessionUpdate' }>['update']): ViewState {
   switch (update.sessionUpdate) {
     case 'agent_message_chunk': {
@@ -725,11 +749,11 @@ function reduceUpdate(state: ViewState, update: Extract<ViewMessage, { type: 'se
       // A card the engine makes for a hire that another hire issued names its parent: it is a hire and no call of the principal, so each call the
       // principal lists names the hire that call started (28h z92).
       const withTool = hire?.parentPlanId ? state : withParts(state, parts => appending(parts, { kind: 'tool', tool }));
-      return hire ? { ...withTool, hires: withHire(withTool.hires, hire) } : withTool;
+      return hire ? withHireCard(withTool, hire) : withTool;
     }
     case 'tool_call_update': {
       const hire = hireIn(update._meta);
-      const noted = hire ? { ...state, hires: withHire(state.hires, hire) } : state;
+      const noted = hire ? withHireCard(state, hire) : state;
       // A hire call that comes back failed with no card in the update was refused or went out empty: no hire exists for it (28h D57 (i)),
       // so the card its earlier updates made goes. A card the agent sends as failed is a hire that ran, and stays.
       const kept = !hire && update.status === 'failed' ? withoutHireOfCall(noted, update.toolCallId) : noted;
@@ -784,9 +808,21 @@ export function reduceAll(state: ViewState, messages: ViewMessage[]): ViewState 
   owned = new WeakSet();
   try {
     let folded = state;
-    for (const message of messages) { folded = reduce(folded, message); }
-    return folded;
+    for (const message of messages) { folded = reduceMessage(folded, message); }
+    return withRowsOf(state, folded);
   } finally { owned = outer; }
+}
+
+/**
+ * The state `after` a fold that began at `before`, carrying the Agent Control rows: when hires, entries and runTurns are the very objects `before`
+ * held, `before`'s rows are still right and are carried unchanged; otherwise they are derived again. A state with a version mismatch is as it is.
+ */
+function withRowsOf(before: ViewState, after: ViewState): ViewState {
+  if (after.mismatch !== undefined) { return after; }
+  if (after.hires === before.hires && after.entries === before.entries && after.runTurns === before.runTurns) {
+    return after.agentRows === before.agentRows ? after : { ...after, agentRows: before.agentRows };
+  }
+  return { ...after, agentRows: agentRows(after) };
 }
 
 /** The sentence a replayed message gets when a picture the chat sent did not come back with it (the cursor agent does not keep pictures). */
@@ -804,11 +840,16 @@ export function withPicturesNotKept(state: ViewState, sent: readonly number[]): 
     if ((entry.images?.length ?? 0) >= (sent[index] ?? 0)) { return entry; }
     return { ...entry, text: entry.text === '' ? PICTURE_NOT_KEPT : `${entry.text}\n${PICTURE_NOT_KEPT}` };
   });
-  return { ...state, entries };
+  return { ...state, entries, agentRows: agentRows({ hires: state.hires, entries, runTurns: state.runTurns }) };
 }
 
-/** Fold one message into the state. */
+/** Fold one message into the state; the Agent Control rows are derived again only when hires, entries or runTurns changed. */
 export function reduce(state: ViewState, message: ViewMessage): ViewState {
+  return withRowsOf(state, reduceMessage(state, message));
+}
+
+/** The rules of {@link reduce}, without the rows of Agent Control: those are put on the result by {@link withRowsOf}. */
+function reduceMessage(state: ViewState, message: ViewMessage): ViewState {
   if (state.mismatch !== undefined) { return state; }
   switch (message.type) {
     case 'state': {
@@ -874,11 +915,34 @@ export function reduce(state: ViewState, message: ViewMessage): ViewState {
         seatChoices: { ...state.seatChoices, [message.seat]: { brain: message.brain, model: message.model } },
       };
     case 'hireChanged':
-      return { ...state, hires: withHire(state.hires, message.hire) };
+      return withHireCard(state, message.hire);
     case 'teamTruth':
       return { ...state, hires: withTeam(state.hires, message.running, message.ended ?? []) };
     case 'hireTranscript':
       return { ...state, transcripts: { ...state.transcripts, [message.planId]: message.turns } };
+    case 'earlierTurns':
+      return { ...state, earlierTurns: message.count };
+    case 'olderAsking':
+      return { ...state, olderAsking: true };
+    case 'olderPage': {
+      // the page's updates are folded as the replay's are, from an empty conversation, and put before the entries held; a hire the page
+      // shows that the chat holds keeps the card it holds, the page being older
+      const folded = withTurnEnded(reduceAll({ ...state, entries: [], hires: [] }, message.updates.map((update): ViewMessage => ({ type: 'sessionUpdate', update, sessionId: '' }))));
+      const pageHires = folded.hires.filter(h => !state.hires.some(held => held.planId === h.planId));
+      return { ...state, entries: [...folded.entries, ...state.entries], hires: [...state.hires, ...pageHires], earlierTurns: message.earlierTurns, olderAsking: false };
+    }
+    case 'sessionRuns': {
+      // a hire the chat holds keeps its card; one it does not hold is added the way a hire card of a tool call is
+      let next = state;
+      const runTurns = { ...state.runTurns };
+      for (const row of message.runs) {
+        const hire = hireFromEntry(row.card as Record<string, unknown>);
+        if (!hire) { continue; }
+        runTurns[hire.planId] = row.turn;
+        if (!next.hires.some(h => h.planId === hire.planId)) { next = withHireCard(next, hire); }
+      }
+      return { ...next, runTurns };
+    }
     case 'sideAsked':
       return withSide(state, message.thread, inner => {
         const ended = withTurnEnded(inner);

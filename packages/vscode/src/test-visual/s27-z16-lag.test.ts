@@ -1,5 +1,9 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
+import { ChildProcess, spawn } from 'child_process';
+import * as crypto from 'crypto';
+import * as net from 'net';
+import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { Devtools } from './devtools';
@@ -114,8 +118,11 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
     const engineEnv: Record<string, string> = JSON.parse(process.env.JAWATA_Z16_ENGINE_ENV ?? '{}');
 
     // The engine's own agent face, so the completion requests reach the real engine.
+    // Without a JAWATA_URL the agent's bridge needs a resident engine: start one of the same jar, with the stand-in as its brain.
+    const resident = engineEnv.JAWATA_URL ? undefined
+      : await startResidentEngine(engineJar, path.join(os.tmpdir(), `jawata-z16-lag-engine-${label}`), label);
     await vscode.workspace.getConfiguration('jawataChat').update('agent', {
-      command: 'java', args: ['-jar', engineJar, '--acp', ...engineArgs], env: engineEnv,
+      command: 'java', args: ['-jar', engineJar, '--acp', ...engineArgs], env: resident ? { ...engineEnv, ...resident.env } : engineEnv,
     }, vscode.ConfigurationTarget.Global);
     await vscode.commands.executeCommand('jawataChat.disconnectAgent');
     await vscode.commands.executeCommand('jawataChat.openChat');
@@ -133,10 +140,41 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
         return answer.result.value;
       };
 
+      // Wait until the field exists and is enabled (a disabled field cannot take the focus), polling once a second and recording a timeline.
+      const focusWait = Number(process.env.JAWATA_Z16_FOCUS_WAIT_MS ?? 120000);
+      const focusStart = Date.now();
+      const timeline: { atMs: number; disabled: boolean | null; textareaExists: boolean; hasFocus: boolean; visibilityState: string }[] = [];
+      const firstDiagnostic = await focusDiagnostics(evaluate);
+      let poll = firstDiagnostic;
+      for (;;) {
+        timeline.push({
+          atMs: Date.now() - focusStart, disabled: poll.disabled, textareaExists: poll.textareaExists,
+          hasFocus: poll.hasFocus, visibilityState: poll.visibilityState,
+        });
+        if (poll.textareaExists && !poll.disabled) { break; }
+        if (Date.now() - focusStart >= focusWait) { break; }
+        await pause(1000);
+        poll = await focusDiagnostics(evaluate);
+      }
+
       // Focus the field from the page, and assert it took: no pixel click, no window tool.
       await evaluate(`document.querySelector('.input-area textarea').focus()`);
       const focused = await evaluate(`document.activeElement && document.activeElement.tagName`);
-      assert.strictEqual(focused, 'TEXTAREA', `the input field did not take the focus: the active element is ${focused}`);
+
+      // The diagnostic JSON is written before the assertion, on success and on failure.
+      const lastDiagnostic = await focusDiagnostics(evaluate);
+      const focusFile = path.join(out!, `${label}-focus.json`);
+      fs.mkdirSync(out!, { recursive: true });
+      fs.writeFileSync(focusFile, JSON.stringify({
+        first: firstDiagnostic, last: lastDiagnostic, timeline, focused, hostLogs: hostLogTails(),
+        engineLog: resident ? resident.logTail() : null,
+      }, null, 1));
+      console.log(`z16-lag ${label} focus: ${JSON.stringify({
+        disabled: lastDiagnostic.disabled, hasFocus: lastDiagnostic.hasFocus, visibilityState: lastDiagnostic.visibilityState,
+        timelineFirst: timeline[0], timelineLast: timeline[timeline.length - 1],
+      })}`);
+      assert.strictEqual(focused, 'TEXTAREA',
+        `the input field did not take the focus: the active element is ${focused}; diagnostics in ${focusFile}`);
 
       // Diagnosis, read once before typing: the focus, the visibility, the field's and the chat frame's rectangles in the window.
       const fieldRect = await evaluate(`(() => { const r = document.querySelector('.input-area textarea').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
@@ -216,9 +254,174 @@ suite('Visual: the chat input typing lag with the built-in model (z16 lag)', fun
         `whole phrase median ${figure2.median} slowest5 ${figure2.slowest5} ms of ${asks} asks (drawn ${counts['drawn-in-time']})`);
     } finally {
       devtools.close();
+      await resident?.stop();
     }
   });
 });
+
+/**
+ * What the chat's page shows about the input field, read inside the page: whether the field exists, its disabled and read-only state,
+ * its parent's class list (the class `disabled` is drawn when the field is disabled), its placeholder, its rectangle, its computed
+ * display, visibility and opacity, whether an ancestor is display:none or hidden, the document's focus and visibility, whether the
+ * page is the top window and its address, the active element's path (and the same inside an iframe when readable), and the messages drawn.
+ */
+const DIAGNOSE = `(() => {
+  const t = document.querySelector('.input-area textarea');
+  const parent = t ? t.closest('.input-area') : document.querySelector('.input-area');
+  const hiddenAncestor = (el) => { for (let n = el; n; n = n.parentElement) { if (n.hidden || getComputedStyle(n).display === 'none') { return true; } } return false; };
+  const nodePath = (el) => { const out = []; for (let n = el; n && n.nodeType === 1; n = n.parentElement) { out.push({ tag: n.tagName, id: n.id || null, cls: n.getAttribute('class') }); } return out; };
+  const active = document.activeElement;
+  let inner = null;
+  if (active && active.tagName === 'IFRAME') { try { inner = active.contentDocument ? nodePath(active.contentDocument.activeElement) : null; } catch (e) { inner = 'unreadable'; } }
+  const style = t ? getComputedStyle(t) : null;
+  const r = t ? t.getBoundingClientRect() : null;
+  return {
+    textareaExists: !!t,
+    disabled: t ? t.disabled : null,
+    readOnly: t ? t.readOnly : null,
+    parentClass: parent ? parent.getAttribute('class') : null,
+    placeholder: t ? t.getAttribute('placeholder') : null,
+    rect: r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
+    display: style ? style.display : null,
+    visibility: style ? style.visibility : null,
+    opacity: style ? style.opacity : null,
+    hiddenAncestor: t ? hiddenAncestor(t) : null,
+    hasFocus: document.hasFocus(),
+    visibilityState: document.visibilityState,
+    isTopWindow: window === window.top,
+    href: location.href,
+    activeElementPath: nodePath(active),
+    activeIframeInner: inner,
+    messageChildren: document.querySelectorAll('.messages > *').length,
+  };
+})()`;
+
+/** The page's diagnostic answer for the input field, read through the page's own evaluate helper. */
+async function focusDiagnostics(evaluate: (expression: string) => Promise<any>): Promise<any> {
+  return evaluate(DIAGNOSE);
+}
+
+/**
+ * The tails of the window's host logs: the last 60 lines of each file, at most 6 files, found by walking the user-data folder's logs
+ * (the same folder .vscode-test.z16-lag.mjs empties), the exthost and jawata logs first, then newest first. Diagnosis only.
+ */
+function hostLogTails(): { file: string; tail: string[] }[] {
+  const root = path.join(os.tmpdir(), 'jawata-z16-lag-user', 'logs');
+  const found: { file: string; mtime: number }[] = [];
+  const walk = (folder: string) => {
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const full = path.join(folder, entry.name);
+      if (entry.isDirectory()) { walk(full); }
+      else if (entry.isFile() && entry.name.endsWith('.log')) { found.push({ file: full, mtime: fs.statSync(full).mtimeMs }); }
+    }
+  };
+  walk(root);
+  const rank = (file: string) => /exthost|jawata/.test(file) ? 0 : 1;
+  found.sort((a, b) => rank(a.file) - rank(b.file) || b.mtime - a.mtime);
+  return found.slice(0, 6).map(({ file }) => ({ file, tail: fs.readFileSync(file, 'utf8').split('\n').slice(-60) }));
+}
+
+/** A resident engine the test started for the chat's agent setting: the address and key the bridge needs, the process and its log. */
+interface ResidentEngine {
+  env: Record<string, string>;
+  logTail(): string[];
+  stop(): Promise<void>;
+}
+
+/** A free TCP port on the loopback address: listen on port 0, read the number the system gave, and close again. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address() as net.AddressInfo;
+      server.close(() => resolve(address.port));
+    });
+  });
+}
+
+/** The folder of the java program on the test process's PATH; the /usr/bin folder when none of them holds it. */
+function javaFolder(): string {
+  const folders = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  return folders.find(folder => fs.existsSync(path.join(folder, 'java'))) ?? '/usr/bin';
+}
+
+/**
+ * Starts ONE resident engine of the same jar the chat's bridge uses (JAWATA_Z16_LAG's engine jar), so the bridge finds a resident engine
+ * at JAWATA_URL and does not exit with `no resident named`. The engine runs in a clean environment (no inherited variables: HOME, LANG,
+ * JAVA_TOOL_OPTIONS and a PATH of the java folder and /usr/bin and /bin), its brain is the P1 stand-in agent (never a real agent program),
+ * its data folder and its log sit in the scratch folder, and it is answered once `health_check` answers. Stopped with `stop()`: only
+ * the child the test started is killed, first by a plain kill, then by SIGKILL after 10 s.
+ */
+async function startResidentEngine(engineJar: string, scratch: string, label: string): Promise<ResidentEngine> {
+  const standIn = '/home/harald/CursorProjects/jawata-plans/sprint-28/mcp/28i-evidence/b1-cut/proof-evidence/p1-standin.py';
+  if (!fs.existsSync(standIn)) { throw new Error('the stand-in p1-standin.py is missing'); }
+  fs.rmSync(scratch, { recursive: true, force: true });
+  for (const folder of ['bin', 'home', 'root', 'seats', 'logs']) { fs.mkdirSync(path.join(scratch, folder), { recursive: true }); }
+  // The stand-in is copied into the scratch bin and only read from the evidence folder, never written there.
+  const standInCopy = path.join(scratch, 'bin', 'p1-standin.py');
+  fs.copyFileSync(standIn, standInCopy);
+  fs.chmodSync(standInCopy, 0o755);
+
+  const port = await freePort();
+  const token = crypto.randomBytes(16).toString('hex');
+  const home = path.join(scratch, 'home');
+  const standInEnv = { P1_LOGDIR: path.join(scratch, 'logs'), P1_SEATDIR: path.join(scratch, 'seats'), P1_HIRE_LIMIT: '150' };
+  const env: Record<string, string> = {
+    HOME: home,
+    PATH: `${javaFolder()}:/usr/bin:/bin`,
+    LANG: 'C.UTF-8',
+    JAVA_TOOL_OPTIONS: `-Duser.home=${home}`,
+    JAWATA_AGENT_BRAIN: JSON.stringify({ command: [standInCopy], env: standInEnv }),
+    JAWATA_AGENT_HIRE_BRAINS: JSON.stringify({ cursor: { command: ['python3', standInCopy], env: standInEnv, vendor: 'Standin', model: '' } }),
+    JAWATA_AGENT_SEATS_DIR: path.join(scratch, 'seats'),
+  };
+
+  const logPath = path.join(scratch, 'engine.log');
+  const log = fs.openSync(logPath, 'w');
+  const child: ChildProcess = spawn('java', [
+    '-Xmx768m', '-Djawata.embed.disabled=true', '-jar', engineJar,
+    '-data', path.join(scratch, 'root'), '-port', String(port), '-token', token,
+  ], { env, stdio: ['ignore', log, log] });
+  child.on('error', () => undefined);
+  fs.closeSync(log);
+
+  const logTail = (): string[] => {
+    try { return fs.readFileSync(logPath, 'utf8').split('\n').slice(-60); } catch { return []; }
+  };
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+
+  const deadline = Date.now() + 120000;
+  for (;;) {
+    if (exited()) { throw new Error(`the resident engine for ${label} exited before it answered: ${logTail().join('\n')}`); }
+    try {
+      const answer = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Mcp-Session-Id': `z16-lag-${label}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'health_check', arguments: {} } }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if ((await answer.text()).includes('status')) { break; }
+    } catch {
+      // not up yet: asked again below
+    }
+    if (Date.now() > deadline) { throw new Error(`the resident engine for ${label} did not answer in 120 s: ${logTail().join('\n')}`); }
+    await pause(1000);
+  }
+
+  return {
+    env: { JAWATA_URL: `http://127.0.0.1:${port}`, JAWATA_KEY: token },
+    logTail,
+    stop: async () => {
+      if (exited()) { return; }
+      child.kill();
+      await Promise.race([new Promise<void>(resolve => child.once('exit', () => resolve())), pause(10000)]);
+      if (!exited()) { child.kill('SIGKILL'); }
+    },
+  };
+}
 
 /** One decimal place, the precision the figures are written with. */
 function round1(value: number): number {

@@ -1,0 +1,344 @@
+// The window test of the grey words with the built-in model on (28i 3.7r). Copied from s27-z16-lag.test.ts (pause, findChatPage,
+// freePort, javaFolder, startResidentEngine, ResidentEngine): the duplication is reported to the lead, not fixed here.
+import * as assert from 'assert';
+import * as fs from 'fs';
+import { ChildProcess, spawn } from 'child_process';
+import * as crypto from 'crypto';
+import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import { Devtools } from './devtools';
+import { engineHeapArgument } from './lag-figures';
+import {
+  checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, greyWordsRiseOneByOne, projectNameKept,
+  shiftTabTookWhole, tabTookOneWord, typoCorrectedAndRestored,
+} from './words-window-checks';
+
+/** Wait for a number of milliseconds. */
+const pause = (milliseconds: number) => new Promise(r => setTimeout(r, milliseconds));
+
+/** The whole test's own time limit, in ms: 14 minutes, under the 15 the config and the row allow. */
+const LIMIT_TOTAL_MS = 14 * 60 * 1000;
+
+/** How long the grey text may take to appear after the keys that asked for it, in ms. */
+const GREY_WAIT_MS = 120000;
+
+/**
+ * Sprint 28i Stage 3.7r window test: the grey words with the built-in model on. Types the first letters, waits for the grey words,
+ * presses Tab once and Shift+Tab once, and writes one CHECK line per check into JAWATA_WORDS_CHECKS_FILE. Stand-in agents only.
+ */
+suite('Visual: the grey words with the built-in model on (28i 3.7r window test)', function () {
+  this.timeout(900000);
+
+  test('grey words appear, Tab takes one word, Shift+Tab takes the whole grey text', async function () {
+    const checksFile = process.env.JAWATA_WORDS_CHECKS_FILE;
+    if (!checksFile) { this.skip(); }
+    const engineJar = process.env.JAWATA_ENGINE_JAR;
+    assert.ok(engineJar, 'JAWATA_ENGINE_JAR names the engine jar');
+    const port = Number(process.env.JAWATA_WORDS_PORT ?? 9334);
+    const started = Date.now();
+    fs.writeFileSync(checksFile!, '');
+    const record = (name: string, pass: boolean, value: string) => {
+      fs.appendFileSync(checksFile!, checkLine(name, pass, value) + '\n');
+    };
+    const overTime = () => Date.now() - started > LIMIT_TOTAL_MS;
+
+    let resident: ResidentEngine | undefined;
+    let devtools: Devtools | undefined;
+    try {
+      // The resident engine of the same jar, its brain the stand-in; the chat's agent connects to it.
+      resident = await startResidentEngine(engineJar!, path.join(os.tmpdir(), 'jawata-words-window-engine'), 'model-on');
+      await vscode.workspace.getConfiguration('jawataChat').update('agent', {
+        command: 'java', args: ['-jar', engineJar!, '--acp'], env: resident.env,
+      }, vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand('jawataChat.disconnectAgent');
+      await vscode.commands.executeCommand('jawataChat.openChat');
+      await vscode.commands.executeCommand('jawataChat.connectAgent', 'agent');
+      // A model that loads at connect has loaded by the end of the warm-up.
+      await waitWithProgress('warm-up', 20000);
+
+      devtools = await Devtools.open(port);
+      const page = await findChatPage(devtools, Date.now() + 60000);
+      assert.ok(page, 'no webview holds the chat input');
+      const dt = devtools;
+      const evaluate = async (expression: string) => {
+        const answer = await dt.call('Runtime.evaluate', { contextId: page.contextId, returnByValue: true, awaitPromise: true, expression }, page.sessionId);
+        if (answer.exceptionDetails) { throw new Error(JSON.stringify(answer.exceptionDetails)); }
+        return answer.result.value;
+      };
+      const readField = () => evaluate(`document.querySelector('.input-area textarea').value`) as Promise<string>;
+      const readGrey = () => evaluate(`document.querySelector('.phrase-ghost-phrase')?.textContent ?? ''`) as Promise<string>;
+
+      // Wait until the field exists and is enabled, then focus it from the page: no pixel click, no window tool.
+      const fieldDeadline = Date.now() + 120000;
+      for (;;) {
+        const ready = await evaluate(`(() => { const t = document.querySelector('.input-area textarea'); return !!t && !t.disabled; })()`);
+        if (ready || Date.now() > fieldDeadline) { break; }
+        await pause(1000);
+      }
+      await evaluate(`document.querySelector('.input-area textarea').focus()`);
+      const focused = await evaluate(`document.activeElement && document.activeElement.tagName`);
+      assert.strictEqual(focused, 'TEXTAREA', `the input field did not take the focus: the active element is ${focused}`);
+
+      // Trusted key events through the debugging port, to the chat's page.
+      const sendKey = async (params: Record<string, unknown>) => {
+        await dt.call('Input.dispatchKeyEvent', { type: 'keyDown', ...params }, page.sessionId);
+        await dt.call('Input.dispatchKeyEvent', { type: 'keyUp', key: params.key }, page.sessionId);
+      };
+      const typeText = async (text: string) => {
+        for (const character of text) {
+          await sendKey({ key: character, text: character, unmodifiedText: character });
+          await pause(150);
+        }
+        return Date.now();
+      };
+
+      /** Poll the grey text every 100 ms for up to 120 s; undefined when it never came or the total limit passed. */
+      const waitForGrey = async (step: string): Promise<{ text: string; firstAt: number } | undefined> => {
+        const stepStart = Date.now();
+        let lastLog = stepStart;
+        while (Date.now() - stepStart < GREY_WAIT_MS && !overTime()) {
+          const text = await readGrey();
+          if (text.trim() !== '') { return { text, firstAt: Date.now() }; }
+          if (Date.now() - lastLog >= 10000) {
+            lastLog = Date.now();
+            console.log(`words-window: ${step} ${Math.round((Date.now() - stepStart) / 1000)} s`);
+          }
+          await pause(100);
+        }
+        return undefined;
+      };
+      const noGreyValue = () => (overTime() ? 'the 14 minute limit passed' : 'no grey text after 120 s');
+
+      // Step 0: the empty field draws nothing before the first key.
+      const emptyField = await readField();
+      const emptyGrey = await readGrey();
+      record('empty-draws-nothing', emptyFieldDrawsNothing(emptyField, emptyGrey),
+        `field \"${emptyField}\" grey \"${emptyGrey}\"`);
+
+      // Step 1: type the first letters, wait for the grey words.
+      const lastKeyAt1 = await typeText('I would like');
+      const grey1 = await waitForGrey('grey-appeared');
+      if (!grey1) {
+        record('grey-appeared', false, noGreyValue());
+        record('words-rise-one-by-one', false, noGreyValue());
+        record('tab-one-word', false, noGreyValue());
+        record('shift-tab-whole', false, noGreyValue());
+      } else {
+        // Sample the grey word count every 500 ms for 3 s: the words must rise one word at a time.
+        const counts: number[] = [greyWordCount(grey1.text)];
+        for (let i = 0; i < 6; i++) {
+          await pause(500);
+          counts.push(greyWordCount(await readGrey()));
+        }
+        const laterCount = counts[counts.length - 1];
+        record('grey-appeared', true,
+          `first grey word ${grey1.firstAt - lastKeyAt1} ms after the last key; ${greyWordCount(grey1.text)} grey words at once, ${laterCount} after 3 s`);
+        record('words-rise-one-by-one', greyWordsRiseOneByOne(counts), `counts ${counts.join(',')}`);
+
+        // Step 2: Tab once takes exactly the next word.
+        const grey2 = await readGrey();
+        const before2 = await readField();
+        await sendKey({ key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+        await pause(500);
+        const after2 = await readField();
+        const taken2 = after2.startsWith(before2) ? after2.slice(before2.length) : after2;
+        record('tab-one-word', tabTookOneWord(before2, after2, grey2),
+          `before "${before2}" after "${after2}" taken "${taken2}"`);
+
+        // Step 2b: a word other than the grey one: the grey text goes on from his new word.
+        const greyBeforeOther = await readGrey();
+        await typeText(' zebra');
+        const greyAfterOther = await waitForGrey('different-word');
+        record('different-word-continues',
+          greyAfterOther !== undefined && differentWordContinues(greyBeforeOther, greyAfterOther.text),
+          `grey before "${greyBeforeOther}" after "${greyAfterOther?.text ?? ''}"`);
+
+        // Step 2c: "teh" then a space becomes "the"; Backspace brings "teh" back.
+        await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        await pause(300);
+        await typeText(' teh');
+        await sendKey({ key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ', unmodifiedText: ' ' });
+        await pause(500);
+        const afterSpace = await readField();
+        await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        await pause(500);
+        const afterBackspace = await readField();
+        record('teh-the-backspace', typoCorrectedAndRestored('teh ', afterSpace.slice(-4), afterBackspace.slice(-4)),
+          `after space "${afterSpace}" after Backspace "${afterBackspace}"`);
+
+        // Step 2d: a project name one keystroke from a common word stays as typed.
+        for (let i = 0; i < 4; i++) {
+          await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+        }
+        await typeText('Forn');
+        await pause(500);
+        const projectField = await readField();
+        record('project-name-kept', projectNameKept('Forn', projectField.slice(-4)), `field "${projectField}"`);
+      }
+
+      // Step 3: select all, type a new text, wait for the grey words, Shift+Tab takes the whole grey text.
+      await sendKey({ key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+      await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+      await typeText('We need to');
+      const grey3 = await waitForGrey('shift-tab');
+      if (!grey3) {
+        record('shift-tab-whole', false, noGreyValue());
+      } else {
+        const grey = await readGrey();
+        const before3 = await readField();
+        await sendKey({ key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
+        await pause(500);
+        const after3 = await readField();
+        record('shift-tab-whole', shiftTabTookWhole(before3, after3, grey), `${greyWordCount(grey)} grey words taken`);
+      }
+
+      const failed = fs.readFileSync(checksFile!, 'utf8').split('\n')
+        .filter(line => line.startsWith('CHECK ') && line.split(' ')[2] === 'fail');
+      assert.deepStrictEqual(failed, [], `CHECK lines failed: ${failed.join(' | ')}`);
+    } finally {
+      devtools?.close();
+      await resident?.stop();
+    }
+  });
+});
+
+/** Wait for a number of milliseconds, writing a progress line to the console every 10 seconds. */
+async function waitWithProgress(step: string, milliseconds: number): Promise<void> {
+  const start = Date.now();
+  let lastLog = start;
+  while (Date.now() - start < milliseconds) {
+    await pause(1000);
+    if (Date.now() - lastLog >= 10000) {
+      lastLog = Date.now();
+      console.log(`words-window: ${step} ${Math.round((Date.now() - start) / 1000)} s`);
+    }
+  }
+}
+
+/**
+ * Find the webview whose document holds the chat's input field, by probing each webview target over the debugging port until one
+ * answers; gives up at the deadline and answers undefined.
+ */
+async function findChatPage(devtools: Devtools, deadline: number): Promise<{ sessionId: string; contextId: number; url: string } | undefined> {
+  while (Date.now() < deadline) {
+    const { targetInfos } = await devtools.call('Target.getTargets');
+    for (const target of targetInfos.filter((t: any) => String(t.url).startsWith('vscode-webview://'))) {
+      const { sessionId } = await devtools.call('Target.attachToTarget', { targetId: target.targetId, flatten: true });
+      const before = devtools.events.length;
+      await devtools.call('Runtime.enable', {}, sessionId);
+      await pause(300);
+      const contexts = devtools.events.slice(before)
+        .filter(e => e.sessionId === sessionId && e.method === 'Runtime.executionContextCreated')
+        .map(e => e.params.context.id as number);
+      for (const contextId of contexts) {
+        const probe = await devtools.call('Runtime.evaluate', {
+          contextId, returnByValue: true, expression: `document.querySelector('.input-area textarea') ? 1 : -1`,
+        }, sessionId).catch(() => undefined);
+        if (probe?.result?.value === 1) { return { sessionId, contextId, url: String(target.url) }; }
+      }
+    }
+    await pause(1000);
+  }
+  return undefined;
+}
+
+/** A resident engine the test started for the chat's agent setting: the address and key the bridge needs, the process and its log. */
+interface ResidentEngine {
+  env: Record<string, string>;
+  logTail(count?: number): string[];
+  stop(): Promise<void>;
+}
+
+/** A free TCP port on the loopback address: listen on port 0, read the number the system gave, and close again. */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address() as net.AddressInfo;
+      server.close(() => resolve(address.port));
+    });
+  });
+}
+
+/** The folder of the java program on the test process's PATH; the /usr/bin folder when none of them holds it. */
+function javaFolder(): string {
+  const folders = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  return folders.find(folder => fs.existsSync(path.join(folder, 'java'))) ?? '/usr/bin';
+}
+
+/**
+ * Starts ONE resident engine of the same jar the chat's bridge uses, so the bridge finds a resident engine at JAWATA_URL. The engine
+ * runs in a clean environment, its brain is the P1 stand-in agent (never a real agent program), its data folder and its log sit in
+ * the scratch folder, and it is answered once `health_check` answers. Stopped with `stop()`: only the child the test started is
+ * killed, first by a plain kill, then by SIGKILL after 10 s.
+ */
+async function startResidentEngine(engineJar: string, scratch: string, label: string): Promise<ResidentEngine> {
+  const standIn = '/home/harald/CursorProjects/jawata-plans/sprint-28/mcp/28i-evidence/b1-cut/proof-evidence/p1-standin.py';
+  if (!fs.existsSync(standIn)) { throw new Error('the stand-in p1-standin.py is missing'); }
+  fs.rmSync(scratch, { recursive: true, force: true });
+  for (const folder of ['bin', 'home', 'root', 'seats', 'logs']) { fs.mkdirSync(path.join(scratch, folder), { recursive: true }); }
+  // The stand-in is copied into the scratch bin and only read from the evidence folder, never written there.
+  const standInCopy = path.join(scratch, 'bin', 'p1-standin.py');
+  fs.copyFileSync(standIn, standInCopy);
+  fs.chmodSync(standInCopy, 0o755);
+
+  const port = await freePort();
+  const token = crypto.randomBytes(16).toString('hex');
+  const home = path.join(scratch, 'home');
+  const standInEnv = { P1_LOGDIR: path.join(scratch, 'logs'), P1_SEATDIR: path.join(scratch, 'seats'), P1_HIRE_LIMIT: '150' };
+  const env: Record<string, string> = {
+    HOME: home,
+    PATH: `${javaFolder()}:/usr/bin:/bin`,
+    LANG: 'C.UTF-8',
+    JAVA_TOOL_OPTIONS: `-Duser.home=${home}`,
+    JAWATA_AGENT_BRAIN: JSON.stringify({ command: [standInCopy], env: standInEnv }),
+    JAWATA_AGENT_HIRE_BRAINS: JSON.stringify({ cursor: { command: ['python3', standInCopy], env: standInEnv, vendor: 'Standin', model: '' } }),
+    JAWATA_AGENT_SEATS_DIR: path.join(scratch, 'seats'),
+  };
+
+  const logPath = path.join(scratch, 'engine.log');
+  const log = fs.openSync(logPath, 'w');
+  const child: ChildProcess = spawn('java', [
+    engineHeapArgument(process.env.JAWATA_Z16_ENGINE_HEAP), '-Djawata.embed.disabled=true', '-jar', engineJar,
+    '-data', path.join(scratch, 'root'), '-port', String(port), '-token', token,
+  ], { env, stdio: ['ignore', log, log] });
+  child.on('error', () => undefined);
+  fs.closeSync(log);
+
+  function logTail(count = 60): string[] {
+    try { return fs.readFileSync(logPath, 'utf8').split('\n').slice(-count); } catch { return []; }
+  }
+  const exited = () => child.exitCode !== null || child.signalCode !== null;
+
+  const deadline = Date.now() + 120000;
+  for (;;) {
+    if (exited()) { throw new Error(`the resident engine for ${label} exited before it answered: ${logTail().join('\n')}`); }
+    try {
+      const answer = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}`, 'Mcp-Session-Id': `words-window-${label}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'health_check', arguments: {} } }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if ((await answer.text()).includes('status')) { break; }
+    } catch {
+      // not up yet: asked again below
+    }
+    if (Date.now() > deadline) { throw new Error(`the resident engine for ${label} did not answer in 120 s: ${logTail().join('\n')}`); }
+    await pause(1000);
+  }
+
+  return {
+    env: { JAWATA_URL: `http://127.0.0.1:${port}`, JAWATA_KEY: token },
+    logTail,
+    stop: async () => {
+      if (exited()) { return; }
+      child.kill();
+      await Promise.race([new Promise<void>(resolve => child.once('exit', () => resolve())), pause(10000)]);
+      if (!exited()) { child.kill('SIGKILL'); }
+    },
+  };
+}

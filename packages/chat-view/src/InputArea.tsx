@@ -73,6 +73,31 @@ function sameVisualLine(el: HTMLTextAreaElement, a: number, b: number): boolean 
   try { return one.offsetTop === two.offsetTop; } finally { mirror.remove(); }
 }
 
+/**
+ * The ABC button of the input row and its menu: exactly two switches, the words from the person's list and the sentences from the model,
+ * each sending setCompletionSwitch with the value it changes to. The menu is open while the button is pressed again.
+ */
+function CompletionSwitches({ switches, send }: { switches: { list: boolean; model: boolean }; send: (intent: ViewIntent) => void }) {
+  const [open, setOpen] = useState(false);
+  const rows: { which: 'list' | 'model'; label: string; on: boolean }[] = [
+    { which: 'list', label: 'Words from my list', on: switches.list },
+    { which: 'model', label: 'Sentences from the model', on: switches.model },
+  ];
+  return (
+    <span className="completion-switches">
+      <button type="button" className="completion-abc" title="Word completion: the words and the grey text" aria-expanded={open} onClick={() => setOpen(!open)}>ABC</button>
+      {open ? (
+        <span className="completion-menu" role="menu">
+          {rows.map(row => (
+            <button key={row.which} type="button" role="switch" aria-checked={row.on} className="completion-switch"
+              onClick={() => send({ type: 'setCompletionSwitch', which: row.which, on: !row.on })}>{row.label}</button>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function InputArea({ state, send }: { state: ViewState; send: (intent: ViewIntent) => void }) {
   const session = state.session;
   const commands = session?.availableCommands ?? [];
@@ -505,6 +530,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
         {wordHint !== null ? <div className="cmd-hint">{wordHint}</div> : null}
       </div>
       <div className="input-send-row">
+        <CompletionSwitches switches={state.completionSwitches} send={send} />
         {state.processing ? <button className="send-stop-btn stop" title="Stop the running answer (Esc)" onClick={() => send({ type: 'cancelTurn' })}>■ Stop</button> : null}
         <button className="send-stop-btn send" title={state.processing ? 'Send when the answer ends (Enter)' : 'Send (Enter)'} onClick={() => submit(text)}>{state.processing ? 'Queue' : 'Send'}</button>
       </div>

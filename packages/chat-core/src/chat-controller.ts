@@ -119,10 +119,13 @@ export class ChatController {
   constructor(
     private readonly sessions: ChatSessions,
     private readonly updates: AgentUpdates,
-    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier' | 'settings' | 'sentPictures'>,
+    private readonly host: Pick<HostPorts, 'log' | 'actions' | 'inputHistory' | 'notifier' | 'settings' | 'sentPictures' | 'completionSwitches'>,
     readonly flow: ConversationFlow,
   ) {
     this.historyRead = this.readInputHistory();
+    // the two switches of the ABC menu: the ones kept for this window, or both on when none were kept
+    const kept = this.host.completionSwitches?.load();
+    this.view = { ...this.view, completionSwitches: kept ?? { list: true, model: true } };
     this.updateListener = (update) => this.handleSessionUpdate(update);
     this.hearing = this.updates.onUpdate(this.updateListener);
     this.phraseHearing = this.updates.onExtension((method, params) => this.handleExtension(method, params));
@@ -355,13 +358,25 @@ export class ChatController {
       case 'listBrains':
         await this.changeActive('list the brains', async id => { this.post({ type: 'brainList', brains: await this.sessions.listBrains(id) }); });
         return;
+      case 'setCompletionSwitch': {
+        // one of the two switches of the ABC menu: kept for this window, and the page is told the state again
+        const current = this.view.completionSwitches;
+        const next = intent.which === 'list' ? { list: intent.on, model: current.model } : { list: current.list, model: intent.on };
+        this.view = { ...this.view, completionSwitches: next };
+        this.host.completionSwitches?.save(next);
+        this.post({ type: 'snapshot', state: this.snapshot() });
+        return;
+      }
       case 'completeWords': {
         const id = this.sessions.getActiveSessionId();
         if (!id) { return; }
+        // a switch that is off sends no request for its part: with the words off, no words are asked at all
+        const switches = this.view.completionSwitches;
+        if (!switches.list) { return; }
         const { before, prefix } = intent;
         let answer: { candidates: string[]; phrase?: string };
         try {
-          answer = await this.sessions.completeWords(id, before, prefix, this.conversationContext());
+          answer = await this.sessions.completeWords(id, before, prefix, this.conversationContext(), { useList: switches.list, useModel: switches.model });
         } catch (e) {
           this.host.log.logError('Failed to complete the words', e);
           answer = { candidates: [] };
@@ -378,12 +393,15 @@ export class ChatController {
       case 'completePhrase': {
         const id = this.sessions.getActiveSessionId();
         if (!id) { return; }
+        // with the model off no grey text is asked, so nothing is started for it
+        const switches = this.view.completionSwitches;
+        if (!switches.model) { return; }
         const requestId = ++this.phraseRequest;
         this.post({ type: 'phraseStart', requestId, typed: intent.typed });
         const context = this.conversationContext();
         let answer: { phrase?: string; done?: boolean };
         try {
-          answer = await this.sessions.completePhrase(id, { typed: intent.typed, requestId, ...(context === undefined ? {} : { context }) });
+          answer = await this.sessions.completePhrase(id, { typed: intent.typed, requestId, ...(context === undefined ? {} : { context }) }, { useList: switches.list, useModel: switches.model });
         } catch (e) {
           this.host.log.logError('Failed to complete the phrase', e);
           return;

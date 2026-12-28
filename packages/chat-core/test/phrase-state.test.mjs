@@ -9,9 +9,9 @@ const word = (requestId, index, w, last) => ({ type: 'phraseWord', requestId, in
 const correction = (requestId, from, to) => ({ type: 'phraseCorrection', requestId, from, to });
 const fold = (messages, from = initialViewState()) => messages.reduce(reduce, from);
 
-test('(a) the state starts with no phrase, and the contract is number 23', () => {
+test('(a) the state starts with no phrase, and the contract is number 26', () => {
   assert.equal(initialViewState().phrase, null);
-  assert.equal(VIEW_CONTRACT_VERSION, 23);
+  assert.equal(VIEW_CONTRACT_VERSION, 26);
 });
 
 test('(b) a phraseStart makes the phrase of that request with no words yet', () => {

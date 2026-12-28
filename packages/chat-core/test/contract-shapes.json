@@ -5287,5 +5287,368 @@
         "planId"
       ]
     }
+  },
+  "26": {
+    "messages": [
+      "brainList",
+      "clearChat",
+      "completion",
+      "configOptionsUpdate",
+      "consultAgent",
+      "draft",
+      "earlierTurns",
+      "error",
+      "file-attached",
+      "file-detached",
+      "hireChanged",
+      "hireTranscript",
+      "inputHistory",
+      "loadSessionEnd",
+      "loadSessionStart",
+      "modelsUpdate",
+      "modesUpdate",
+      "olderAsking",
+      "olderPage",
+      "permissionRequest",
+      "permissionResolved",
+      "phraseCorrection",
+      "phraseStart",
+      "phraseWord",
+      "promptDropped",
+      "promptEnd",
+      "promptQueued",
+      "promptStart",
+      "seatChoice",
+      "sessionInfoUpdate",
+      "sessionList",
+      "sessionRuns",
+      "sessionUpdate",
+      "sideAsked",
+      "sideClosed",
+      "sideEnd",
+      "sideError",
+      "sideUpdate",
+      "snapshot",
+      "state",
+      "teamTruth",
+      "userPrompt"
+    ],
+    "intents": [
+      "answerPermission",
+      "askOlder",
+      "askSide",
+      "attachPasted",
+      "cancelTurn",
+      "chooseBrain",
+      "chooseConsultBrain",
+      "chooseFiles",
+      "closeSide",
+      "completePhrase",
+      "completeWords",
+      "configureAgent",
+      "connectAgent",
+      "detachFile",
+      "disconnectAgent",
+      "dropQueued",
+      "keepDraft",
+      "listBrains",
+      "listSessions",
+      "newConversation",
+      "openSession",
+      "openSide",
+      "openTranscript",
+      "pageFailed",
+      "ready",
+      "sendBack",
+      "sendNow",
+      "sendPrompt",
+      "setCompletionSwitch",
+      "setConfigOption",
+      "setMode",
+      "setModel",
+      "stopAll",
+      "stopHire"
+    ],
+    "state": [
+      "agentRows",
+      "attachments",
+      "brains",
+      "choiceNote",
+      "completion",
+      "completionSwitches",
+      "consult",
+      "contractVersion",
+      "draft",
+      "draftResets",
+      "earlierTurns",
+      "entries",
+      "hires",
+      "history",
+      "inputHistory",
+      "loading",
+      "notLoaded",
+      "olderAsking",
+      "phrase",
+      "plan",
+      "processing",
+      "proposals",
+      "queued",
+      "runTurns",
+      "seatChoices",
+      "session",
+      "side",
+      "transcripts"
+    ],
+    "messageFields": {
+      "brainList": [
+        "brains"
+      ],
+      "clearChat": [],
+      "completion": [
+        "before",
+        "candidates",
+        "phrase",
+        "prefix"
+      ],
+      "configOptionsUpdate": [
+        "configOptions"
+      ],
+      "consultAgent": [
+        "brain",
+        "model"
+      ],
+      "draft": [
+        "text"
+      ],
+      "earlierTurns": [
+        "count"
+      ],
+      "error": [
+        "message"
+      ],
+      "file-attached": [
+        "image",
+        "name",
+        "path"
+      ],
+      "file-detached": [
+        "path"
+      ],
+      "hireChanged": [
+        "hire"
+      ],
+      "hireTranscript": [
+        "planId",
+        "turns"
+      ],
+      "inputHistory": [
+        "entries"
+      ],
+      "loadSessionEnd": [
+        "ok"
+      ],
+      "loadSessionStart": [],
+      "modelsUpdate": [
+        "models"
+      ],
+      "modesUpdate": [
+        "modes"
+      ],
+      "olderAsking": [],
+      "olderPage": [
+        "earlierTurns",
+        "updates"
+      ],
+      "permissionRequest": [
+        "diffs",
+        "options",
+        "requestId",
+        "seat",
+        "title"
+      ],
+      "permissionResolved": [
+        "requestId"
+      ],
+      "phraseCorrection": [
+        "from",
+        "requestId",
+        "to"
+      ],
+      "phraseStart": [
+        "requestId",
+        "typed"
+      ],
+      "phraseWord": [
+        "index",
+        "last",
+        "requestId",
+        "word"
+      ],
+      "promptDropped": [
+        "id"
+      ],
+      "promptEnd": [
+        "stopReason",
+        "usage"
+      ],
+      "promptQueued": [
+        "files",
+        "id",
+        "text"
+      ],
+      "promptStart": [],
+      "seatChoice": [
+        "applies",
+        "brain",
+        "model",
+        "seat"
+      ],
+      "sessionInfoUpdate": [
+        "title"
+      ],
+      "sessionList": [
+        "append",
+        "nextCursor",
+        "sessions",
+        "show"
+      ],
+      "sessionRuns": [
+        "runs"
+      ],
+      "sessionUpdate": [
+        "sessionId",
+        "update"
+      ],
+      "sideAsked": [
+        "text",
+        "thread"
+      ],
+      "sideClosed": [
+        "thread"
+      ],
+      "sideEnd": [
+        "stopReason",
+        "thread"
+      ],
+      "sideError": [
+        "message",
+        "thread"
+      ],
+      "sideUpdate": [
+        "thread",
+        "update"
+      ],
+      "snapshot": [
+        "state"
+      ],
+      "state": [
+        "activeSessionId",
+        "contractVersion",
+        "session"
+      ],
+      "teamTruth": [
+        "ended",
+        "running"
+      ],
+      "userPrompt": [
+        "files",
+        "images",
+        "text"
+      ]
+    },
+    "intentFields": {
+      "answerPermission": [
+        "optionId",
+        "requestId"
+      ],
+      "askOlder": [],
+      "askSide": [
+        "text",
+        "thread"
+      ],
+      "attachPasted": [
+        "data",
+        "mimeType",
+        "name"
+      ],
+      "cancelTurn": [],
+      "chooseBrain": [
+        "brain",
+        "model",
+        "planId"
+      ],
+      "chooseConsultBrain": [
+        "brain",
+        "model"
+      ],
+      "chooseFiles": [],
+      "closeSide": [
+        "thread"
+      ],
+      "completePhrase": [
+        "typed"
+      ],
+      "completeWords": [
+        "before",
+        "prefix"
+      ],
+      "configureAgent": [],
+      "connectAgent": [],
+      "detachFile": [
+        "path"
+      ],
+      "disconnectAgent": [],
+      "dropQueued": [
+        "id"
+      ],
+      "keepDraft": [
+        "text"
+      ],
+      "listBrains": [],
+      "listSessions": [
+        "cursor"
+      ],
+      "newConversation": [],
+      "openSession": [
+        "sessionId"
+      ],
+      "openSide": [
+        "text",
+        "thread"
+      ],
+      "openTranscript": [
+        "planId"
+      ],
+      "pageFailed": [
+        "message"
+      ],
+      "ready": [
+        "contractVersion"
+      ],
+      "sendBack": [],
+      "sendNow": [],
+      "sendPrompt": [
+        "files",
+        "text"
+      ],
+      "setCompletionSwitch": [
+        "on",
+        "which"
+      ],
+      "setConfigOption": [
+        "configId",
+        "value"
+      ],
+      "setMode": [
+        "modeId"
+      ],
+      "setModel": [
+        "modelId"
+      ],
+      "stopAll": [],
+      "stopHire": [
+        "planId"
+      ]
+    }
   }
 }

@@ -24,6 +24,7 @@ import { log, logError, disposeChannels, setRecordingDir } from './utils/Logger'
 import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
 import { ChosenModeState } from './host/ChosenModeState';
+import { CompletionSwitchesState } from './host/CompletionSwitchesState';
 import { nodePorts, StudioStart, type StudioSetting } from '@jawata/studio-start';
 import { forgetWindow, handOnEveryFolderChange, handOnEveryProjectMarkerOnce, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
@@ -90,7 +91,7 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
   const inputHistory = new InputHistoryFile(vscode.Uri.joinPath(context.globalStorageUri, 'input-history.json').fsPath, logError);
   // each window's last conversation is its own, in the extension's storage for the workspace it has open: it comes back after a restart
   const lastConversation = new LastConversationState(context.workspaceState, () => (vscode.workspace.workspaceFolders?.length ?? 0) > 0, logError);
-  const host = createVscodeHost(extensionVersion, inputHistory, lastConversation, new SentPicturesState(context.globalState), new ChosenModeState(context.globalState, logError));
+  const host = createVscodeHost(extensionVersion, inputHistory, lastConversation, new SentPicturesState(context.globalState), new ChosenModeState(context.globalState, logError), new CompletionSwitchesState(context.workspaceState, logError));
   // the engine's service must answer before an agent that talks to it is started: if it does not, the studio is started and waited for here,
   // in the background, and the first agent start waits for it (28h S21 (d))
   const studioStart = new StudioStart(nodePorts((text, job) => host.notifier.progress(text, job), undefined, text => { void vscode.window.showInformationMessage(`jawata chat: ${text}`); }));

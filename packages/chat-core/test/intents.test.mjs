@@ -457,6 +457,15 @@ test('completePhrase: with no active session nothing is posted to the page', asy
   } finally { c.dispose(); }
 });
 
+test('setCompletionSwitch: the page is told the state again, with the one switch changed and the other as it was', async () => {
+  const c = await connected('R1');
+  try {
+    await c.port.deliver({ type: 'setCompletionSwitch', which: 'model', on: false });
+    const told = c.port.toView.filter(m => m.type === 'snapshot').at(-1);
+    assert.deepEqual(told?.state.completionSwitches, { list: true, model: false });
+  } finally { c.dispose(); }
+});
+
 test('every intent of the union was delivered by a test above', () => {
   const missing = VIEW_INTENT_TYPES.filter(t => !delivered.has(t));
   assert.deepEqual(missing, [], `no test delivers: ${missing.join(', ')}`);

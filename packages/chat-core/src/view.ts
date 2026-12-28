@@ -53,8 +53,9 @@ export interface Disposable {
  * 23: the engine completes the person's words (28i 3.4a): the page asks with `completeWords`, the core answers with `completion`; the state's `completion`.
  * 24: the engine's completion answer may carry the rest of a phrase (28i 3.4b): the message `completion` and the state's `completion` gain `phrase`.
  * 25: the grey text arrives word by word (28i 3.7r): the intent completePhrase; the messages phraseStart, phraseWord and phraseCorrection; the state's phrase.
+ * 26: the two switches of the ABC menu (28i W8): the intent setCompletionSwitch; the state's completionSwitches.
  */
-export const VIEW_CONTRACT_VERSION = 25;
+export const VIEW_CONTRACT_VERSION = 26;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -170,6 +171,8 @@ export type ViewIntent =
   | { type: 'completeWords'; before: string; prefix?: string }
   /** Ask the engine for the grey phrase after the text `typed`, word by word. */
   | { type: 'completePhrase'; typed: string }
+  /** Turn one of the two switches of the ABC menu on or off: 'list' is the words from the person's list, 'model' the sentences from the model. */
+  | { type: 'setCompletionSwitch'; which: 'list' | 'model'; on: boolean }
   | { type: 'cancelTurn' }
   | { type: 'setMode'; modeId: string }
   | { type: 'setModel'; modelId: string }
@@ -287,6 +290,7 @@ export const VIEW_INTENT_FIELDS = {
   dropQueued: ['id'],
   completeWords: ['before', 'prefix'],
   completePhrase: ['typed'],
+  setCompletionSwitch: ['which', 'on'],
   cancelTurn: [],
   setMode: ['modeId'],
   setModel: ['modelId'],
@@ -345,6 +349,7 @@ export function isViewIntent(value: unknown): value is ViewIntent {
     case 'dropQueued': return typeof v.id === 'number';
     case 'completeWords': return isString(v.before) && (v.prefix === undefined || isString(v.prefix));
     case 'completePhrase': return isString(v.typed);
+    case 'setCompletionSwitch': return (v.which === 'list' || v.which === 'model') && typeof v.on === 'boolean';
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text) && isThread(v.thread);

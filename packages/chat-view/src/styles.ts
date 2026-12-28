@@ -343,6 +343,12 @@ const RULES: Rule[] = [
   ['.send-stop-btn', 'font: inherit; padding: 4px 16px; border-radius: 4px; cursor: pointer; border: 1px solid transparent;'],
   ['.send-stop-btn.send', 'color: var(--jc-on-accent); background: var(--jc-accent);'],
   ['.send-stop-btn.stop', 'color: var(--jc-text); background: transparent; border-color: var(--jc-bad);'],
+  // the ABC button left of Send/Stop and Queue, and its menu of two switches opening above it
+  ['.completion-switches', 'position: relative; display: inline-flex; align-items: flex-start; gap: 6px;'],
+  ['.completion-abc', 'font: inherit; font-weight: 600; padding: 4px 12px; border-radius: 4px; cursor: pointer; color: var(--jc-accent); background: transparent; border: 1px solid var(--jc-accent);'],
+  ['.completion-menu', 'position: absolute; bottom: 100%; right: 0; z-index: 1; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 6px; border: 1px solid var(--jc-accent); background: transparent;'],
+  ['.completion-switch', 'font: inherit; text-align: left; padding: 4px 10px; cursor: pointer; color: var(--jc-text); background: transparent; border: none;'],
+  ['.completion-switch[aria-checked="true"]::before', 'content: "✓ "; color: var(--jc-accent);'],
 
   // working, and loading an earlier session
   ['.spinner', 'width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--jc-edge); border-top-color: var(--jc-accent); animation: jc-spin 0.8s linear infinite;'],

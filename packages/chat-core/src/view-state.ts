@@ -514,6 +514,8 @@ export interface ViewState {
   brains: BrainChoice[] | null;
   /** The engine's candidates for the last word the page asked about; null until one is asked. */
   completion: { before: string; prefix?: string; candidates: string[]; phrase?: string } | null;
+  /** The two switches of the ABC menu: whether the words from the person's list are asked, and the sentences from the model. Both on when a chat starts. */
+  completionSwitches: { list: boolean; model: boolean };
   /** The grey text of the input as it has arrived for the newest request; null until a request starts. */
   phrase: { requestId: number; typed: string; text: string; words: number; done: boolean; correction: { from: string; to: string } | null } | null;
   /** The stored brain and model of each seat, for the next hire. A card shows what its hire was started with, not this. */
@@ -561,7 +563,7 @@ const noAgents = () => ({
 });
 
 export function initialViewState(): ViewState {
-  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, completion: null, phrase: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
+  return { contractVersion: VIEW_CONTRACT_VERSION, session: null, entries: [], plan: null, processing: false, loading: false, attachments: [], queued: [], ...noAgents(), history: null, draft: '', draftResets: 0, inputHistory: [], side: null, consult: null, brains: null, completion: null, completionSwitches: { list: true, model: true }, phrase: null, seatChoices: {}, choiceNote: '', notLoaded: {} };
 }
 
 /**
@@ -860,7 +862,7 @@ function reduceMessage(state: ViewState, message: ViewMessage): ViewState {
       if (message.contractVersion !== VIEW_CONTRACT_VERSION) { return { ...state, mismatch: message.contractVersion }; }
       // the state of the same session changes what is shown about it; another session, or none, begins a conversation afresh
       const same = (message.session?.sessionId ?? null) === (state.session?.sessionId ?? null);
-      return { ...(same ? state : { ...initialViewState(), history: state.history, draft: state.draft, draftResets: state.draftResets, inputHistory: state.inputHistory }), contractVersion: message.contractVersion, session: message.session };
+      return { ...(same ? state : { ...initialViewState(), history: state.history, draft: state.draft, draftResets: state.draftResets, inputHistory: state.inputHistory, completionSwitches: state.completionSwitches }), contractVersion: message.contractVersion, session: message.session };
     }
     case 'snapshot':
       return message.state.contractVersion === VIEW_CONTRACT_VERSION ? message.state : { ...state, mismatch: message.state.contractVersion };

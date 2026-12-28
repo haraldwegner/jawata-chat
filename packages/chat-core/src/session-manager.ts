@@ -482,6 +482,15 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (answer?.brains ?? []).map(b => ({ brain: String(b.brain ?? ''), model: String(b.model ?? '') }));
   }
 
+  /** The two switches of the ABC menu as the engine reads them: a flag the caller left out is not sent, and the engine reads it as on. */
+  private flagParams(flags?: { useList?: boolean; useModel?: boolean }): { useList?: boolean; useModel?: boolean } {
+    if (flags === undefined) { return {}; }
+    return {
+      ...(flags.useList === undefined ? {} : { useList: flags.useList }),
+      ...(flags.useModel === undefined ? {} : { useModel: flags.useModel }),
+    };
+  }
+
   /**
    * Asks the engine for the word candidates of the text before the caret, with the prefix of the word typed so far when
    * there is one. The word request carries the conversation's context when there is one, as the phrase request does, so
@@ -492,11 +501,12 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     before: string,
     prefix?: string,
     context?: { user?: string; agent?: string },
+    flags?: { useList?: boolean; useModel?: boolean },
   ): Promise<{ candidates: string[]; phrase?: string }> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
     const base = prefix === undefined ? { before } : { before, prefix };
-    const params = context === undefined ? base : { ...base, context };
+    const params = { ...(context === undefined ? base : { ...base, context }), ...this.flagParams(flags) };
     const answer = await link.request<{ candidates?: unknown[]; phrase?: unknown }>('_jawata/complete', params);
     const candidates = (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
     const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;
@@ -513,13 +523,14 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
   async completePhrase(
     sessionId: string,
     request: { typed: string; requestId: number; context?: { user?: string; agent?: string }; stream?: boolean },
+    flags?: { useList?: boolean; useModel?: boolean },
   ): Promise<{ requestId?: number; done?: boolean; phrase?: string }> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
     const base = request.context === undefined
       ? { before: request.typed, typed: request.typed, requestId: request.requestId }
       : { before: request.typed, typed: request.typed, requestId: request.requestId, context: request.context };
-    const params = request.stream === false ? { ...base, stream: false } : base;
+    const params = { ...(request.stream === false ? { ...base, stream: false } : base), ...this.flagParams(flags) };
     const answer = await link.request<{ requestId?: unknown; done?: unknown; phrase?: unknown }>('_jawata/complete', params);
     const requestId = typeof answer?.requestId === 'number' ? answer.requestId : undefined;
     const done = typeof answer?.done === 'boolean' ? answer.done : undefined;

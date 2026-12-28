@@ -187,6 +187,19 @@ export interface ChosenModeStore {
   save(mode: 'team' | 'single'): void;
 }
 
+/**
+ * Where the two switches of the ABC menu are kept for one window: whether the words from the person's list are asked and whether the
+ * sentences from the model are asked. A window that opens after they were set off starts with them off. A host without one keeps no
+ * choice: each chat opens with both switches on.
+ * @public implemented by hosts outside this repository
+ */
+export interface CompletionSwitchesStore {
+  /** The switches kept last; undefined when none was kept. */
+  load(): { list: boolean; model: boolean } | undefined;
+  /** Keep these switches in place of what was kept. */
+  save(value: { list: boolean; model: boolean }): void;
+}
+
 /** The host's log. */
 export interface Log {
   log(message: string): void;
@@ -226,6 +239,8 @@ export interface HostPorts {
   lastConversation?: LastConversationStore;
   /** Where the Team/Single mode the person last picked is kept, so that a new conversation opens on it; without it, no choice is kept. */
   chosenMode?: ChosenModeStore;
+  /** Where the two switches of the ABC menu are kept for this window; without it, each chat opens with both on. */
+  completionSwitches?: CompletionSwitchesStore;
   /** Where the number of pictures each message of a session carried is kept, so that a replay that lost one can say so; without it, nothing is said. */
   sentPictures?: SentPictures;
 }
@@ -245,6 +260,7 @@ export const HOST_CALLS: {
   readonly fs: KindsOf<FsPort>; readonly terminal: KindsOf<TerminalPort>; readonly log: KindsOf<Log>; readonly notifier: KindsOf<Notifier>;
   readonly actions: KindsOf<HostActions>; readonly sinks: CallKind; readonly clientInfo: CallKind; readonly inputHistory: KindsOf<InputHistoryStore>;
   readonly lastConversation: KindsOf<LastConversationStore>; readonly chosenMode: KindsOf<ChosenModeStore>; readonly sentPictures: KindsOf<SentPictures>;
+  readonly completionSwitches: KindsOf<CompletionSwitchesStore>;
 } = {
   agents: { ready: 'promise', spawnAgent: 'at-once', killAgent: 'at-once', onClosed: 'listener', onError: 'listener' },
   settings: { agents: 'at-once', workspaceCwd: 'at-once', agentSetup: 'at-once', windowFolders: 'at-once', windowId: 'at-once' },
@@ -259,6 +275,7 @@ export const HOST_CALLS: {
   inputHistory: { load: 'promise', save: 'notice' },
   lastConversation: { load: 'at-once', save: 'notice' },
   chosenMode: { load: 'at-once', save: 'notice' },
+  completionSwitches: { load: 'at-once', save: 'notice' },
   sentPictures: { load: 'at-once', save: 'notice' },
 };
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

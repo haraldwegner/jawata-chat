@@ -212,7 +212,7 @@ export class LoopbackPort extends RecordingPort {
 }
 
 /** A whole chat on an in-memory host whose agent is `run`: the sessions, the controller, and the port attached to it. `ports` are the optional ports the in-memory host has none of. */
-export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'chosenMode' | 'sentPictures'> = {}, window?: TestWindow) {
+export function chatWith(run: AgentRunner, port: RecordingPort = new RecordingPort(), ports: Pick<HostPorts, 'inputHistory' | 'lastConversation' | 'chosenMode' | 'sentPictures' | 'completionSwitches'> = {}, window?: TestWindow) {
   const host: FakeHost = { ...fakeHost(run, '/workspace', window), ...ports };
   const { chat: built, updates } = assembleChat(host);
   built.controller.attach(port);

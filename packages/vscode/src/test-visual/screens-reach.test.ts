@@ -63,7 +63,7 @@ suite('Visual: the screens view reads its answers from the stand-ins', function 
 		try {
 			const page = await pageWhere(devtools, `document.querySelector('.vscode-screens')`);
 			const firstText = (await page.evaluate(BODY_TEXT)) as string;
-			const doorAnswerShown = firstText.includes('standin-door-marker');
+			const doorAnswerShown = firstText.includes('standin-workspace');
 
 			const clicked = (await page.evaluate(CLICK_SEATS)) as boolean;
 			assert.ok(clicked, 'the screens view has a Seats tab button');
@@ -81,7 +81,7 @@ suite('Visual: the screens view reads its answers from the stand-ins', function 
 				}, null, 1)}\n`,
 			);
 
-			assert.equal(doorAnswerShown, true, 'the page shows the door dashboard answer (standin-door-marker)');
+			assert.equal(doorAnswerShown, true, 'the page shows the door dashboard answer (standin-workspace)');
 			assert.equal(engineAnswerShown, true, 'the Seats tab shows the engine answer (standin-engine-marker)');
 		} finally { devtools.close(); }
 	});

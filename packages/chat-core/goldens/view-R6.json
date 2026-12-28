@@ -20,7 +20,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 22,
+      "contractVersion": 25,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",
@@ -40,23 +40,7 @@
     {
       "type": "snapshot",
       "state": {
-        "contractVersion": 22,
-        "agentRows": {
-          "agents": [],
-          "aloneChecks": [],
-          "checks": {},
-          "done": [],
-          "earlier": {},
-          "earlierNeverStarted": [],
-          "neverStarted": [],
-          "orphanChecks": [],
-          "others": [],
-          "rows": [],
-          "runs": []
-        },
-        "earlierTurns": 0,
-        "olderAsking": false,
-        "runTurns": {},
+        "contractVersion": 25,
         "session": {
           "sessionId": "sessionId#1",
           "agentName": "Claude Agent",
@@ -95,12 +79,29 @@
         "hires": [],
         "transcripts": {},
         "proposals": [],
+        "earlierTurns": 0,
+        "olderAsking": false,
+        "runTurns": {},
+        "agentRows": {
+          "neverStarted": [],
+          "earlierNeverStarted": [],
+          "agents": [],
+          "others": [],
+          "rows": [],
+          "done": [],
+          "runs": [],
+          "orphanChecks": [],
+          "aloneChecks": [],
+          "earlier": {},
+          "checks": {}
+        },
         "history": null,
         "draft": "",
         "side": null,
         "consult": null,
         "brains": null,
         "completion": null,
+        "phrase": null,
         "seatChoices": {},
         "choiceNote": "",
         "notLoaded": {}
@@ -112,7 +113,7 @@
     },
     {
       "type": "state",
-      "contractVersion": 22,
+      "contractVersion": 25,
       "activeSessionId": "eb4d7d56-b0b4-40d4-998f-2cf1fa3fd890",
       "session": {
         "sessionId": "sessionId#1",

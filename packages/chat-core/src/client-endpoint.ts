@@ -20,6 +20,9 @@ export class ClientEndpoint implements Client {
 
   sessionUpdate: Client['sessionUpdate'] = async notification => { this.updates.publish(notification); };
 
+  /** An extension notification from the agent (the grey words of a phrase) goes to whoever hears the updates. */
+  extNotification: NonNullable<Client['extNotification']> = async (method, params) => { this.updates.publishExtension(method, params); };
+
   readTextFile: Client['readTextFile'] = request => {
     this.offered.log.log(`Client.readTextFile: ${request.path}`);
     return this.files().readTextFile(request);

@@ -1,0 +1,14 @@
+{
+  "name": "bringfront-probe",
+  "displayName": "Bring-to-front probe (measurement only)",
+  "description": "Logs each editor window's workspace and focus state to BF_DIR/state.log and performs one scripted openFolder call when BF_DIR/act.json asks for it.",
+  "version": "0.0.1",
+  "publisher": "jawata-bf",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./main.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ]
+}

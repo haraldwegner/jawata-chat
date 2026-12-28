@@ -11,7 +11,7 @@ export type Op =
   /** Add `lines` after base line `at`. */
   | { op: 'insertAfter'; at: number; lines: RecordedLine[] }
   /** Tag every advertised command with its group: the names listed, else `default` (E1). */
-  | { op: 'commandGroups'; seat: string[]; utility: string[]; default: CommandGroup }
+  | { op: 'commandGroups'; seat: string[]; command: string[]; default: CommandGroup }
   /** Replace the model option with the option that says which brain the principal runs on (D53 (c)). */
   | { op: 'principalBrain' }
   /** Add the `mode` option (single at first, as a new session reads it), and make the recorded model change the person setting it to `select`; the answer shows the new value. */
@@ -88,7 +88,7 @@ export function deriveSession(base: RecordedLine[], ops: Op[]): RecordedLine[] {
     } else if (op.op === 'commandGroups') {
       for (const l of lines) {
         for (const c of l.msg.params?.update?.availableCommands ?? []) {
-          const group = op.seat.includes(c.name) ? 'seat' : op.utility.includes(c.name) ? 'utility' : op.default;
+          const group = op.seat.includes(c.name) ? 'seat' : op.command.includes(c.name) ? 'command' : op.default;
           c._meta = { ...(c._meta ?? {}), [META_GROUP]: group };
         }
       }

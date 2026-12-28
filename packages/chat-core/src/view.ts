@@ -50,8 +50,11 @@ export interface Disposable {
  * 21: the paged replay: a load replays the last page and says what is older (`earlierTurns`, `olderAsking`, `olderPage`, `sessionRuns`;
  *    the intent `askOlder`); the state's `earlierTurns`, `olderAsking` and `runTurns`.
  * 22: the rows of the Agent Control panel are derived by the reducer and held in the state (28i R1.2 round 9, ARCH-4); the state's `agentRows`.
+ * 23: the engine completes the person's words (28i 3.4a): the page asks with `completeWords`, the core answers with `completion`; the state's `completion`.
+ * 24: the engine's completion answer may carry the rest of a phrase (28i 3.4b): the message `completion` and the state's `completion` gain `phrase`.
+ * 25: the grey text arrives word by word (28i 3.7r): the intent completePhrase; the messages phraseStart, phraseWord and phraseCorrection; the state's phrase.
  */
-export const VIEW_CONTRACT_VERSION = 22;
+export const VIEW_CONTRACT_VERSION = 25;
 
 /**
  * The legacy model list of an agent that has no model config option. The SDK 1.x dropped its type:
@@ -142,6 +145,14 @@ export type ViewMessage =
   | { type: 'olderPage'; updates: SessionNotification['update'][]; earlierTurns: number }
   /** The turn each hire ran in and its card as it ended, one row per hire of the conversation. */
   | { type: 'sessionRuns'; runs: { turn: number; card: object }[] }
+  /** The engine's word candidates for the last word the page asked about; `prefix` only when the page sent one. */
+  | { type: 'completion'; before: string; prefix?: string; candidates: string[]; phrase?: string }
+  /** A new grey phrase begins for the request `requestId`, for the text `typed` the page sent. */
+  | { type: 'phraseStart'; requestId: number; typed: string }
+  /** The word number `index` of the phrase of `requestId`; `last` when it is the final word. */
+  | { type: 'phraseWord'; requestId: number; index: number; word: string; last: boolean }
+  /** The typed word `from` was corrected to `to` for the request `requestId`. */
+  | { type: 'phraseCorrection'; requestId: number; from: string; to: string }
   /** The whole view state, sent after `state` to a page that says `ready`: a page that comes late, reloads or is relayed is caught up from it, not from a replay of the deltas. */
   | { type: 'snapshot'; state: ViewState };
 
@@ -155,6 +166,10 @@ export type ViewIntent =
   | { type: 'sendNow' }
   /** Take one waiting prompt out before it is sent, by the number `promptQueued` gave it; the running turn and the others are not touched. */
   | { type: 'dropQueued'; id: number }
+  /** Ask the engine for word candidates for the text before the caret (`before`) and the partly typed word (`prefix`, optional). */
+  | { type: 'completeWords'; before: string; prefix?: string }
+  /** Ask the engine for the grey phrase after the text `typed`, word by word. */
+  | { type: 'completePhrase'; typed: string }
   | { type: 'cancelTurn' }
   | { type: 'setMode'; modeId: string }
   | { type: 'setModel'; modelId: string }
@@ -254,6 +269,10 @@ export const VIEW_MESSAGE_FIELDS = {
   olderAsking: [],
   olderPage: ['updates', 'earlierTurns'],
   sessionRuns: ['runs'],
+  completion: ['before', 'prefix', 'candidates', 'phrase'],
+  phraseStart: ['requestId', 'typed'],
+  phraseWord: ['requestId', 'index', 'word', 'last'],
+  phraseCorrection: ['requestId', 'from', 'to'],
   snapshot: ['state'],
 } as const satisfies { readonly [T in ViewMessage['type']]: readonly FieldsOf<Extract<ViewMessage, { type: T }>>[] };
 
@@ -266,6 +285,8 @@ export const VIEW_INTENT_FIELDS = {
   sendPrompt: ['text', 'files'],
   sendNow: [],
   dropQueued: ['id'],
+  completeWords: ['before', 'prefix'],
+  completePhrase: ['typed'],
   cancelTurn: [],
   setMode: ['modeId'],
   setModel: ['modelId'],
@@ -322,6 +343,8 @@ export function isViewIntent(value: unknown): value is ViewIntent {
     case 'ready': return v.contractVersion === undefined || typeof v.contractVersion === 'number';
     case 'cancelTurn': case 'sendNow': case 'connectAgent': case 'disconnectAgent': case 'configureAgent': case 'sendBack': case 'chooseFiles': case 'listBrains': case 'newConversation': case 'stopAll': case 'askOlder': return true;
     case 'dropQueued': return typeof v.id === 'number';
+    case 'completeWords': return isString(v.before) && (v.prefix === undefined || isString(v.prefix));
+    case 'completePhrase': return isString(v.typed);
     case 'chooseBrain': return isString(v.planId) && isString(v.brain) && isString(v.model);
     case 'chooseConsultBrain': return isString(v.brain) && isString(v.model);
     case 'askSide': return isString(v.text) && isThread(v.thread);

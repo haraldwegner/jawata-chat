@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { extendMarkdownIt } from './markdown/criticMarkdownIt';
 
 import { AGENT_KEY, createChat, type ChatController, type HostPorts, type SessionManager } from '@jawata/chat-core';
 import { createProjectSource, type PersonCommand } from '@jawata/project-view';
@@ -30,12 +31,15 @@ import { changePlansFolderNow, importExistingSprintsNow, openPlansFolderNow, ope
 import { PathMarksView, followMarks } from './host/pathMarks';
 import { listPlansFolderPaths } from './host/plansFolderPaths';
 import { createRecordWatcher } from './host/recordWatcher';
+import { registerCriticComments } from './host/criticComments';
+import { registerCommentCompletion } from './host/commentCompletionProvider';
+import { registerWorkspacesView } from './host/workspacesView';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
 
 /**
- * What the extension hands to the editor tests: the chat's controller, to which a recording port can be attached. Only in test mode: production hands out nothing.
+ * What the extension hands to the editor tests: the chat's controller, to which a recording port can be attached. Only in test mode: production hands out only extendMarkdownIt.
  * @public read by the editor tests
  */
 export interface JawataChatApi {
@@ -63,7 +67,7 @@ async function openInEditor(file: string): Promise<void> {
 }
 
 /** @public called by the editor */
-export function activate(context: vscode.ExtensionContext): JawataChatApi | undefined {
+export function activate(context: vscode.ExtensionContext): (Partial<JawataChatApi> & { extendMarkdownIt: typeof extendMarkdownIt }) | undefined {
   log('jawata chat extension activating...');
   const recordingsDir = vscode.Uri.joinPath(context.globalStorageUri, 'recordings').fsPath;
   setRecordingDir(recordingsDir);
@@ -200,7 +204,9 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     };
   })();
   const marksFollowing = followMarks(projectSource, marksView, folder => { plansFolderNow = folder; recordWatcher.follow(folder); plansPaths.follow(folder); });
-  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths);
+  // the comment fields number their own requests and ask with `stream: false`, so the engine answers the whole phrase in the reply
+  let commentPhraseRequests = 0;
+  context.subscriptions.push(decorationChanged, marksRegistration, marksFollowing, recordWatcher, plansPaths, ...registerCriticComments(), ...registerCommentCompletion((before, prefix) => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completeWords(id, before, prefix); }, typed => { const id = sessionManager.getActiveSessionId(); return id === null ? null : sessionManager.completePhrase(id, { typed, requestId: ++commentPhraseRequests, stream: false }); }), ...registerWorkspacesView());
 
   // the title bar's refresh and import actions (src/host/titleBarCommands.ts) over these deps; the context key follows the refresh state
   const titleBarDeps: TitleBarDeps = {
@@ -278,7 +284,7 @@ export function activate(context: vscode.ExtensionContext): JawataChatApi | unde
     : Promise.resolve();
 
   log('jawata chat extension activated.');
-  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started } : undefined;
+  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started, extendMarkdownIt } : { extendMarkdownIt };
 }
 
 /** @public called by the editor */

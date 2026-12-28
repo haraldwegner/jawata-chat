@@ -439,6 +439,24 @@ test('askOlder: with no older page to ask for, nothing is asked of the agent and
   } finally { c.dispose(); }
 });
 
+test('completeWords: with no active session nothing is posted to the page and no completion is asked of the agent', async () => {
+  const c = opened('R1');
+  try {
+    await c.port.deliver({ type: 'completeWords', before: 'x ' });
+    assert.deepEqual(c.port.toView.map(m => m.type), [], 'the page is told nothing');
+    const asked = c.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete');
+    assert.deepEqual(asked, [], 'no completion request was sent');
+  } finally { c.dispose(); }
+});
+
+test('completePhrase: with no active session nothing is posted to the page', async () => {
+  const c = opened('R1');
+  try {
+    await c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
+    assert.deepEqual(c.port.toView.map(m => m.type), [], 'the page is told nothing');
+  } finally { c.dispose(); }
+});
+
 test('every intent of the union was delivered by a test above', () => {
   const missing = VIEW_INTENT_TYPES.filter(t => !delivered.has(t));
   assert.deepEqual(missing, [], `no test delivers: ${missing.join(', ')}`);

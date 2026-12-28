@@ -51,7 +51,15 @@ function isStage(v: unknown): boolean {
   && (v.checkpointSummary === undefined || v.checkpointSummary === null || typeof v.checkpointSummary === 'string')
     && (v.serves === undefined || (isRecord(v.serves) && (v.serves.deliverable === null || isText(v.serves.deliverable)) && typeof v.serves.fix === 'boolean'))
     && (v.findings === undefined || isFindings(v.findings, 1))
-    && (v.runEndsHere === undefined || typeof v.runEndsHere === 'boolean');
+    && (v.runEndsHere === undefined || typeof v.runEndsHere === 'boolean')
+    && (v.recordFindings === undefined || (Array.isArray(v.recordFindings) && v.recordFindings.every(isFinding)))
+    && (v.findingsBar === undefined || (isRecord(v.findingsBar) && isNumber(v.findingsBar.done) && isNumber(v.findingsBar.homed)));
+}
+
+/** A finding (the engine's): id, sourceSeat, sourceKind, text and enteredAt as text, state one of OPEN, BUILT, SEEN_LIVE. */
+function isFinding(v: unknown): boolean {
+  return isRecord(v) && isText(v.id) && isText(v.sourceSeat) && isText(v.sourceKind) && isText(v.text) && isText(v.enteredAt)
+    && oneOf(['OPEN', 'BUILT', 'SEEN_LIVE'])(v.state);
 }
 
 const PROGRESS_ROWS = ['deliverable', 'fixes', 'unplaced', 'release'];
@@ -130,6 +138,9 @@ function isWaitingRow(v: unknown): boolean {
       && typeof v.rounds === 'number' && isText(v.watch) && isText(v.requirement) && typeof v.noErrorFound === 'boolean' && isText(v.said)
       && Array.isArray(v.choices) && v.choices.every(c => isRecord(c) && typeof c.index === 'number' && isText(c.label) && isText(c.means) && isText(c.kind))
       && optionalWords(v);
+  }
+  if (v.kind === 'seeLive') {
+    return isText(v.sprint) && isText(v.stage) && isText(v.finding) && isText(v.text);
   }
   return true;
 }

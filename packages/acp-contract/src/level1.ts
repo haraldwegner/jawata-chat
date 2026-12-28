@@ -8,7 +8,7 @@ import type { RecordedLine } from './recording.js';
 
 /** E1: the group of an advertised command, in `_meta["jawata/group"]`. */
 export const META_GROUP = 'jawata/group';
-export const COMMAND_GROUPS = ['seat', 'skill', 'utility'] as const;
+export const COMMAND_GROUPS = ['command', 'seat', 'skill'] as const;
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 /** E3: a hire as a tool call, in `_meta["jawata/hire"]` of `tool_call` and `tool_call_update`. */
@@ -67,6 +67,29 @@ export const HIRE_TEAM_METHOD = '_jawata/hire/team';
 
 /** The brains and models the agent offers (S23); asked with no params. The reply shape is confirmed by the engine's contract test (28i-C9-2). */
 export const BRAIN_LIST_METHOD = '_jawata/brains';
+
+/**
+ * The person's input is completed by the engine; asked with `before`, optionally `prefix`, `requestId` (number), `typed`
+ * (text) and `context` (an object whose optional `user` and `agent` are text), answered with `candidates`, and with the
+ * echoed `requestId` (number) and `done` (boolean).
+ */
+export const COMPLETE_METHOD = '_jawata/complete';
+
+/**
+ * Sent by the engine to the chat, one per grey word of the person's phrase, while a completion is open: `requestId`
+ * (number), `index` (number), `word` (text) and `last` (boolean).
+ */
+export const COMPLETE_WORD_NOTIFICATION = '_jawata/complete/word';
+
+/**
+ * Sent by the engine to the chat at most once per request, before its first word: `requestId` (number), `from` (text, the
+ * last word the person typed in `typed`, before its closing blank) and `to` (text, the word the engine corrected it to).
+ */
+export const COMPLETE_CORRECTION_NOTIFICATION = '_jawata/complete/correction';
+
+/** The fields of the engine-to-chat notifications, each with the type it must have. */
+const WORD_NOTIFICATION_FIELDS: readonly [string, string][] = [['requestId', 'number'], ['index', 'number'], ['word', 'string'], ['last', 'boolean']];
+const CORRECTION_NOTIFICATION_FIELDS: readonly [string, string][] = [['requestId', 'number'], ['from', 'string'], ['to', 'string']];
 
 /** D53: the brain of the principal is one option, category `model`; a seat's default is set in the studio and a running hire's on its row. */
 export const PRINCIPAL_BRAIN_OPTION_ID = 'principal-brain';
@@ -157,6 +180,15 @@ function replyViolations(method: string, result: any): string[] {
       return out;
     }
     return hireViolations(result).map(v => `brain reply: ${v}`);
+  }
+  if (method === COMPLETE_METHOD) {
+    const candidates = result?.candidates;
+    if (!Array.isArray(candidates)) { return ['complete reply: candidates is not an array']; }
+    if (candidates.some((c: unknown) => typeof c !== 'string')) { return ['complete reply: a candidate is not text']; }
+    if (result?.phrase !== undefined && typeof result.phrase !== 'string') { return ['complete reply: phrase is not text']; }
+    if (result?.requestId !== undefined && typeof result.requestId !== 'number') { return ['complete reply: requestId is not a number']; }
+    if (result?.done !== undefined && typeof result.done !== 'boolean') { return ['complete reply: done is not a boolean']; }
+    return [];
   }
   if (method === BRAIN_LIST_METHOD) {
     const choices = Array.isArray(result?.brains) ? result.brains : null;
@@ -254,6 +286,23 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
     if (typeof msg.method === 'string' && msg.method.startsWith('_jawata/')) {
       if (msg.method === BRAIN_LIST_METHOD) {
         if (dir === 'send') { asked.set(msg.id, msg.method); }
+      } else if (msg.method === COMPLETE_METHOD) {
+        if (dir === 'send') {
+          if (typeof msg.params?.before !== 'string') { out.push(`${at}: ${msg.method} needs before as text`); }
+          if (msg.params?.prefix !== undefined && typeof msg.params.prefix !== 'string') { out.push(`${at}: ${msg.method} needs prefix as text`); }
+          if (msg.params?.requestId !== undefined && typeof msg.params.requestId !== 'number') { out.push(`${at}: ${msg.method} needs requestId as number`); }
+          if (msg.params?.typed !== undefined && typeof msg.params.typed !== 'string') { out.push(`${at}: ${msg.method} needs typed as text`); }
+          const ctx = msg.params?.context;
+          if (ctx !== undefined && (ctx === null || typeof ctx !== 'object')) { out.push(`${at}: ${msg.method} needs context as an object`); }
+          else if (ctx?.user !== undefined && typeof ctx.user !== 'string') { out.push(`${at}: ${msg.method} needs context.user as text`); }
+          else if (ctx?.agent !== undefined && typeof ctx.agent !== 'string') { out.push(`${at}: ${msg.method} needs context.agent as text`); }
+          asked.set(msg.id, msg.method);
+        }
+      } else if (dir === 'recv' && (msg.method === COMPLETE_WORD_NOTIFICATION || msg.method === COMPLETE_CORRECTION_NOTIFICATION)) {
+        const fields = msg.method === COMPLETE_WORD_NOTIFICATION ? WORD_NOTIFICATION_FIELDS : CORRECTION_NOTIFICATION_FIELDS;
+        for (const [field, type] of fields) {
+          if (typeof msg.params?.[field] !== type) { out.push(`${at}: ${msg.method} needs ${field} as ${type === 'string' ? 'text' : type}`); }
+        }
       } else if (msg.method === HIRE_TEAM_METHOD) {
         if (dir === 'send') {
           if (typeof msg.params?.sessionId !== 'string') { out.push(`${at}: ${msg.method} needs a sessionId`); }

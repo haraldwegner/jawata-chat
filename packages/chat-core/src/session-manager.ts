@@ -482,6 +482,51 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     return (answer?.brains ?? []).map(b => ({ brain: String(b.brain ?? ''), model: String(b.model ?? '') }));
   }
 
+  /**
+   * Asks the engine for the word candidates of the text before the caret, with the prefix of the word typed so far when
+   * there is one. The word request carries the conversation's context when there is one, as the phrase request does, so
+   * the engine's model reads both requests with one text sequence.
+   */
+  async completeWords(
+    sessionId: string,
+    before: string,
+    prefix?: string,
+    context?: { user?: string; agent?: string },
+  ): Promise<{ candidates: string[]; phrase?: string }> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    const base = prefix === undefined ? { before } : { before, prefix };
+    const params = context === undefined ? base : { ...base, context };
+    const answer = await link.request<{ candidates?: unknown[]; phrase?: unknown }>('_jawata/complete', params);
+    const candidates = (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
+    const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;
+    return phrase === undefined ? { candidates } : { candidates, phrase };
+  }
+
+  /**
+   * Asks the engine for the grey text of what the person is typing. Sends the typed text as `before` and as `typed`, the
+   * request number, and the conversation's context when there is one. Keeps only the right types of the answer.
+   * The `done` rule: an engine that streams the words answers with `done: true` and the chat then ignores `phrase`; a reply
+   * without `done` is an engine that does not stream, and its `phrase` is the whole grey text.
+   * `stream: false` is for the comment fields, which cannot draw words as they come; the engine then answers the whole phrase in the reply and sends no word notifications.
+   */
+  async completePhrase(
+    sessionId: string,
+    request: { typed: string; requestId: number; context?: { user?: string; agent?: string }; stream?: boolean },
+  ): Promise<{ requestId?: number; done?: boolean; phrase?: string }> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    const base = request.context === undefined
+      ? { before: request.typed, typed: request.typed, requestId: request.requestId }
+      : { before: request.typed, typed: request.typed, requestId: request.requestId, context: request.context };
+    const params = request.stream === false ? { ...base, stream: false } : base;
+    const answer = await link.request<{ requestId?: unknown; done?: unknown; phrase?: unknown }>('_jawata/complete', params);
+    const requestId = typeof answer?.requestId === 'number' ? answer.requestId : undefined;
+    const done = typeof answer?.done === 'boolean' ? answer.done : undefined;
+    const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;
+    return { ...(requestId === undefined ? {} : { requestId }), ...(done === undefined ? {} : { done }), ...(phrase === undefined ? {} : { phrase }) };
+  }
+
   async chooseBrain(sessionId: string, planId: string, brain: string, model: string): Promise<Record<string, unknown>> {
     const link = this.linkOf(sessionId);
     if (!link) { throw new Error(`No connection for session: ${sessionId}`); }

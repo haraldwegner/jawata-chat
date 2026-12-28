@@ -27,12 +27,18 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "markdown.markdownItPlugins": true,
     "viewsContainers": {
       "activitybar": [
         {
           "id": "jawata-chat",
           "title": "jawata chat",
           "icon": "resources/icon.svg"
+        },
+        {
+          "id": "jawata-workspaces",
+          "title": "Workspaces",
+          "icon": "resources/workspaces-icon.svg"
         }
       ],
       "secondarySidebar": [
@@ -63,6 +69,12 @@
           "type": "webview",
           "icon": "resources/project-icon.svg",
           "contextualTitle": "Jawata Sprint Manager"
+        }
+      ],
+      "jawata-workspaces": [
+        {
+          "id": "jawataChat.workspaces",
+          "name": "Workspaces"
         }
       ],
       "jawata-chat": [
@@ -109,6 +121,34 @@
       ]
     },
     "commands": [
+      {
+        "command": "jawataChat.workspaceBringToFront",
+        "title": "jawata chat: Bring workspace window to front"
+      },
+      {
+        "command": "jawataChat.workspaceOpenNew",
+        "title": "jawata chat: Open workspace in a new window"
+      },
+      {
+        "command": "jawataChat.criticComment",
+        "title": "Comment"
+      },
+      {
+        "command": "jawataChat.criticSuggestChange",
+        "title": "Suggest change"
+      },
+      {
+        "command": "jawataChat.criticAccept",
+        "title": "Accept"
+      },
+      {
+        "command": "jawataChat.criticReject",
+        "title": "Reject"
+      },
+      {
+        "command": "jawataChat.criticResolve",
+        "title": "Resolve"
+      },
       {
         "command": "jawataChat.openSession",
         "title": "jawata chat: Open Session…"
@@ -238,6 +278,45 @@
       }
     ],
     "menus": {
+      "comments/commentThread/context": [
+        {
+          "command": "jawataChat.criticComment",
+          "when": "commentController == jawataChat.criticMarks",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticSuggestChange",
+          "when": "commentController == jawataChat.criticMarks",
+          "group": "inline@2"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "jawataChat.criticAccept",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.addition",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticReject",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.addition",
+          "group": "inline@2"
+        },
+        {
+          "command": "jawataChat.criticAccept",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.removal",
+          "group": "inline@1"
+        },
+        {
+          "command": "jawataChat.criticReject",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.removal",
+          "group": "inline@2"
+        },
+        {
+          "command": "jawataChat.criticResolve",
+          "when": "commentController == jawataChat.criticMarks && commentThread == jawataCritic.comment",
+          "group": "inline@1"
+        }
+      ],
       "view/title": [
         {
           "command": "jawataChat.refreshProject",
@@ -325,6 +404,13 @@
         }
       ],
       "commandPalette": [
+        { "command": "jawataChat.workspaceBringToFront", "when": "false" },
+        { "command": "jawataChat.workspaceOpenNew", "when": "false" },
+        { "command": "jawataChat.criticComment", "when": "false" },
+        { "command": "jawataChat.criticSuggestChange", "when": "false" },
+        { "command": "jawataChat.criticAccept", "when": "false" },
+        { "command": "jawataChat.criticReject", "when": "false" },
+        { "command": "jawataChat.criticResolve", "when": "false" },
         {
           "command": "jawataChat.closeStatusNotice",
           "when": "false"
@@ -384,6 +470,21 @@
         "command": "jawataChat.askSide",
         "key": "ctrl+alt+s",
         "mac": "cmd+alt+s"
+      },
+      {
+        "command": "editor.action.inlineSuggest.acceptNextWord",
+        "key": "tab",
+        "when": "commentEditorFocused && inlineSuggestionVisible && !suggestWidgetVisible"
+      },
+      {
+        "command": "editor.action.inlineSuggest.commit",
+        "key": "shift+tab",
+        "when": "commentEditorFocused && inlineSuggestionVisible"
+      },
+      {
+        "command": "cursorWordEndRight",
+        "key": "ctrl+right",
+        "when": "commentEditorFocused && inlineSuggestionVisible"
       }
     ],
     "configuration": {
@@ -504,6 +605,7 @@
     "@vscode/vsce": "^3.7.1",
     "eslint": "^9.0.0",
     "jsdom": "^26.0.0",
+    "markdown-it": "^14.3.3",
     "ts-loader": "^9.5.0",
     "typescript": "^7.0.2",
     "typescript-eslint": "^8.0.0",

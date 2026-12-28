@@ -29,9 +29,11 @@ test('a hire with a state the contract does not name, or a missing field, is a v
   assert.deepEqual(checkLevel1([callWith(unpriced)]), [], 'a hire that reports no cost is not wrong')
 });
 
-test('a command group outside seat, skill, utility, and an unknown jawata method, are violations', () => {
+test('a command group outside command, seat, skill, and an unknown jawata method, are violations', () => {
   const cmds = (g) => ({ dir: 'recv', msg: { jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'available_commands_update', availableCommands: [{ name: 'x', _meta: { 'jawata/group': g } }] } } } });
   assert.deepEqual(checkLevel1([cmds('seat')]), []);
+  assert.deepEqual(checkLevel1([cmds('command')]), []);
+  assert.match(checkLevel1([cmds('utility')])[0], /group/);
   assert.match(checkLevel1([cmds('widget')])[0], /group/);
   assert.match(checkLevel1([{ dir: 'send', msg: { jsonrpc: '2.0', id: 1, method: '_jawata/hire/explode', params: {} } }])[0], /method/);
 });
@@ -114,12 +116,12 @@ test('a derivation that breaks a Level-1 rule is refused, naming the violation',
 });
 
 test('commandGroups tags every advertised command by name, with a default group', () => {
-  const out = deriveSession(R1(), [{ op: 'commandGroups', seat: ['compact'], utility: ['config'], default: 'skill' }]);
+  const out = deriveSession(R1(), [{ op: 'commandGroups', seat: ['compact'], command: ['config'], default: 'skill' }]);
   const cmds = out.flatMap((l) => l.msg.params?.update?.availableCommands ?? []);
   assert.ok(cmds.length > 0);
-  assert.ok(cmds.every((c) => ['seat', 'skill', 'utility'].includes(c._meta['jawata/group'])));
+  assert.ok(cmds.every((c) => ['command', 'seat', 'skill'].includes(c._meta['jawata/group'])));
   assert.equal(cmds.find((c) => c.name === 'compact')._meta['jawata/group'], 'seat');
-  assert.equal(cmds.find((c) => c.name === 'config')._meta['jawata/group'], 'utility');
+  assert.equal(cmds.find((c) => c.name === 'config')._meta['jawata/group'], 'command');
 });
 
 test('seatModels makes one model option per seat and points a recorded change at the chosen seat', () => {

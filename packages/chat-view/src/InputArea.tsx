@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MODE_OPTION, modeOf, type ViewIntent, type ViewState } from '@jawata/chat-core/view';
+import { CandidatePopup } from './CandidatePopup.js';
 import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js';
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
+import { replaceToken, wordAtCaret } from './slash-word.js';
+import { candidatesFor, correctedText, endsWordAt, greyOf, phraseKeyAction, shouldAskPhrase, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -12,14 +15,27 @@ const MAX_FIELD_HEIGHT = 240;
 
 /** The groups of the `/` list, in the order shown, with what each is. The agent says which group a command is in. */
 const GROUPS: { key: string; label: string; what: string }[] = [
+  { key: 'command', label: 'Commands', what: 'commands of the session itself: they act on or ask about this conversation' },
   { key: 'seat', label: 'Seats', what: 'jawata\'s engineering roles: each does one narrow job' },
   { key: 'skill', label: 'Skills', what: 'procedures the agent has been taught' },
-  { key: 'utility', label: 'Utilities', what: 'the agent\'s own commands for the session' },
 ];
 const groupOf = (command: { _meta?: unknown }): string => {
   const given = ((command._meta ?? {}) as Record<string, unknown>)['jawata/group'];
   return typeof given === 'string' && GROUPS.some(g => g.key === given) ? given : 'other';
 };
+
+/**
+ * The input hint to show under the field for its last word: the text with its trailing blanks taken off, its last word counts only when
+ * it starts with "/" and is the first character of the text or follows a blank; the command of that name, when it has a non-empty input
+ * hint, answers the hint. Null when no such word is at the end, or its command has no hint.
+ */
+function hintOfTheLastWord(text: string, commands: readonly { name: string; input?: unknown }[]): string | null {
+  const match = /(^|\s)(\/\S*)$/.exec(text.replace(/\s+$/, ''));
+  if (!match) return null;
+  const cmd = commands.find(c => c.name === match[2].slice(1));
+  const hint = (cmd?.input as { hint?: unknown } | undefined)?.hint;
+  return typeof hint === 'string' && hint !== '' ? hint : null;
+}
 
 /**
  * Whether the characters at `a` and `b` of the field's text stand on the same line as the person sees it, wrapping included. A hidden
@@ -64,6 +80,18 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const [hint, setHint] = useState<string | null>(null);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashClosed, setSlashClosed] = useState(false);
+  /** Esc closed the word candidates: they stay closed until a word is asked for again (3.4a B2b). */
+  const [wordClosed, setWordClosed] = useState(false);
+  /** Only Escape hides the grey text; it comes back when the core sends a new phrase (a changed requestId, 28i 3.7r words C). */
+  const [greyClosed, setGreyClosed] = useState(false);
+  /** The text last asked for as a phrase: the same text is never asked twice. */
+  const lastPhraseAsk = useRef<string | null>(null);
+  /** The requestId of the phrase whose correction was applied: each correction is applied once. */
+  const correctedFor = useRef<number | null>(null);
+  /** The text before a correction was applied, so that Backspace as the very next key puts it back. */
+  const restore = useRef<{ original: string; corrected: string } | null>(null);
+  /** The text before the caret that the last word request asked for: a letter typed after it never asks again. */
+  const lastAsked = useRef<string | null>(null);
   /** The / button opened the list: it shows the commands whatever the field holds, and typing into the field closes it. */
   const [buttonOpen, setButtonOpen] = useState(false);
   const [brainMenuOpen, setBrainMenuOpen] = useState(false);
@@ -73,6 +101,10 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const typing = useRef('');
   /** A text brought back by the arrows puts the caret at its end once it is in the field. */
   const caretToEnd = useRef(false);
+  /** Where the caret stands in the field: the list is keyed on the word under it (28i W7). */
+  const [caret, setCaret] = useState(0);
+  /** A pick that wrote text puts the caret right after the inserted command word, once the field holds it. */
+  const caretAt = useRef<number | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   /** Whether the person has typed in this page: until then, the draft the core holds (from before a reload) is what the field takes. */
   const touched = useRef(false);
@@ -89,6 +121,23 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     setRecalled(-1);
     setText('');
   }, [state.draftResets]);
+  // a new phrase (a changed requestId) shows its grey text again; only Escape hides it (28i 3.7r words C)
+  useEffect(() => { setGreyClosed(false); }, [state.phrase?.requestId]);
+  /**
+   * A typo correction the core sent for the phrase is applied to the field once, when the field still holds the text the phrase
+   * was asked for. The typed text is remembered, so that Backspace as the very next key puts it back (28i 3.7r words C).
+   */
+  useEffect(() => {
+    const phrase = state.phrase;
+    if (!phrase || phrase.correction === null || phrase.requestId === correctedFor.current || text !== phrase.typed) { return; }
+    correctedFor.current = phrase.requestId;
+    const corrected = correctedText(phrase.typed, phrase.correction);
+    if (corrected === null) { return; }
+    touched.current = true;
+    caretAt.current = corrected.length;
+    restore.current = { original: phrase.typed, corrected };
+    setText(corrected);
+  }, [state.phrase]);
   // the core keeps what is typed, a moment after the person stops, so a reloaded page has it back
   useEffect(() => {
     if (!touched.current) { return; }
@@ -103,25 +152,35 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     el.style.height = 'auto';
     el.style.height = Math.min(el.scrollHeight, MAX_FIELD_HEIGHT) + 'px';
     if (caretToEnd.current) { caretToEnd.current = false; el.setSelectionRange(el.value.length, el.value.length); }
+    if (caretAt.current !== null) { el.setSelectionRange(caretAt.current, caretAt.current); caretAt.current = null; }
+    setCaret(el.selectionStart);
   }, [text]);
 
-  const typingCommand = text.startsWith('/') && !text.includes(' ');
+  // the word under the caret: the list is keyed on its token, not on the whole field (28i W7, R7, R8)
+  const slashWord = wordAtCaret(text, caret);
   const byButton = buttonOpen && !slashClosed;
-  // the / button's list is filtered by the first word of a text that starts with "/", and is every command for any other text
-  const wordAfterSlash = (text.startsWith('/') ? text.slice(1).split(' ')[0] : '').toLowerCase();
+  // the / button: the slash word at the caret, else the first word of a text that starts with "/", else no target (every command)
+  const buttonTarget = slashWord.token.startsWith('/') ? slashWord : (text.startsWith('/') ? wordAtCaret(text, 0) : null);
+  // the target a pick writes to: the button's, or (typing) the slash word under the caret
+  const target = byButton ? buttonTarget : (slashWord.token.startsWith('/') ? slashWord : null);
   const matching = commands.length === 0 || slashClosed ? []
-    : byButton ? commands.filter(c => c.name.toLowerCase().startsWith(wordAfterSlash))
-    : typingCommand ? commands.filter(c => c.name.toLowerCase().startsWith(text.slice(1).toLowerCase()))
+    : target ? commands.filter(c => c.name.toLowerCase().startsWith(target.token.slice(1).toLowerCase()))
+    : byButton ? commands
     : [];
   // grouped, in the order of the groups; within a group, in the order the agent sent them
   const order = [...GROUPS.map(g => g.key), 'other'];
   const filtered = [...matching].sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)));
   // 28h D57 (h): / in a session the agent sent no commands for says so in one sentence, instead of showing nothing
-  const noCommands = (text === '/' || byButton) && commands.length === 0 && !slashClosed && !!session;
+  const noCommands = (slashWord.token === '/' || byButton) && commands.length === 0 && !slashClosed && !!session;
   const slashOpen = filtered.length > 0 || noCommands;
   // Esc closes the list wherever the focus is, as the topmost open thing (his words, 2026-11-17 and 2026-11-18)
   useEscape(slashOpen, () => setSlashClosed(true));
   const disabled = !session || state.loading;
+  // the word candidates for the word at the caret: none while the slash list owns the word, or Esc closed them (3.4a B2b)
+  const wordRows = disabled || wordClosed || slashOpen || slashWord.token.startsWith('/') ? [] : candidatesFor(state.completion, text, caret);
+  useEscape(wordRows.length > 0, () => setWordClosed(true));
+  // the grey rest of the live phrase, drawn after the caret at the end of the text (28i 3.7r words C)
+  const phrase = disabled || greyClosed ? '' : greyOf(state.phrase, text, caret);
 
   const openSide = (question?: string) => {
     send({ type: 'openSide', ...(question ? { text: question } : {}) });
@@ -190,6 +249,17 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     setButtonOpen(false);
     const cmd = commands.find(c => c.name === name);
     if (!cmd) { return; }
+    if (target) {
+      // only the target word is replaced: the text before and after it is kept as it is (28i W7)
+      const after = text.slice(target.start + target.token.length);
+      const onlyBlanks = text.slice(0, target.start).trim() === '' && after.trim() === '';
+      if (onlyBlanks && !cmd.input) { submit('/' + cmd.name); return; }
+      const word = '/' + cmd.name + (after === '' && cmd.input ? ' ' : '');
+      caretAt.current = target.start + word.length;
+      setText(replaceToken(text, target.start, target.token, word));
+      setHint(cmd.input ? (cmd.input as { hint?: string }).hint || 'Type input...' : null);
+      return;
+    }
     // a sentence in the field stays after the command: for "/ref some words" the first word is replaced, what follows it is kept
     const sentence = (text.startsWith('/') ? text.slice(1).replace(/^\S*/, '') : text).trim();
     if (sentence) {
@@ -205,10 +275,76 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
     }
   };
 
+  /** Asks the engine for the candidates of the word after `before`, once per word: the one place a word request is sent (3.4a B2b). */
+  const askWord = (before: string) => {
+    lastAsked.current = before;
+    setWordClosed(false);
+    send({ type: 'completeWords', before });
+  };
+
+  /** Tab takes the marked word: the typed letters are replaced by it and a blank, and the next word is asked for (3.4a B2b). */
+  const takeWord = (word: string) => {
+    const next = takeCandidate(text, caret, word);
+    touched.current = true;
+    caretAt.current = next.caret;
+    setText(next.text);
+    setSlashIndex(0);
+    askWord(next.text.slice(0, next.caret));
+  };
+
+  /**
+   * The key handler of the field. While grey text shows at the end of the text, Tab takes its next word and Shift+Tab the whole of
+   * it (amended 2026-12-27): Ctrl+Right and the Right arrow no longer take it. A Tab that the word or slash list owns keeps its
+   * usual meaning there. Every other key closes the grey text first.
+   */
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Backspace as the very next key after a correction puts the typed text back, with the caret at its end, and hides the grey text
+    // (28i 3.7r words C); any other key forgets the remembered correction.
+    const remembered = restore.current;
+    restore.current = null;
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && remembered !== null && text === remembered.corrected) {
+      e.preventDefault();
+      touched.current = true;
+      caretAt.current = remembered.original.length;
+      setText(remembered.original);
+      setGreyClosed(true);
+      return;
+    }
+    // Tab takes the next word of the grey phrase and Shift+Tab the whole of it, at the end of the text with no selection (3.4b C2, amended
+    // 2026-12-27); no request follows either. A Tab that a word or slash list owns is not here: phraseKeyAction gives null for it.
+    const phraseAction = phraseKeyAction(e, phrase !== '', wordRows.length > 0 || filtered.length > 0);
+    if (phraseAction !== null) {
+      const el = e.currentTarget;
+      if (el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length) {
+        e.preventDefault();
+        if (phraseAction === 'whole') {
+          const next = takePhrase(text, phrase);
+          touched.current = true;
+          caretAt.current = next.caret;
+          setText(next.text);
+        } else {
+          const next = takeNextWord(text, phrase);
+          touched.current = true;
+          caretAt.current = next.caret;
+          setText(next.text);
+        }
+        return;
+      }
+    }
+    // Escape hides the grey text and leaves the lists their own Escape (28i 3.7r words C)
+    if (e.key === 'Escape' && phrase !== '') { setGreyClosed(true); }
     if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       askFromTheField(); // the editor's own binding only opens the panel: it cannot read this field
+      return;
+    }
+    // Ctrl+Space asks for the word at the caret on purpose: the one request outside "once per word" (3.4a B2b)
+    if (e.ctrlKey && e.key === ' ' && !disabled && !slashWord.token.startsWith('/')) {
+      e.preventDefault();
+      const el = e.currentTarget;
+      const { start, typed } = typedBeforeCaret(el.value, el.selectionStart);
+      setWordClosed(false);
+      send({ type: 'completeWords', before: el.value.slice(0, start), ...(typed ? { prefix: typed } : {}) });
       return;
     }
     if (noCommands && e.key === 'Escape') { e.preventDefault(); setSlashClosed(true); return; }
@@ -217,6 +353,13 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => Math.max(i - 1, 0)); return; }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) { e.preventDefault(); pick(filtered[slashIndex]?.name ?? ''); return; }
       if (e.key === 'Escape') { e.preventDefault(); setSlashClosed(true); return; }
+    }
+    // the word candidates: Enter is not here, so it sends the field as typed; no digit key is handled anywhere (3.4a B2b)
+    if (wordRows.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setSlashIndex(i => Math.min(i + 1, wordRows.length - 1)); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => Math.max(i - 1, 0)); return; }
+      if (e.key === 'Tab') { e.preventDefault(); takeWord(wordRows[Math.min(slashIndex, wordRows.length - 1)]); return; }
+      if (e.key === 'Escape') { e.preventDefault(); setWordClosed(true); return; }
     }
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && walkHistory(e)) { return; }
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -286,25 +429,24 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   };
 
   const placeholder = hint ?? (commands.length > 0 ? 'Type a message or / for commands...' : 'Type a message...');
+  const wordHint = hintOfTheLastWord(text, commands);
 
   return (
     <div className={'input-area' + (disabled ? ' disabled' : '')}>
-      <div className={'slash-popup' + (slashOpen ? ' open' : '')}>
-        {noCommands ? <div className="slash-popup-group">The agent sent no commands for this session, so there is nothing to pick here.</div> : null}
-        {filtered.map((c, i) => {
-          const group = groupOf(c);
-          const heading = i === 0 || groupOf(filtered[i - 1]) !== group ? GROUPS.find(g => g.key === group) ?? { label: 'Other', what: 'commands the agent did not sort into a group' } : null;
-          return (
-            <div key={c.name}>
-              {heading ? <div className="slash-popup-group" title={heading.what}>{heading.label}</div> : null}
-              <div className={'slash-popup-item' + (i === slashIndex ? ' active' : '')} title={c.description} onClick={() => pick(c.name)} onMouseEnter={() => setSlashIndex(i)}>
-                <span className="cmd-name">{'/' + c.name}</span>
-                <span className="cmd-desc">{c.description}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <CandidatePopup
+        open={slashOpen || wordRows.length > 0}
+        notice={noCommands ? 'The agent sent no commands for this session, so there is nothing to pick here.' : null}
+        rows={slashOpen ? filtered.map((c, i) => ({
+          key: c.name,
+          name: '/' + c.name,
+          description: c.description,
+          kind: typeof ((c._meta ?? {}) as Record<string, unknown>)['jawata/group'] === 'string' ? String(((c._meta ?? {}) as Record<string, unknown>)['jawata/group']) : undefined,
+          heading: i === 0 || groupOf(filtered[i - 1]) !== groupOf(c) ? GROUPS.find(g => g.key === groupOf(c)) ?? { label: 'Other', what: 'commands the agent did not sort into a group' } : undefined,
+        })) : wordRows.map(word => ({ key: word, name: word, description: '' }))}
+        active={slashOpen ? slashIndex : Math.min(slashIndex, wordRows.length - 1)}
+        onPick={slashOpen ? pick : takeWord}
+        onHover={setSlashIndex}
+      />
       {state.attachments.length > 0 ? (
         <div className="attachments">
           {state.attachments.map(a => (
@@ -347,8 +489,20 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
       </div>
       <div className="input-editor-wrap">
         <textarea ref={field} placeholder={placeholder} rows={2} value={text} disabled={disabled}
-          onChange={e => { touched.current = true; setRecalled(-1); setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!e.target.value.startsWith('/')) { setHint(null); } }}
-          onKeyDown={onKeyDown} onPaste={onPaste} />
+          onChange={e => { touched.current = true; setRecalled(-1); restore.current = null;
+            // the live phrase is asked for the first letters, and again after a diverging word ends in a blank; asked once per text
+            const caretNow = e.target.selectionStart;
+            if (!disabled && shouldAskPhrase(state.phrase, e.target.value, caretNow) && e.target.value !== lastPhraseAsk.current) {
+              lastPhraseAsk.current = e.target.value;
+              send({ type: 'completePhrase', typed: e.target.value });
+            }
+            // a word ended by a blank asks for its candidates, once: a letter never asks (3.4a B2b)
+            if (!disabled && endsWordAt(text, e.target.value, caretNow) && e.target.value.slice(0, caretNow) !== lastAsked.current) { askWord(e.target.value.slice(0, caretNow)); }
+            setText(e.target.value); setSlashClosed(false); setButtonOpen(false); setSlashIndex(0); if (!/(^|\s)\//.test(e.target.value)) { setHint(null); } }}
+          onKeyDown={onKeyDown} onPaste={onPaste} onSelect={e => setCaret(e.currentTarget.selectionStart)}
+          onKeyUp={e => setCaret(e.currentTarget.selectionStart)} onClick={e => setCaret(e.currentTarget.selectionStart)} />
+        {phrase !== '' ? <div className="phrase-ghost" aria-hidden="true"><span className="phrase-ghost-copy">{text}</span><span className="phrase-ghost-phrase">{phrase}</span></div> : null}
+        {wordHint !== null ? <div className="cmd-hint">{wordHint}</div> : null}
       </div>
       <div className="input-send-row">
         {state.processing ? <button className="send-stop-btn stop" title="Stop the running answer (Esc)" onClick={() => send({ type: 'cancelTurn' })}>■ Stop</button> : null}

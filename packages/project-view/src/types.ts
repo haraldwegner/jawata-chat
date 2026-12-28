@@ -274,6 +274,20 @@ export interface Stage {
   noPlan?: string | null;
   /** The engine's flag: true on at most one stage row, the last marked stage when no release row holds run stops here; the page draws "run ends here" on it. Absent in an older state. */
   runEndsHere?: boolean;
+  /** The findings the engine's record holds for this stage (28i Stage 2), in the engine's order; absent or empty draws nothing. The key findings is the ledger count. */
+  recordFindings?: Finding[];
+  /** The engine's findings bar: done and homed counted by the engine; the page counts nothing itself. */
+  findingsBar?: { done: number; homed: number };
+}
+
+/** A finding of a stage: its id, who entered it and how, its text, when it was entered, and its state word. */
+export interface Finding {
+  id: string;
+  sourceSeat: string;
+  sourceKind: string;
+  text: string;
+  enteredAt: string;
+  state: 'OPEN' | 'BUILT' | 'SEEN_LIVE';
 }
 
 export interface PlanRow {
@@ -294,7 +308,16 @@ export interface ReleaseRow {
 }
 
 /** A waiting row: a sign-off of a document step of a sprint, or the approval of its plan (kind absent or 'release' is a release row). */
-type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow | DecisionsRow;
+type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow | DecisionsRow | SeeLiveRow;
+
+/** A waiting row that asks the person to see a finding live: drawn as See live, with no button. */
+export interface SeeLiveRow {
+  kind: 'seeLive';
+  sprint: string;
+  stage: string;
+  finding: string;
+  text: string;
+}
 
 /** One choice of a showstopper: its 0-based index as the engine sent it, its label, what it means, and whether it is an ORDER or an OVERRIDE. */
 interface ShowstopperChoice {
@@ -390,7 +413,11 @@ export type PersonCommand =
   | { name: 'override'; arguments: { sprint: string; step: 'spec' | 'plan' | 'checkpoint'; stage?: string } }
   | { name: 'run' }
   | { name: 'retry_push' }
-  | { name: 'decide'; arguments: { sprint: string; showstopper: string; choice: number } };
+  | { name: 'decide'; arguments: { sprint: string; showstopper: string; choice: number } }
+  /** His word that a finding was seen live, or that it is closed on his word (the engine refuses blank words). */
+  | { name: 'finding_seen_live' | 'finding_close'; arguments: { sprint: string; finding: string; words: string } }
+  /** His read-in of a findings ledger: the absolute paths of the ledger file and of the stages file. */
+  | { name: 'finding_read_in'; arguments: { sprint: string; ledger: string; stages: string } };
 
 /** The engine's answer to a command: applied, or refused with the reason. */
 export type CommandResult = { ok: true; said?: string; sprintsLeftBehind?: number } | { ok: false; refused: string };

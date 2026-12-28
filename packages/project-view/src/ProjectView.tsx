@@ -1,6 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { COUNT_CELL, FOLD_CELL, HEAD_NAME, MenuGroup, NAME_CELL, ROW_LINE, RowMenu, STATE_CELL, WHOLE_CELL } from './RowMenu.js';
-import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, ReleaseBinding, Stage } from './types.js';
+import type { DocumentStepName, OrderRow, PersonCommand, PlansFolderAnswer, ProgressWhole, ProjectSnapshot, ReleaseBinding, Stage, Finding } from './types.js';
+
+/** The fixed words the Seen live button sends: the engine refuses blank words, and a plain click has no text field (28i Stage 2). */
+const SEEN_LIVE_WORDS = 'seen live on the project page';
+
+/** One finding of a stage: its text and state word, a Seen live button on a BUILT finding, and on an OPEN finding a text field and a Close button that sends the typed words. */
+function FindingItem({ sprint, finding, onCommand }: { sprint: string; finding: Finding; onCommand: (command: PersonCommand) => void }) {
+  const [words, setWords] = useState('');
+  return (
+    <li data-role="finding" data-finding={finding.id} data-state={finding.state}>
+      {finding.text}{' '}<span data-role="finding-state">{finding.state === 'OPEN' ? 'open' : finding.state === 'BUILT' ? 'built' : 'seen live'}</span>
+      {finding.state === 'BUILT' && (
+        <>{' '}<button type="button" data-role="finding-seen-live" title="Says you saw this finding's fix work in the running product." onClick={() => onCommand({ name: 'finding_seen_live', arguments: { sprint, finding: finding.id, words: SEEN_LIVE_WORDS } })}>Seen live</button></>
+      )}
+      {finding.state === 'OPEN' && (
+        <>
+          {' '}<input type="text" data-role="finding-close-words" title="Why the finding is closed, in your words." value={words} onChange={e => setWords(e.target.value)} />
+          {' '}<button type="button" data-role="finding-close" title="Closes the finding with the words you typed." onClick={() => { const text = words.trim(); if (text !== '') { onCommand({ name: 'finding_close', arguments: { sprint, finding: finding.id, words: text } }); } }}>Close</button>
+        </>
+      )}
+    </li>
+  );
+}
 
 // The entry of a document row's menu: the sentence it shows as its mouseover (T6b).
 const SIGN_OFF_TITLE = 'Records your sign-off of the document as it stands, with the time and its exact version. Asks once more before it does.';
@@ -67,7 +89,7 @@ const AT_EMPTY = 'empty';
  * The page has no style of its own: its look comes from the stylesheet its host puts into the page (the chat's), which reaches it by the
  * class of its root, `project-view`, and gives every button there a look; a Confirm is marked `primary`, the button that sends a decision.
  */
-export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, toldPlansFolder }: {
+export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, onChooseFile, toldPlansFolder }: {
   snapshot: ProjectSnapshot;
   onCommand: (command: PersonCommand) => void;
   onOpen: (path: string) => void;
@@ -216,6 +238,14 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   <li key={`decisions/${w.sprint}/${w.documentStep}`} data-role="waiting-row" style={{ cursor: 'pointer', whiteSpace: 'pre-wrap' }} title="Goes to the row this is about."
                     onClick={(e) => goToWaitingRow(w, e.target)}>
                     {contractWords(w) ?? `${w.sprint} · Brainstorm  decisions`}
+                  </li>
+                );
+              }
+              if (w.kind === 'seeLive') {
+                return (
+                  <li key={`seeLive/${w.sprint}/${w.stage}/${w.finding}`} data-role="waiting-row" data-kind="seeLive" data-finding={w.finding}>
+                    {`See live: ${w.text} (${w.sprint} ${w.stage})`}
+                    <button type="button" data-role="finding-seen-live" onClick={() => onCommand({ name: 'finding_seen_live', arguments: { sprint: w.sprint, finding: w.finding, words: SEEN_LIVE_WORDS } })}>Seen live</button>
                   </li>
                 );
               }
@@ -394,6 +424,21 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                     onClick={() => onCommand({ name: 'unmark', arguments: { sprint: sprint.name } })}>Unmark the sprint</button>
                 )}
                 </MenuGroup>
+                {!closed && onChooseFile !== undefined && (
+                  <MenuGroup label="asks you for two files, acts here">
+                    <button type="button" data-role="finding-read-in" title="Reads the findings of a ledger file into this sprint's record: you choose the ledger file, then the stages file."
+                      onClick={() => {
+                        setOpenMenu(null);
+                        void onChooseFile('Choose the ledger file').then(ledger => {
+                          if (ledger === null) { return; }
+                          void onChooseFile('Choose the stages file').then(stages => {
+                            if (stages === null) { return; }
+                            onCommand({ name: 'finding_read_in', arguments: { sprint: sprint.name, ledger, stages } });
+                          });
+                        });
+                      }}>Read in findings…</button>
+                  </MenuGroup>
+                )}
                 {sprintSpec !== '' && (
                   <button type="button" data-role="open-sprint-document-entry" title="Opens the sprint's spec document in the editor."
                     onClick={() => { setOpenMenu(null); onOpen(sprintSpec); }}>Open the sprint document</button>
@@ -889,6 +934,18 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
         )}
       </RowMenu>
       </div>
+      {stage.recordFindings && stage.recordFindings.length > 0 && (
+        <div data-role="stage-record-findings">
+          {stage.findingsBar && (
+            <span data-role="findings-bar" title={`${stage.findingsBar.done} of ${stage.findingsBar.homed} findings seen live`}>{`findings ${stage.findingsBar.done} of ${stage.findingsBar.homed}`}</span>
+          )}
+          <ul data-role="stage-findings">
+            {stage.recordFindings.map(f => (
+              <FindingItem key={f.id} sprint={sprint} finding={f} onCommand={onCommand} />
+            ))}
+          </ul>
+        </div>
+      )}
       <Ask where={menuKey} asks={asks} />
     </li>
   );

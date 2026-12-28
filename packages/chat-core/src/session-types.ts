@@ -123,6 +123,10 @@ export interface ChatSessions {
   closeSide(thread?: 'consult'): void;
   /** The brains and models the agent offers (`_jawata/brains`). */
   listBrains(sessionId: string): Promise<{ brain: string; model: string }[]>;
+  /** The engine's word candidates for the text before the caret (`_jawata/complete`); only texts are kept, and the phrase only when it is a non-empty text. */
+  completeWords(sessionId: string, before: string, prefix?: string, context?: { user?: string; agent?: string }): Promise<{ candidates: string[]; phrase?: string }>;
+  /** The grey text of what the person is typing (`_jawata/complete` with `typed`, `requestId` and an optional `context`); only the right types are kept of the answer. */
+  completePhrase(sessionId: string, request: { typed: string; requestId: number; context?: { user?: string; agent?: string }; stream?: boolean }): Promise<{ requestId?: number; done?: boolean; phrase?: string }>;
   /** Replace one hire's brain and model (`_jawata/hire/brain`); the answer is the hire as the agent now describes it. */
   chooseBrain(sessionId: string, planId: string, brain: string, model: string): Promise<Record<string, unknown>>;
   /** Pick the agent and model of the consultant seat, which answers the consult from its next question (`_jawata/hire/brain` with `seat`). */

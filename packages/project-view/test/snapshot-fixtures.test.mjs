@@ -339,13 +339,13 @@ test('the findings fixture passes the guard', () => {
 
 test('a finding whose state is "DONE" makes the snapshot refused', () => {
   const value = fixture('findings.json');
-  value.sprints[0].stages[0].findings[0].state = 'DONE';
+  value.sprints[0].stages[0].recordFindings[0].state = 'DONE';
   assert.equal(isProjectSnapshot(value), false);
 });
 
 test('a finding with no text makes the snapshot refused', () => {
   const value = fixture('findings.json');
-  delete value.sprints[0].stages[0].findings[0].text;
+  delete value.sprints[0].stages[0].recordFindings[0].text;
   assert.equal(isProjectSnapshot(value), false);
 });
 

@@ -140,7 +140,7 @@ test('an older snapshot whose stages lack findings and findingsBar still draws t
   const copy = fixture('findings.json');
   for (const sprint of copy.sprints) {
     for (const stage of sprint.stages) {
-      delete stage.findings;
+      delete stage.recordFindings;
       delete stage.findingsBar;
     }
   }
@@ -150,7 +150,8 @@ test('an older snapshot whose stages lack findings and findingsBar still draws t
     assert.ok(row, 'the stage row is drawn');
     assert.equal(row.querySelectorAll('[data-role="finding"]').length, 0, 'no finding elements');
     assert.equal(row.querySelector('[data-role="findings-bar"]'), null, 'no findings bar');
-    assert.ok(row.textContent.includes('The button works'), 'the stage title is drawn');
+    // R1.2's stage row draws the stage id and carries the title as its mouseover
+    assert.equal(row.querySelector('[data-role="stage-id"]')?.getAttribute('title'), 'The button works', 'the stage title is drawn');
   } finally {
     page.unmount();
   }

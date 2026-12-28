@@ -67,7 +67,12 @@ async function click(button) {
   await flush();
 }
 
-const readInOf = (page) => page.$('[data-role="sprint"][data-sprint="28j"] [data-role="sprint-head"] [data-role="finding-read-in"]');
+// the read-in entry sits in the sprint's menu (R1.2's mock-up layout): the menu's ⋯ button opens it first
+async function readInOf(page) {
+  const more = page.$('[data-role="sprint"][data-sprint="28j"] [data-role="sprint-head"] [data-role="sprint-more"]');
+  if (more) { await click(more); }
+  return page.$('[data-role="sprint"][data-sprint="28j"] [data-role="sprint-head"] [data-role="finding-read-in"]');
+}
 
 test('with the chooser answering the ledger and the stages file, one click on the read-in button of sprint 28j asks twice and sends finding_read_in once with both paths', async () => {
   const { source, state } = stubSource(fixture('findings.json'));
@@ -75,9 +80,9 @@ test('with the chooser answering the ledger and the stages file, one click on th
   source.chooseFile = picker.choose;
   const page = await mount(source);
   try {
-    const button = readInOf(page);
-    assert.ok(button, 'the sprint head of 28j holds a Read in findings button');
-    assert.equal(button.textContent, 'Read in findings', 'its label');
+    const button = await readInOf(page);
+    assert.ok(button, 'the sprint menu of 28j holds a Read in findings entry');
+    assert.equal(button.textContent, 'Read in findings…', 'its label: R1.2 ends an entry that opens a chooser with …');
     await click(button);
     assert.deepEqual(picker.asked, ['Choose the ledger file', 'Choose the stages file'], 'the chooser is asked for the ledger, then for the stages file');
     assert.deepEqual(state.commands, [{ name: 'finding_read_in', arguments: { sprint: '28j', ledger: '/x/ledger.md', stages: '/x/stages.md' } }], 'one finding_read_in with the sprint and both paths');
@@ -92,8 +97,8 @@ test('when the first chooser answers null, one click sends nothing and the choos
   source.chooseFile = picker.choose;
   const page = await mount(source);
   try {
-    const button = readInOf(page);
-    assert.ok(button, 'the sprint head of 28j holds a Read in findings button');
+    const button = await readInOf(page);
+    assert.ok(button, 'the sprint menu of 28j holds a Read in findings entry');
     await click(button);
     assert.deepEqual(picker.asked, ['Choose the ledger file'], 'the chooser was asked once, for the ledger');
     assert.equal(state.commands.length, 0, 'nothing is sent');
@@ -108,8 +113,8 @@ test('when the second chooser answers null, one click sends nothing and the choo
   source.chooseFile = picker.choose;
   const page = await mount(source);
   try {
-    const button = readInOf(page);
-    assert.ok(button, 'the sprint head of 28j holds a Read in findings button');
+    const button = await readInOf(page);
+    assert.ok(button, 'the sprint menu of 28j holds a Read in findings entry');
     await click(button);
     assert.deepEqual(picker.asked, ['Choose the ledger file', 'Choose the stages file'], 'the chooser was asked twice');
     assert.equal(state.commands.length, 0, 'nothing is sent');
@@ -122,7 +127,7 @@ test('with a source that has no chooseFile, the sprint head of 28j holds no read
   const { source } = stubSource(fixture('findings.json'));
   const page = await mount(source);
   try {
-    assert.equal(readInOf(page), null, 'no Read in findings button without a file chooser');
+    assert.equal(await readInOf(page), null, 'no Read in findings button without a file chooser');
   } finally {
     page.unmount();
   }

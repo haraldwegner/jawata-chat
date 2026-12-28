@@ -9,6 +9,7 @@ import { ProjectViewProvider, registerProjectView } from './ui/ProjectViewProvid
 import { connectsAtStart } from './startup';
 import { chatCommands } from './commands';
 import { createVscodeHost, SentPicturesState } from './host/vscodeHost';
+import { unwiredStudioDownload } from './host/screensStudioInstall';
 import { version as extensionVersion } from '../package.json';
 import { StatusBar } from './ui/StatusBar';
 import { ChatPanel } from './ui/ChatPanel';
@@ -23,7 +24,7 @@ import { log, logError, disposeChannels, setRecordingDir } from './utils/Logger'
 import { InputHistoryFile } from './host/InputHistoryFile';
 import { LastConversationState } from './host/LastConversationState';
 import { ChosenModeState } from './host/ChosenModeState';
-import { nodePorts, StudioStart } from './studio';
+import { nodePorts, StudioStart, type StudioSetting } from '@jawata/studio-start';
 import { forgetWindow, handOnEveryFolderChange, handOnEveryProjectMarkerOnce, launchWithPlansFolder, lookAfterStudio } from './host/lookAfterStudio';
 import { createProjectChoosers } from './host/projectChoosers';
 import { nameThePlansFolder, startSprint, useAsPlansFolder, type EntryDeps } from './host/plansFolderEntries';
@@ -34,6 +35,17 @@ import { createRecordWatcher } from './host/recordWatcher';
 import { registerCriticComments } from './host/criticComments';
 import { registerCommentCompletion } from './host/commentCompletionProvider';
 import { registerWorkspacesView } from './host/workspacesView';
+import { ScreensViewProvider, registerScreensView } from './ui/ScreensViewProvider';
+import { createScreensOwners } from './host/screensOwners';
+import type { ScreensOwners } from './host/screensAdapter';
+import { recordingOwnersFromEnv } from './host/screensRecorder';
+import { createScreensHost, startupProblemOf } from './host/screensHost';
+import { terminalCommandRunner } from './host/screensAdapterInstall';
+import { fileDocuments } from './host/screensHostDocuments';
+import { windowDialogs } from './host/screensHostDialogs';
+import { fetchTransport } from './host/screensTransport';
+import { apiFor } from './replayExport';
+import { focusAgentControl } from './focusAgentControl';
 
 /** How long the editor needs, after the placement setting changes, to bring the views of the chosen place into being. */
 const PLACEMENT_SETTLE_MS = 300;
@@ -53,6 +65,8 @@ export interface JawataChatApi {
   readyPlaces: readonly Place[];
   /** Settles when the chat's connect at start is over, whether it connected or said why not; at once when it did not connect at start. */
   started: Promise<void>;
+  /** The screens owners, unrecorded: the window run replays the studio's answers through them (F1b). */
+  screensOwners: ScreensOwners;
 }
 
 /** Opens a file the project page names: a relative path is taken from the first workspace folder; a file that is not there says so, and nothing is thrown. */
@@ -81,8 +95,8 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
   // in the background, and the first agent start waits for it (28h S21 (d))
   const studioStart = new StudioStart(nodePorts((text, job) => host.notifier.progress(text, job), undefined, text => { void vscode.window.showInformationMessage(`jawata chat: ${text}`); }));
   context.subscriptions.push(handOnEveryProjectMarkerOnce(studioStart));
-  const lookedAfter = lookAfterStudio(studioStart);
-  host.agents.holdUntil(lookedAfter);
+  const studioOutcome = lookAfterStudio(studioStart);
+  host.agents.holdUntil(studioOutcome);
   // a folder the window opens or closes later is handed too, so access follows the window without a restart (his word 2026-11-20)
   context.subscriptions.push(handOnEveryFolderChange(studioStart));
   // and when the window closes (the extension's disposables go with it), its folders are forgotten, so its agents stop reaching them
@@ -221,9 +235,33 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
   readRefreshRunning(titleBarDeps);
   const offRefreshRunning = projectSource.onChanged(() => { readRefreshRunning(titleBarDeps); });
   context.subscriptions.push({ dispose: () => offRefreshRunning() });
+  // the screens view's owners: the engine's /screens route and the studio's door, each found when its first call needs it (28l S7 piece e)
+  const screensOwners = createScreensOwners({
+    studioOutcome,
+    handoffDir: () => vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio')?.handoffDir,
+    readFile: file => fs.promises.readFile(file, 'utf8').catch(() => undefined),
+    transport: fetchTransport,
+    connectionId: vscode.env.sessionId,
+    host: createScreensHost({ dialogs: windowDialogs(), documents: fileDocuments(), version: String(context.extension.packageJSON.version), editorTheme: () => null, notify: (message: string) => { void vscode.window.showErrorMessage(message); }, startupProblem: async () => startupProblemOf(await studioOutcome) }),
+    commandRunner: terminalCommandRunner(host.terminal),
+    ideUpdate: {
+      page: () => vscode.workspace.getConfiguration('jawataChat').get<string>('ideDownloadPage'),
+      open: async (url: string) => vscode.env.openExternal(vscode.Uri.parse(url)),
+    },
+    studioInstall: {
+      download: unwiredStudioDownload,
+      read: async () => vscode.workspace.getConfiguration('jawataChat').get<StudioSetting>('studio'),
+      write: async setting => { await vscode.workspace.getConfiguration('jawataChat').update('studio', setting, vscode.ConfigurationTarget.Global); },
+    },
+  });
+  // a run that sets JAWATA_SCREENS_RECORD gets the answers its screens received written to that file (28l C4 fix, F1); otherwise these are the same owners
+  const screensSeen = recordingOwnersFromEnv(screensOwners, process.env, {
+    makeDir: folder => { fs.mkdirSync(folder, { recursive: true }); },
+    writeFile: (file, text) => { fs.writeFileSync(file, text); },
+  });
 
   // Agent Control is always there: it is opened with the window, and the editor keeps the focus
-  void vscode.commands.executeCommand('jawata-agents-view.focus').then(() => vscode.commands.executeCommand('workbench.action.focusActiveEditorGroup'));
+  void focusAgentControl(id => vscode.commands.executeCommand(id), text => log(`Agent Control focus: ${text}`));
 
   context.subscriptions.push(
     // the Escape key and the cancel button read whether a turn is running; the chat says so itself, whatever page is open (28i-C13-6)
@@ -256,6 +294,7 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
     vscode.commands.registerCommand('jawataChat.openPlansFolder', () => openPlansFolderNow(titleBarDeps)),
     vscode.commands.registerCommand('jawataChat.changePlansFolder', () => changePlansFolderNow(titleBarDeps)),
     vscode.commands.registerCommand('jawataChat.openWorkflowFile', () => openWorkflowFileNow(titleBarDeps)),
+    vscode.commands.registerCommand('jawataChat.openWizard', () => vscode.commands.executeCommand('jawataChat.wizard.focus')),
     vscode.window.registerWebviewViewProvider('jawata-btw-view', new ChatWebviewProvider(context.extensionUri, host => {
       chat.attachPanel(new WebviewViewPort(host));
     }, 'side'), { webviewOptions: { retainContextWhenHidden: true } }),
@@ -265,6 +304,9 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
     registerProjectView(vscode.window, new ProjectViewProvider(context.extensionUri, projectSource)),
     statusBar,
     vscode.commands.registerCommand('jawataChat.closeStatusNotice', () => statusBar.close()),
+    registerScreensView(vscode.window, new ScreensViewProvider(context.extensionUri, screensSeen)),
+    vscode.window.registerWebviewViewProvider('jawataChat.wizard', new ScreensViewProvider(context.extensionUri, screensSeen, 'wizard')),
+    { dispose: () => { screensOwners.dispose(); } },
     ...Object.entries(chatCommands({ chat, showChat }))
       .map(([name, run]) => vscode.commands.registerCommand(`jawataChat.${name}`, run)),
     {
@@ -284,7 +326,8 @@ export function activate(context: vscode.ExtensionContext): (Partial<JawataChatA
     : Promise.resolve();
 
   log('jawata chat extension activated.');
-  return testMode ? { chat, sessionManager, host, recordingsDir, readyPlaces, started, extendMarkdownIt } : { extendMarkdownIt };
+  // the test API is handed out in test mode only; the markdown plugin's extendMarkdownIt is handed out in production as well
+  return { ...apiFor(testMode, { chat, sessionManager, host, recordingsDir, readyPlaces, started, screensOwners }), extendMarkdownIt };
 }
 
 /** @public called by the editor */

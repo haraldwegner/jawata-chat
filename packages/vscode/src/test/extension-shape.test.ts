@@ -44,7 +44,9 @@ suite('Extension shape', () => {
 
 	test('the chat is the only view (once for each place); there is no Agents tree and no command that served one', async () => {
 		const views = Object.values(pkg().contributes.views as Record<string, { id: string }[]>).flat().map(v => v.id);
-		assert.deepStrictEqual(views, ['jawataChat.project', 'jawata-chat-view', 'jawata-chat-view-right', 'jawata-chat-view-bottom', 'jawata-agents-view', 'jawata-btw-view', 'jawata-consult-view'], 'one chat view for each place that is a view; the editor area is a panel');
+		assert.deepStrictEqual(views, ['jawataChat.project', 'jawataChat.screens', 'jawataChat.wizard', 'jawata-chat-view', 'jawata-chat-view-right', 'jawata-chat-view-bottom', 'jawata-agents-view', 'jawata-btw-view', 'jawata-consult-view'], 'one chat view for each place that is a view; the editor area is a panel');
+		const screensView = Object.values(pkg().contributes.views as Record<string, { id: string; when?: string }[]>).flat().find(v => v.id === 'jawataChat.screens');
+		assert.strictEqual(screensView?.when, 'config.jawataChat.screens', 'the screens view shows only when the setting jawataChat.screens is on');
 		await vscode.extensions.getExtension(ID)!.activate();
 		const registered = await vscode.commands.getCommands(true);
 		for (const gone of ['refreshAgents', 'refreshSessions', 'loadMoreSessions', 'copySessionId']) {
@@ -105,7 +107,7 @@ suite('Extension shape', () => {
 		const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'extension.ts'), 'utf8');
 		assert.strictEqual((source.match(/readyPlaces\.push/g) ?? []).length, 1, 'readyPlaces is written in one place');
 		assert.match(source, /testMode \? place => \{ readyPlaces\.push\(place\); \} : undefined/, 'and only in test mode');
-		assert.match(source, /return testMode \? \{ chat/, 'the api is handed out in test mode only');
+		assert.match(source, /return apiFor\(testMode, \{ chat/, 'the api is handed out in test mode and never otherwise');
 	});
 
 	test('the right-click entries of the plans folder are contributed', () => {

@@ -16,12 +16,21 @@ const file = path.join(config.dir, `${id}.json`);
 if (config.removeOld) { fs.rmSync(file, { force: true }); }
 fs.appendFileSync(path.join(config.dir, 'launches.jsonl'), JSON.stringify({ argv, folders, id }) + '\n');
 
-for (const step of config.steps ?? []) {
+// once the last step has run (a remove step counts), the stand-in records that it is finished in <dir>/finished.jsonl;
+// a stand-in with no steps records it at once, so a reader can wait for every start to finish before it removes the folder
+const steps = config.steps ?? [];
+let stepsLeft = steps.length;
+const finish = () => { fs.appendFileSync(path.join(config.dir, 'finished.jsonl'), JSON.stringify({ id, folders }) + '\n'); };
+if (stepsLeft === 0) { finish(); }
+for (const step of steps) {
   setTimeout(() => {
-    if (step.remove) { fs.rmSync(file, { force: true }); return; }
-    const { afterMs: _ignored, remove: _also, ...answer } = step;
-    const body = JSON.stringify({ folders, workspace: '', url: '', key: '', message: '', ...answer });
-    fs.writeFileSync(`${file}.tmp`, body);
-    fs.renameSync(`${file}.tmp`, file);
+    if (step.remove) { fs.rmSync(file, { force: true }); } else {
+      const { afterMs: _ignored, remove: _also, ...answer } = step;
+      const body = JSON.stringify({ folders, workspace: '', url: '', key: '', message: '', ...answer });
+      fs.writeFileSync(`${file}.tmp`, body);
+      fs.renameSync(`${file}.tmp`, file);
+    }
+    stepsLeft -= 1;
+    if (stepsLeft === 0) { finish(); }
   }, step.afterMs ?? 0);
 }

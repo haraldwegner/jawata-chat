@@ -6,7 +6,7 @@ import {
 } from './workflow-model.js';
 import type { WorkflowRow, WorkflowState } from './workflow-model.js';
 import type { ScreenProps } from './screen.js';
-import type { Json } from './port.js';
+import type { Json } from '@jawata/screens-port';
 
 const message = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
@@ -48,6 +48,8 @@ export function Workflow({ port, handle }: ScreenProps): ReactElement {
     setActionError('');
     try {
       setState(await port.seatChange(row.name, proposed) as unknown as WorkflowState);
+      // after every successful change the seats are deployed, as the studio's Workflow asks; a failed deploy keeps the chart the host answered
+      await port.deploySeats();
     } catch (error) {
       // the engine's reasons for a placement that would break the tree; nothing was held and the chart stays as it was
       setActionError(message(error));

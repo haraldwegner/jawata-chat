@@ -30,8 +30,8 @@ test('control: the check names a file that reaches a host', () => {
   assert.deepEqual(reachHost(planted), ['a.ts', 'b.ts']);
 });
 
-test('the package imports nothing but React and its own files', () => {
-  assert.deepEqual([...importsOf(sources)].filter(name => name !== 'react' && name !== 'react-dom/client'), []);
+test('the package imports nothing but React, the port package and its own files', () => {
+  assert.deepEqual([...importsOf(sources)].filter(name => name !== 'react' && name !== 'react-dom/client' && name !== '@jawata/screens-port'), []);
 });
 
 test('control: the import check names a module imported statically or dynamically, and not a string that merely says import', () => {
@@ -49,8 +49,8 @@ test('the package depends on no host', () => {
 });
 
 test('every call of the port is classified, and only the theme is answered at once', () => {
-  assert.deepEqual(Object.entries(PORT_CALLS).filter(([, kind]) => kind === 'at-once').map(([name]) => name), ['theme']);
-  assert.equal(Object.keys(PORT_CALLS).length, 17, 'the 13 calls, the two file dialogs, the version and the theme');
+  assert.deepEqual(Object.entries(PORT_CALLS).filter(([, row]) => row.kind === 'at-once').map(([name]) => name), ['theme']);
+  assert.equal(Object.keys(PORT_CALLS).length, 71, 'the 57 calls of the studio, conversationBrains, the two file dialogs, the version, the theme, the seven calls of the installation wizard and the two document calls');
 });
 
 test('every style name a host sets has a value of the screens\' own, for a host that sets none, and the stylesheet reads it', () => {

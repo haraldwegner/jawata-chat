@@ -11,7 +11,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { StudioSetting } from '../studio';
+import type { StudioSetting } from '@jawata/studio-start';
 import { clickOutcome, listRows, parseWorkspacesFile, type ListRow } from '../workspaces/workspacesList';
 
 const VIEW_ID = 'jawataChat.workspaces';

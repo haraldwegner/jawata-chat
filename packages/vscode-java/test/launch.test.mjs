@@ -14,7 +14,8 @@ test('no setting, or an empty command, is refused with the sentence that says wh
   for (const setting of [undefined, {}, { command: '   ', args: ['--lsp'] }]) {
     const launch = launchOf(setting);
     assert.equal(launch.ok, false);
-    assert.match(launch.why, /jawataJava\.server\.command/);
+    assert.equal(launch.why, 'jawata is not installed or not running');
+    assert.equal(launch.noEngine, true);
   }
 });
 

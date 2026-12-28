@@ -18,9 +18,16 @@ export interface WorkflowRow {
   readonly placed: boolean;
   /**
    * For a helper of the principal, which has no place in the tree: when it starts, in the seat's own words, empty when its file says
-   * nothing; absent for a seat in the tree.
+   * nothing; null for a seat in the tree. Sent by the older host shape; a row without it is read by `noPlaceReason`.
    */
-  readonly helper: string | null;
+  readonly helper?: string | null;
+  /**
+   * The studio's reason a seat has no place in the tree, sent by the studio's Workflow view; a non-empty reason makes the row a helper
+   * with that text, null makes it a seat of the tree.
+   */
+  readonly noPlaceReason?: string | null;
+  /** Whether the seat's file is missing, as the studio's Workflow view sends it; not read by the chart. */
+  readonly noFile?: boolean;
 }
 
 /** What the host answers for the workflow. */
@@ -52,14 +59,26 @@ export const FAILS_HINT = 'Where a task this seat could not do goes next.';
 export const REFUSAL_HINT = 'The engine refuses a tree that breaks a rule and uses the default one in its place.';
 export const SEAT_BACK_HINT = 'Returns this seat to where the default tree puts it. Takes effect on Apply.';
 
-/** The seats in the tree, without main's helpers. */
-export const placedSeats = (state: WorkflowState): WorkflowRow[] => state.rows.filter(row => row.helper === null && row.name !== TOP);
+/**
+ * What a row says about being a helper: null for a seat of the tree, otherwise the helper's text (empty when it names none). A `helper`
+ * key decides when the row has one; a row without it is a helper when its `noPlaceReason` is a non-empty string, with that reason.
+ */
+export function helperTextOf(row: WorkflowRow): string | null {
+  if (row.helper !== undefined) { return row.helper; }
+  return row.noPlaceReason ? row.noPlaceReason : null;
+}
 
-/** A helper's mouseover: when it starts, or that it starts on its own when its file does not say. */
-export const helperHint = (row: WorkflowRow): string => row.helper ? row.helper : 'Not hired: it starts on its own.';
+/** The seats in the tree, without main's helpers: the rows helperTextOf calls seats, other than main. */
+export const placedSeats = (state: WorkflowState): WorkflowRow[] => state.rows.filter(row => helperTextOf(row) === null && row.name !== TOP);
 
-/** The helpers beside main; btw is the side discussion and is not one. */
-export const helpers = (state: WorkflowState): WorkflowRow[] => state.rows.filter(row => row.helper !== null && row.name !== 'btw');
+/** A helper's mouseover, from helperTextOf: when it starts, or that it starts on its own when its text is empty. */
+export const helperHint = (row: WorkflowRow): string => {
+  const text = helperTextOf(row);
+  return text ? text : 'Not hired: it starts on its own.';
+};
+
+/** The helpers beside main, from helperTextOf; btw is the side discussion and is not one. */
+export const helpers = (state: WorkflowState): WorkflowRow[] => state.rows.filter(row => helperTextOf(row) !== null && row.name !== 'btw');
 
 /** The seats directly under `parent`, leads first, then by name; none when it is folded. */
 function kids(parent: string, rows: readonly WorkflowRow[], folded: Readonly<Record<string, boolean>>): WorkflowRow[] {
@@ -97,6 +116,6 @@ export function boxTitle(row: WorkflowRow): string {
     row.placed ? 'changed by you' : ''].filter(part => part !== '').join(', ');
 }
 
-/** The seats a task can go to when this one fails. */
+/** The seats a task can go to when this one fails: the other rows helperTextOf calls seats, sorted by name. */
 export const failureTargets = (row: WorkflowRow, rows: readonly WorkflowRow[]): string[] =>
-  rows.filter(other => other.name !== row.name && other.helper === null).map(other => other.name).sort();
+  rows.filter(other => other.name !== row.name && helperTextOf(other) === null).map(other => other.name).sort();

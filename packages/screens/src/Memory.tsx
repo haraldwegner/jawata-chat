@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent, ReactElement } from 'react';
 import { ACTIONS, memoryView, summarize } from './memory-model.js';
 import type { MemoryStatus, StoreAction } from './memory-model.js';
-import type { Json } from './port.js';
+import type { Json } from '@jawata/screens-port';
 import type { ScreenProps } from './screen.js';
 
 /** One row of a curation list, as the store's list verb answers it. */
@@ -57,6 +57,55 @@ const textOf = (row: Row, key: string): string => (typeof row[key] === 'string' 
 const entriesOf = (payload: Json): Row[] => {
   const list = payload !== null && typeof payload === 'object' && !Array.isArray(payload) ? payload.entries : undefined;
   return Array.isArray(list) ? list as Row[] : [];
+};
+
+/** The dashboard settings the settings section saves as they were read: it edits the five form fields and keeps these eleven. */
+const KEPT_SETTINGS = ['updatePolicy', 'autoCheckForUpdates', 'dataRoot', 'globalRuntimeSource', 'useSystemTray', 'autostartOnBoot',
+  'mcpClientPaths', 'mcpMergeMode', 'mcpBackupBeforeWrite', 'deployTargets', 'releaseRepo'] as const;
+
+/** What the settings section shows and edits: the extra memory roots, the store mode, the auto-seed box and the two text fields. */
+type SettingsForm = {
+  roots: string[];
+  mode: string;
+  autoSeed: boolean;
+  backup: string;
+  stories: string;
+};
+
+/** Said in the settings section when the dashboard cannot be read. */
+const SETTINGS_UNREAD = 'Could not read the settings.';
+
+/** Said in the settings section when the backup-copies field holds something other than empty or a whole number from 1 to 500. */
+const BACKUP_REFUSAL = "Backup copies must be a whole number from 1 to 500, or empty for the engine's default.";
+
+/** The settings object of the dashboard answer, or undefined when the answer holds none. */
+const settingsOf = (dashboard: Json): Row | undefined => {
+  const settings = dashboard !== null && typeof dashboard === 'object' && !Array.isArray(dashboard) ? dashboard.settings : undefined;
+  return settings !== null && typeof settings === 'object' && !Array.isArray(settings) ? settings as Row : undefined;
+};
+
+/** The settings section's form, as the dashboard's settings hold it. */
+const formOf = (settings: Row): SettingsForm => ({
+  roots: Array.isArray(settings.memoryRoots) ? settings.memoryRoots.map(String) : [],
+  mode: typeof settings.experienceStoreMode === 'string' ? settings.experienceStoreMode : 'shared',
+  autoSeed: settings.autoSeedOnDeploy === true,
+  backup: typeof settings.experienceBackupDepth === 'number' && settings.experienceBackupDepth > 0 ? String(settings.experienceBackupDepth) : '',
+  stories: typeof settings.experienceStoriesDir === 'string' ? settings.experienceStoriesDir : '',
+});
+
+/** The backup copies a field asks for: empty is 0 (the engine's default), a whole number from 1 to 500 is that number, anything else is undefined. */
+const backupOf = (text: string): number | undefined => {
+  const trimmed = text.trim();
+  if (trimmed === '') { return 0; }
+  if (!/^\d+$/.test(trimmed)) { return undefined; }
+  const copies = Number(trimmed);
+  return copies >= 1 && copies <= 500 ? copies : undefined;
+};
+
+/** Whether two forms would save the same: the text fields compare trimmed, as they are saved. */
+const sameForm = (a: SettingsForm, b: SettingsForm): boolean => {
+  const trimmed = (form: SettingsForm): string => JSON.stringify({ ...form, mode: form.mode.trim(), backup: form.backup.trim(), stories: form.stories.trim() });
+  return trimmed(a) === trimmed(b);
 };
 
 /** The knowledge store: what it holds, and the actions that keep it healthy. A question before a destructive action is the host's own dialog. */
@@ -124,6 +173,77 @@ export function Memory({ port, handle }: ScreenProps): ReactElement {
     const timer = setInterval(() => { setSeconds(value => value + 1); }, 1000);
     return () => { clearInterval(timer); };
   }, [status]);
+
+  // the settings section reads the dashboard once and keeps the form the person edits, with the form as last saved
+  const [kept, setKept] = useState<Row | null>(null);
+  const [form, setForm] = useState<SettingsForm | null>(null);
+  const [saved, setSaved] = useState<SettingsForm | null>(null);
+  const [settingsNote, setSettingsNote] = useState('');
+  const [settingsSaving, setSettingsSaving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const read = async (): Promise<void> => {
+      try {
+        const settings = settingsOf(await port.getDashboard());
+        if (!settings) { throw new Error('the dashboard holds no settings'); }
+        const first = formOf(settings);
+        if (alive) {
+          setKept(settings);
+          setForm(first);
+          setSaved(first);
+          setSettingsNote('');
+        }
+      } catch {
+        if (alive) { setSettingsNote(SETTINGS_UNREAD); }
+      }
+    };
+    void read();
+    return () => { alive = false; };
+  }, [port]);
+
+  const settingsDirty = form !== null && saved !== null && !sameForm(form, saved);
+
+  const addRoot = async (): Promise<void> => {
+    try {
+      const picked = await port.openDialog({ title: 'Add memory root folder', directory: true });
+      if (picked) { setForm(current => (current && !current.roots.includes(picked) ? { ...current, roots: [...current.roots, picked] } : current)); }
+    } catch (error) {
+      setSettingsNote(`Could not add the folder: ${messageOf(error)}`);
+    }
+  };
+
+  const removeRoot = (root: string): void => {
+    setForm(current => (current ? { ...current, roots: current.roots.filter(one => one !== root) } : current));
+  };
+
+  const saveSettings = async (): Promise<void> => {
+    if (!form || !kept) { return; }
+    const copies = backupOf(form.backup);
+    if (copies === undefined) {
+      setSettingsNote(BACKUP_REFUSAL);
+      return;
+    }
+    const input = {
+      ...Object.fromEntries(KEPT_SETTINGS.map(key => [key, kept[key]])),
+      autoSeedOnDeploy: form.autoSeed,
+      experienceStoreMode: form.mode.trim() || 'shared',
+      memoryRoots: [...form.roots],
+      experienceBackupDepth: copies,
+      experienceStoriesDir: form.stories.trim(),
+    } as unknown as Json;
+    setSettingsSaving(true);
+    setSettingsNote('');
+    try {
+      await port.updateSettings(input);
+      setSaved(form);
+      setSettingsNote('Settings saved.');
+    } catch (error) {
+      setSettingsNote(`Could not save the settings: ${messageOf(error)}`);
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
 
   const show = (title: StoreAction, payload: unknown): void => {
     setOutput({ title, lines: summarize(title, payload), raw: typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2) });
@@ -341,6 +461,61 @@ export function Memory({ port, handle }: ScreenProps): ReactElement {
         ) : null}
         {view.patterns ? <p title={view.patterns.title}>{view.patterns.text}</p> : null}
         {view.cataloguer ? <p className={view.cataloguer.attention ? 'screen-attention' : undefined} title={view.cataloguer.title}>{view.cataloguer.text}</p> : null}
+      </section>
+
+      <section>
+        <h3>Memory sources and store settings</h3>
+        {form === null ? <p>{settingsNote || 'Reading the settings…'}</p> : (
+          <>
+            <p><strong>Extra memory roots</strong></p>
+            {form.roots.length === 0 ? <p>No extra memory roots yet.</p> : (
+              <ul className="screen-list">
+                {form.roots.map(root => (
+                  <li key={root}>
+                    <code>{root}</code>{' '}
+                    <button type="button" title="Take this folder out of the memory roots" onClick={() => { removeRoot(root); }}>✕</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="screen-actions">
+              <button type="button" disabled={settingsSaving} onClick={() => { void addRoot(); }}>Add…</button>
+            </div>
+
+            <label>
+              <span>Store mode </span>
+              <select value={form.mode} disabled={settingsSaving}
+                onChange={event => { const mode = event.currentTarget.value; setForm(current => (current ? { ...current, mode } : current)); }}>
+                <option value="shared">shared</option>
+                <option value="workspace">workspace</option>
+              </select>
+            </label>
+
+            <label>
+              <input type="checkbox" checked={form.autoSeed} disabled={settingsSaving}
+                onChange={event => { const autoSeed = event.currentTarget.checked; setForm(current => (current ? { ...current, autoSeed } : current)); }} />
+              <span> Auto-seed on deploy</span>
+            </label>
+
+            <label>
+              <span>Memory-store backup copies </span>
+              <input type="text" inputMode="numeric" value={form.backup} placeholder="engine default" disabled={settingsSaving}
+                onChange={event => { const backup = event.currentTarget.value; setForm(current => (current ? { ...current, backup } : current)); }} />
+            </label>
+
+            <label>
+              <span>Story export folder </span>
+              <input type="text" value={form.stories} placeholder="the store's own story folder" disabled={settingsSaving}
+                onChange={event => { const stories = event.currentTarget.value; setForm(current => (current ? { ...current, stories } : current)); }} />
+            </label>
+
+            <div className="screen-actions">
+              <button type="button" disabled={!settingsDirty || settingsSaving} onClick={() => { void saveSettings(); }}>Save settings</button>
+              {settingsSaving ? <span>Saving…</span> : null}
+            </div>
+            {settingsNote ? <p className={settingsNote.startsWith('Settings saved') ? undefined : 'screen-attention'}>{settingsNote}</p> : null}
+          </>
+        )}
       </section>
     </div>
   );

@@ -8,11 +8,16 @@
   },
   "include": [
     "src/launch.ts",
-    "src/studio.ts",
     "src/testing.ts",
     "src/profileHost.ts",
     "src/profileSource.ts",
     "src/refactorPrompt.ts",
+    "src/maven.ts",
+    "src/createProject.ts",
+    "src/javaCommands.ts",
+    "src/runtimes.ts",
+    "src/projectCommands.ts",
+    "src/engineSettings.ts",
     "src/extension.ts"
   ]
 }

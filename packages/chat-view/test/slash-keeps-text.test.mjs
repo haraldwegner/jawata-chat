@@ -19,11 +19,20 @@ const isAvailableCommands = (line) => line.msg?.params?.update?.sessionUpdate ==
 /** The chat connected, with the commands given (the way render-input.test.mjs line 33 adds them). */
 async function ready(v, list = COMMANDS) {
   await v.connect();
-  await v.settle();
+  // the wait ends when the view holds its session (the / button is enabled: InputArea.tsx `disabled = !session || state.loading`) and the traffic with the agent was
+  // unchanged on the last 3 checks, so the replay's later lines have been played before the test posts its own list
+  let lastCount = -1;
+  let quiet = 0;
+  await v.settle(() => {
+    const count = v.host.traffic.length;
+    quiet = count === lastCount ? quiet + 1 : 0;
+    lastCount = count;
+    const button = slashButton(v);
+    return !!button && !button.disabled && quiet >= 3;
+  });
   await act(async () => {
     v.port.post({ type: 'sessionUpdate', sessionId: v.sessions.getActiveSessionId(), update: { sessionUpdate: 'available_commands_update', availableCommands: list } });
   });
-  await v.settle();
 }
 
 const field = (v) => v.$('textarea');
@@ -42,6 +51,25 @@ async function enterSendsOnePrompt(v, text) {
   assert.equal(sent.length, 1, 'the prompt has more than one block');
   assert.equal(sent[0].text, text, 'the prompt is not exactly the field\'s text');
 }
+
+test('the waits in ready end on their conditions: fewer than 50 checks in all, every wait given a condition, and the open list shows exactly the commands posted', async () => {
+  const v = await viewOn('R1');
+  try {
+    const settle = v.settle;
+    let checks = 0;
+    let everyWaitHadACondition = true;
+    v.settle = (done, tries) => {
+      if (typeof done !== 'function') everyWaitHadACondition = false;
+      const counted = () => { checks++; return typeof done === 'function' ? done() : false; };
+      return settle(counted, tries);
+    };
+    await ready(v);
+    assert.ok(checks < 50, `the waits in ready checked their condition ${checks} times; fewer than 50 is expected`);
+    assert.ok(everyWaitHadACondition, 'a wait in ready was given no condition');
+    await v.click(slashButton(v));
+    assert.deepEqual(listed(v), COMMANDS.map(c => '/' + c.name));
+  } finally { v.dispose(); }
+});
 
 test('the / button keeps a typed sentence in the field and opens the whole list, unfiltered', async () => {
   const v = await viewOn('R1');
@@ -208,7 +236,7 @@ test('with a session the agent sent no commands for, the / button with a sentenc
   const v = await viewOn('R1', { without: isAvailableCommands });
   try {
     await v.connect();
-    await v.settle();
+    await v.settle(() => v.sessions.getActiveSessionId() != null);
     await v.type('fix the tests');
     await v.click(slashButton(v));
     assert.match(v.$('.slash-popup').textContent, /The agent sent no commands for this session, so there is nothing to pick here\./);

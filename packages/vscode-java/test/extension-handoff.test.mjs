@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 // Sprint 28h stage 21 (j): the extension itself, run against a stand-in for the editor's API (the compiled module is loaded with 'vscode' and
 // the language client replaced), so that what reaches the language server's launch and what is written to the log can be read.
 const require = createRequire(import.meta.url);
-const { handoffId, windowRegister } = require('../out/studio.js');
+import { handoffId, windowRegister } from '@jawata/studio-start';
+import { waitForStandIns } from './support/stand-in-done.mjs';
 const fakeStudio = fileURLToPath(new URL('./support/fake-studio.cjs', import.meta.url));
 const SECRET = 'KEY-ext-77be1-do-not-log';
 
@@ -56,6 +57,7 @@ function editor({ settings, folders, installed = [], warningAnswer, failStart = 
       workspaceFolders: folders.map(fsPath => ({ uri: { scheme: 'file', fsPath } })),
       registerTextDocumentContentProvider: () => ({ dispose() {} }),
       onDidChangeWorkspaceFolders: (listener) => { folderListeners.push(listener); return { dispose() {} }; },
+      createFileSystemWatcher: () => ({ onDidCreate() {}, onDidChange() {}, onDidDelete() {}, dispose() {} }),
     },
     extensions: { all: installed },
     env: { sessionId: 'window-session-1' },
@@ -116,7 +118,8 @@ function editor({ settings, folders, installed = [], warningAnswer, failStart = 
 
 function setup(steps, withHandoff = true) {
   const dir = mkdtempSync(join(tmpdir(), 'jawata-ext-'));
-  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+  // the stand-in studio is a detached child nothing awaits: it may still write its answer file when the test ends, so the folder is removed only once every stand-in started in it has finished its last step
+  cleanups.push(async () => { await waitForStandIns(dir); rmSync(dir, { recursive: true, force: true }); });
   const folder = realpathSync(dir);
   const studio = { command: process.execPath, args: [fakeStudio, '--config', JSON.stringify({ dir, steps })], ...(withHandoff ? { handoffDir: dir } : {}) };
   const launches = () => existsSync(join(dir, 'launches.jsonl')) ? readFileSync(join(dir, 'launches.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];

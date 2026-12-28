@@ -63,6 +63,27 @@ test('Record asks the host for the seconds and measure chosen, and shows the ran
   } finally { v.dispose(); }
 });
 
+// Proves: a three-method answer is shown as three rows in the engine's own order, highest samples first, each with its measure and share.
+test('a three-method answer is shown as three rows in descending order of samples', async () => {
+  const three = {
+    dimension: 'cpu', totalSamples: 60, totalMethods: 3,
+    rows: [
+      { symbol: 'com.example.Hot#spin', samples: 30, sharePercent: 50, location: where },
+      { symbol: 'com.example.Warm#work', samples: 20, sharePercent: 33 },
+      { symbol: 'java.lang.Thread#sleep', samples: 10, sharePercent: 17 },
+    ],
+  };
+  const v = await shown({ sample: async () => three, open() {} });
+  try {
+    await v.click(v.$('.profile-record'));
+    const rows = v.$$('.profile-row');
+    assert.equal(rows.length, 3);
+    assert.match(rows[0].textContent, /Hot#spin.*30 samples.*50%/);
+    assert.match(rows[1].textContent, /Warm#work.*20 samples.*33%/);
+    assert.match(rows[2].textContent, /Thread#sleep.*10 samples.*17%/);
+  } finally { v.dispose(); }
+});
+
 test('a method with a source is a button that opens it, and one without is plain text that says why', async () => {
   const opened = [];
   const v = await shown({ sample: async () => answer, open: l => opened.push(l) });

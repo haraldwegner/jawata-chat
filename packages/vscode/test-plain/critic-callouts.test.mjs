@@ -114,10 +114,10 @@ describe('the contribution of the extension', () => {
 
   it('(g) activate returns extendMarkdownIt in production as well as in test mode', () => {
     const src = fs.readFileSync(path.join(pkgRoot, 'src', 'extension.ts'), 'utf8');
-    const at = src.lastIndexOf('return testMode');
-    assert.ok(at >= 0, 'activate ends with the testMode return');
+    const at = src.lastIndexOf('return { ...apiFor(testMode');
+    assert.ok(at >= 0, 'activate ends with the return that spreads the test-mode API');
     const ret = src.slice(at, src.indexOf(';', at) + 1);
-    const count = (ret.match(/extendMarkdownIt/g) || []).length;
-    assert.ok(count >= 2, `extendMarkdownIt in both branches of the return, found ${count}: ${ret}`);
+    // extendMarkdownIt sits outside apiFor, so it is handed out whether or not the window runs in test mode
+    assert.match(ret, /\}\), extendMarkdownIt \};$/, `extendMarkdownIt outside the test-mode hand-out: ${ret}`);
   });
 });

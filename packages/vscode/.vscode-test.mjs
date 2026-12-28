@@ -5,6 +5,7 @@ import * as http from 'node:http';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { engineJarReading } from './.vscode-test-engine.mjs';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -25,7 +26,15 @@ const closedPort = await new Promise(resolve => {
 	const server = net.createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)); });
 });
 const node = process.env.npm_node_execpath || process.execPath;
-const engineJar = process.env.JAWATA_ENGINE_JAR || path.resolve(here, '../../../jawata-mcp/build/dist/target/dist/jawata.jar');
+// the engine's jar: its path and version are printed before the editor starts, and a missing jar is said as `not run: engine jar missing at <path>`
+const engineReading = engineJarReading({
+	env: process.env,
+	defaultPath: path.resolve(here, '../../../jawata-mcp/build/dist/target/dist/jawata.jar'),
+	exists: fs.existsSync,
+	listFolder: folder => fs.readdirSync(folder),
+});
+console.log(engineReading.line);
+const engineJar = engineReading.path;
 // each start window has a user folder of its own, so no setting another test left there (a studio, an agent) reaches it
 // It is emptied first: a window remembers its last conversation, and these start with none.
 const ownUser = name => {

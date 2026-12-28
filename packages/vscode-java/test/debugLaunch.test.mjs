@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-const { debugLaunchOf, debugConfigurationOf } = createRequire(import.meta.url)('../out/launch.js');
+const { debugLaunchOf, debugConfigurationOf, launchOf } = createRequire(import.meta.url)('../out/launch.js');
 
 const NO_FOLDER_WHY = 'jawata Java: open a folder so the engine can find the project to run, or give mainClass and classpath in the launch configuration.';
 
@@ -24,7 +24,9 @@ test('a setting the language server would refuse is refused for the debugger in 
   for (const setting of [undefined, { command: '  ', args: ['--lsp'] }, { command: 'java', args: ['--acp'] }]) {
     const launch = debugLaunchOf(setting);
     assert.equal(launch.ok, false);
-    assert.match(launch.why, /jawataJava\.server|--lsp/);
+    assert.equal(launch.why, launchOf(setting).why);
+    assert.equal(launch.noEngine, launchOf(setting).noEngine);
+    assert.match(launch.why, /jawata is not installed or not running|--lsp/);
   }
 });
 
@@ -47,6 +49,30 @@ test('a working folder the person gave is kept', () => {
   const answer = debugConfigurationOf({ cwd: '/x' }, '/w');
   assert.equal(answer.ok, true);
   assert.equal(answer.config.cwd, '/x');
+});
+
+test('a launch that names only mainClass gets the folder the window has open as its working folder, and keeps the mainClass', () => {
+  const answer = debugConfigurationOf({ mainClass: 'demo.a.Loop' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal(answer.config.cwd, '/work/p');
+  assert.equal(answer.config.mainClass, 'demo.a.Loop');
+});
+
+test('a launch that names only classpath gets the folder the window has open as its working folder, and keeps the classpath', () => {
+  const answer = debugConfigurationOf({ classpath: 'target/classes' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal(answer.config.cwd, '/work/p');
+  assert.equal(answer.config.classpath, 'target/classes');
+});
+
+test('a launch that names both mainClass and classpath gets no working folder', () => {
+  const answer = debugConfigurationOf({ mainClass: 'demo.a.Loop', classpath: 'target/classes' }, '/work/p');
+  assert.equal(answer.ok, true);
+  assert.equal('cwd' in answer.config, false);
+});
+
+test('a launch that names only mainClass with no folder open is told what to do, in words', () => {
+  assert.deepEqual(debugConfigurationOf({ mainClass: 'demo.a.Loop' }, undefined), { ok: false, why: NO_FOLDER_WHY });
 });
 
 test('with no folder open and nothing to find the project by, the person is told what to do, in words', () => {

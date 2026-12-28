@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { answerPage } = require('../out/profileHost.js');
@@ -62,4 +65,25 @@ test('opening a place from the page is posted to the editor and not waited for, 
   source.open(where);
   assert.deepEqual(posted, [{ type: 'open', location: where }]);
   assert.doesNotThrow(() => deliver({ type: 'sampled', id: 99, result: ranked }));
+});
+
+// Proves: no source file of the page path (profile-view's src, and the profile source, host and webview files of vscode-java) imports or
+// requires the host API `vscode`, so the page can be built and tested without the editor.
+test('the page path sources hold no import of the vscode host API', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const packages = join(here, '..', '..');
+  const walk = (dir) => readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? walk(path) : [path];
+  });
+  const files = [
+    ...walk(join(packages, 'profile-view', 'src')),
+    join(here, '..', 'src', 'profileSource.ts'),
+    join(here, '..', 'src', 'profileHost.ts'),
+    join(here, '..', 'src', 'webview', 'profile.ts'),
+  ];
+  const vscodeImport = /(?:\bfrom|\bimport|\brequire\s*\()\s*['"]vscode['"]/;
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), vscodeImport, `${file} imports the vscode host API`);
+  }
 });

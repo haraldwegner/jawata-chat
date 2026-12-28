@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "includeEntryExports": true,
-  "ignoreWorkspaces": ["packages/acp-contract"],
+  "ignoreWorkspaces": ["packages/acp-contract", "packages/studio-screens"],
   "ignore": ["scripts/**"],
   "paths": {
     "@jawata/chat-core": ["packages/chat-core/src/index.ts"],
@@ -10,11 +10,13 @@
   "workspaces": {
     "packages/vscode": {
       "entry": ["src/extension.ts!", "src/webview/main.ts!"],
-      "project": ["src/**/*.ts!", "!src/test/**", "!src/test-live/**", "!src/test-visual/**"]
+      "project": ["src/**/*.ts!", "!src/test/**", "!src/test-live/**", "!src/test-visual/**"],
+      "ignoreIssues": { "src/host/screensRecorder.ts": ["exports"], "src/host/screensStudioInstall.ts": ["exports"] }
     },
     "packages/vscode-java": {
       "entry": ["src/extension.ts!", "src/webview/profile.ts!"],
-      "project": ["src/**/*.ts!", "!src/test-live/**"]
+      "project": ["src/**/*.ts!", "!src/test-live/**"],
+      "ignoreIssues": { "src/createProject.ts": ["exports"] }
     },
     "packages/profile-view": {
       "project": ["src/**/*.{ts,tsx}!"]
@@ -29,6 +31,16 @@
     "packages/screens": {
       "entry": ["src/index.ts!"],
       "project": ["src/**/*.{ts,tsx}!"],
+      "includeEntryExports": false
+    },
+    "packages/screens-port": {
+      "entry": ["src/index.ts!"],
+      "project": ["src/**/*.ts!"],
+      "includeEntryExports": false
+    },
+    "packages/studio-start": {
+      "entry": ["src/index.ts!"],
+      "project": ["src/**/*.ts!"],
       "includeEntryExports": false
     },
     "packages/project-view": {

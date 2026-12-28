@@ -39,6 +39,8 @@ const extension = bundle({
     // a host module the plain tests compile alone names its sibling with the extension the compiled file has (`./realPlace.js`)
     resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } },
     externals: { vscode: 'commonjs vscode' },
+    // the host modules import each other as './x.js' so that their compiled form loads in the plain tests; webpack reads the TypeScript source behind that name
+    resolve: { extensions: ['.ts', '.js'], extensionAlias: { '.js': ['.ts', '.js'] } },
   },
 });
 
@@ -75,4 +77,33 @@ const projectPage = bundle({
   },
 });
 
-module.exports = [extension, page, projectPage];
+/**
+ * The screens page: the Svelte App from studio-screens, run in the webview and reached through the bridge. Built like the project page,
+ * with ts-loader for the TypeScript and svelte-loader for the .svelte files of the package.
+ */
+const screensPage = bundle({
+  entry: './src/webview/screens.ts',
+  file: 'screens-webview.js',
+  target: 'web',
+  test: /\.tsx?$/,
+  extensions: ['.ts', '.js', '.svelte'],
+  extra: {
+    module: {
+      rules: [
+        { test: /\.ts$/, exclude: /node_modules/, loader: 'ts-loader', options: { configFile: resolve(__dirname, 'tsconfig.webview.json') } },
+        { resourceQuery: /raw/, type: 'asset/source' },
+        { test: /\.m?js$/, resolve: { fullySpecified: false } },
+        { test: /\.svelte$/, loader: 'svelte-loader', options: { compilerOptions: { css: 'injected' }, emitCss: false } },
+      ],
+    },
+    resolve: {
+      extensions: ['.ts', '.js', '.svelte'],
+      extensionAlias: { '.js': ['.ts', '.js', '.svelte'] },
+      conditionNames: ['svelte', 'browser', 'import', 'module', 'default'],
+      mainFields: ['svelte', 'browser', 'module', 'main'],
+    },
+    optimization: { nodeEnv: 'production' },
+  },
+});
+
+module.exports = [extension, page, projectPage, screensPage];

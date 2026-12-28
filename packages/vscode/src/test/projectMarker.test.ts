@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { createMarkerWatch, folderHoldsMarker, handOnEveryProjectMarker, handOnEveryProjectMarkerOnce, lookAfterStudio, onEveryOutcome, watcherExcluded, windowName } from '../host/lookAfterStudio';
-import type { StudioOutcome, StudioStart } from '../studio';
+import type { StudioOutcome, StudioStart } from '@jawata/studio-start';
 
 // jawata-studio src-tauri/src/manager_service.rs PROJECT_MARKERS, rendered by editor_launch.rs project_marker_globs, at b9ddc146
 const STUDIO_MARKER_GLOBS = [

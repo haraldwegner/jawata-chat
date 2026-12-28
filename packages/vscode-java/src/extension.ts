@@ -3,10 +3,15 @@ import { LanguageClient, type LanguageClientOptions, type ServerOptions, Transpo
 
 import { debuggerOf, refactoringOf, testingOf } from './features';
 import { refactorMiddleware } from './refactorPrompt';
-import { cppLaunchOf, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
+import { cppLaunchOf, INSTALL_BUTTON, launchOf, rivalNotice, rivalRemovalOf, uninstallOrder, type InstalledExtension, type RivalRemoval, type ServerSetting } from './launch';
 import { profilePageOf } from './profilePanel';
 import { ProjectsView } from './projectsView';
-import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from './studio';
+import { MavenView } from './mavenView';
+import { createJavaProject } from './createProjectCommand';
+import { registerJavaCommands } from './javaCommandsHost';
+import { registerProjectCommands } from './projectCommandsHost';
+import { sendEngineSettingsOf, watchEngineSettings } from './engineSettingsHost';
+import { addressOf, editorFoldersOf, nodePorts, StudioStart, toldToThePerson, type EngineAnswer, type StudioOutcome, type StudioSetting } from '@jawata/studio-start';
 
 /** The editor's name for this extension's log and for the client the editor shows in its output list. */
 const NAME = 'jawata Java';
@@ -45,7 +50,9 @@ async function lookAfterStudio(log: vscode.OutputChannel, again = false): Promis
   const studio = studioStart = new StudioStart(nodePorts(
     (text, job) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: text, cancellable: false }, job)),
     undefined,
-    text => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); }));
+    text => { void vscode.window.showInformationMessage(`jawata Java: ${text}`); }),
+    undefined,
+    { studio: 'jawataJava.studio', address: 'jawataJava.server', who: 'jawata Java' });
   // the window is named so the studio keeps one list of folders per window, and a change asks again (audit 2026-11-20)
   const outcome = await studio.ensure(addressOf(config.get<ServerSetting>('server')), config.get<StudioSetting>('studio'), windowFolders(),
     { again, window: vscode.env.sessionId });
@@ -110,7 +117,13 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   const launch = launchOf(config.get<ServerSetting>('server'), studio.engine);
   if (!launch.ok) {
     log.appendLine(launch.why);
-    void vscode.window.showWarningMessage(launch.why);
+    if (launch.noEngine) {
+      void vscode.window.showWarningMessage(launch.why, INSTALL_BUTTON).then(answer => {
+        if (answer === INSTALL_BUTTON) { void vscode.commands.executeCommand('jawataChat.openWizard'); }
+      });
+    } else {
+      void vscode.window.showWarningMessage(launch.why);
+    }
     return;
   }
   const server: ServerOptions = {
@@ -129,6 +142,8 @@ async function start(context: vscode.ExtensionContext): Promise<void> {
   client = new LanguageClient('jawataJava', NAME, server, options);
   context.subscriptions.push({ dispose: () => { void client?.stop(); } });
   await client.start();
+  // the engine holds the editor's three settings only from this message, so it is sent after every start, restarts included
+  await sendEngineSettingsOf(client, log);
   log.appendLine('jawata Java language server connected.');
   await startCpp(context, log, studio.engine, config.get<ServerSetting>('server'));
   void projects?.refresh().catch(e => log.appendLine(`Java Projects: ${String(e)}`));
@@ -205,8 +220,21 @@ interface ExtensionApi {
 /** @public called by the editor */
 export async function activate(context: vscode.ExtensionContext): Promise<ExtensionApi> {
   projects = new ProjectsView(() => client);
+  const maven = new MavenView(
+    () => vscode.workspace.findFiles('**/pom.xml', '**/{node_modules,target}/**'),
+    uri => vscode.workspace.fs.readFile(uri).then(bytes => Buffer.from(bytes).toString('utf8')),
+  );
+  // a pom.xml that appears, changes or goes away updates the Maven view
+  const pomWatcher = vscode.workspace.createFileSystemWatcher('**/pom.xml');
+  pomWatcher.onDidCreate(() => maven.refresh());
+  pomWatcher.onDidChange(() => maven.refresh());
+  pomWatcher.onDidDelete(() => maven.refresh());
   context.subscriptions.push(
     vscode.window.registerTreeDataProvider('jawataJava.projects', projects),
+    vscode.window.registerTreeDataProvider('jawataJava.maven', maven),
+    pomWatcher,
+    vscode.commands.registerCommand('jawataJava.refreshMaven', () => maven.refresh()),
+    vscode.commands.registerCommand('jawataJava.createProject', () => createJavaProject()),
     vscode.commands.registerCommand('jawataJava.refreshProjects', () => projects?.refresh()),
     libraryContent(),
     debuggerOf(() => vscode.workspace.getConfiguration('jawataJava').get<ServerSetting>('server'), () => engine),
@@ -227,6 +255,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       void (windowFolders().length === 0 ? forgetWindow() : lookAfterStudio(log, true));
     }),
   );
+  await registerJavaCommands(context, () => client, async () => { await stop(); await start(context); }, channel ?? (channel = vscode.window.createOutputChannel(NAME)));
+      await registerProjectCommands(context, () => client, channel ?? (channel = vscode.window.createOutputChannel(NAME)));
+  context.subscriptions.push(watchEngineSettings(() => client, channel ?? (channel = vscode.window.createOutputChannel(NAME))));
   await start(context);
   return {
     request: (method, params) => (client ? client.sendRequest<unknown>(method, params) : Promise.reject(new Error('the jawata language server is not running'))),

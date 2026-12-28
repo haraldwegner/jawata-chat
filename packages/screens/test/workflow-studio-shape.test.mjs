@@ -88,3 +88,39 @@ test('a helper key decides when present: an empty string is a helper that starts
   assert.ok(boxes.includes('tracker'), boxes.join(' | '));
   root.remove();
 });
+
+async function unlockedBoxOf(name, rows) {
+  const root = document.createElement('div');
+  document.body.appendChild(root);
+  mountScreen(root, hostWith(rows), 'workflow');
+  await until(() => root.querySelector('.wf-box'), 'the chart');
+  const lock = [...root.querySelectorAll('button')].find(button => button.textContent === 'Locked');
+  assert.ok(lock, 'the Locked button is shown');
+  lock.click();
+  await until(() => root.querySelector('.wf-org-unlocked'), 'the unlocked chart');
+  const box = [...root.querySelectorAll('.wf-box')].find(one => one.querySelector('.wf-name').textContent === name);
+  assert.ok(box, `the seat ${name} is drawn`);
+  return { box, root };
+}
+
+test('an unlocked chart: a seat with noFile is not draggable', async () => {
+  const rows = [row('main', { role: 'lead' }), row('pm', { parent: 'main', role: 'lead', noFile: true })];
+  const { box, root } = await unlockedBoxOf('pm', rows);
+  assert.equal(box.getAttribute('draggable'), 'false');
+  root.remove();
+});
+
+test('an unlocked chart: the role button of a seat with noFile is disabled', async () => {
+  const rows = [row('main', { role: 'lead' }), row('pm', { parent: 'main', role: 'lead', noFile: true })];
+  const { box, root } = await unlockedBoxOf('pm', rows);
+  assert.equal(box.querySelector('.wf-role').disabled, true);
+  root.remove();
+});
+
+test('an unlocked chart: a seat without noFile is draggable and its role button is enabled', async () => {
+  const rows = [row('main', { role: 'lead' }), row('pm', { parent: 'main', role: 'lead', noFile: false })];
+  const { box, root } = await unlockedBoxOf('pm', rows);
+  assert.equal(box.getAttribute('draggable'), 'true');
+  assert.equal(box.querySelector('.wf-role').disabled, false);
+  root.remove();
+});

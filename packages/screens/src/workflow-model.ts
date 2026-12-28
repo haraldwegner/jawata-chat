@@ -26,7 +26,7 @@ export interface WorkflowRow {
    * with that text, null makes it a seat of the tree.
    */
   readonly noPlaceReason?: string | null;
-  /** Whether the seat's file is missing, as the studio's Workflow view sends it; not read by the chart. */
+  /** Whether the seat's file is missing, as the studio's Workflow view sends it: such a seat is not draggable and its role button is disabled, as in the studio. */
   readonly noFile?: boolean;
 }
 

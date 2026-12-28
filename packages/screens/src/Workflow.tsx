@@ -90,10 +90,10 @@ export function Workflow({ port, handle }: ScreenProps): ReactElement {
 
   const box = (row: WorkflowRow): ReactElement => (
     <div key={row.name} className={['wf-box', row.placed ? 'wf-changed' : '', over === row.name ? 'wf-over' : ''].join(' ').trim()}
-      draggable={unlocked} role="treeitem" aria-selected="false" title={boxTitle(row)}
+      draggable={unlocked && !row.noFile} role="treeitem" aria-selected="false" title={boxTitle(row)}
       onContextMenu={event => { openMenu(event, row); }} onDragStart={() => { setDragged(row.name); }} {...dropTarget(row.name)}>
       <span className="wf-name">{row.name}</span>
-      <button className="wf-role" type="button" disabled={!unlocked || busy} title={ROLE_HINT}
+      <button className="wf-role" type="button" disabled={!unlocked || row.noFile || busy} title={ROLE_HINT}
         onClick={() => { void place(row, { role: nextRole(row.role) }); }}>{row.role}</button>
       {hasKids(row.name, seats)
         ? <button className="wf-fold" type="button" title={FOLD_HINT}

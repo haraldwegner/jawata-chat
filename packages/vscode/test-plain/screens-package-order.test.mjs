@@ -9,32 +9,29 @@ const root = path.resolve(here, '../../..');
 const pkg = JSON.parse(readFileSync(path.resolve(here, '..', 'package.json'), 'utf8'));
 const scripts = pkg.scripts;
 
-const EXPECTED_PACKAGE =
-  'npm --prefix ../.. run build --workspace @jawata/studio-screens && node ../../scripts/check-screens-fresh.mjs built && webpack --mode production --devtool hidden-source-map && node ../../scripts/check-screens-fresh.mjs bundle';
+// The studio's page is taken from the jawata-studio commit studio.ref names, before webpack builds the bridge that loads it.
+// build-studio-page.sh refuses a studio checkout that is missing, at another commit or holds uncommitted changes, so the page
+// cannot be stale; the freshness check of the old Svelte copy (check-screens-fresh.mjs) is gone with the copy.
+const EXPECTED_PACKAGE = 'bash ../../scripts/build-studio-page.sh && webpack --mode production --devtool hidden-source-map';
 
-test('the package script equals the ordered build, built check, webpack, bundle check chain', () => {
+test('the package script equals the studio page step followed by webpack', () => {
   assert.equal(scripts.package, EXPECTED_PACKAGE);
 });
 
-test('in the package script the studio-screens build comes before the built check, which comes before webpack, which comes before the bundle check', () => {
+test('in the package script the studio page step comes before webpack', () => {
   const s = scripts.package;
-  const build = s.indexOf('run build --workspace @jawata/studio-screens');
-  const built = s.indexOf('check-screens-fresh.mjs built');
+  const page = s.indexOf('build-studio-page.sh');
   const webpack = s.indexOf('webpack --mode production');
-  const bundle = s.indexOf('check-screens-fresh.mjs bundle');
-  assert.ok(build >= 0, 'studio-screens build step found');
-  assert.ok(built >= 0, 'built check found');
+  assert.ok(page >= 0, 'studio page step found');
   assert.ok(webpack >= 0, 'webpack step found');
-  assert.ok(bundle >= 0, 'bundle check found');
-  assert.ok(build < built, 'build before built check');
-  assert.ok(built < webpack, 'built check before webpack');
-  assert.ok(webpack < bundle, 'webpack before bundle check');
+  assert.ok(page < webpack, 'studio page before webpack');
 });
 
 test('the vscode:prepublish script equals npm run package', () => {
   assert.equal(scripts['vscode:prepublish'], 'npm run package');
 });
 
-test('the file scripts/check-screens-fresh.mjs exists under the repository root', () => {
-  assert.ok(existsSync(path.join(root, 'scripts', 'check-screens-fresh.mjs')));
+test('scripts/build-studio-page.sh exists and scripts/check-screens-fresh.mjs is gone', () => {
+  assert.ok(existsSync(path.join(root, 'scripts', 'build-studio-page.sh')));
+  assert.equal(existsSync(path.join(root, 'scripts', 'check-screens-fresh.mjs')), false);
 });

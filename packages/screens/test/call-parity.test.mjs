@@ -1,11 +1,13 @@
 // Call parity: the React copy of each screen makes every port call its Svelte copy makes (the Svelte set is a subset of the React set).
-// A call only the React copy makes is allowed. The Svelte files are read as text; nothing is imported from studio-screens.
+// A call only the React copy makes is allowed. The Svelte files are the studio's own, read as text at the jawata-studio commit
+// studio.ref names (scripts/studio-checkout.mjs: JAWATA_STUDIO, or jawata-studio beside this repository); nothing is imported.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PORT_CALLS } from '../dist/index.js';
+import { studioFileAtRef } from '../../../scripts/studio-checkout.mjs';
 
-const studio = (file) => readFileSync(new URL(`../../studio-screens/src/lib/components/${file}`, import.meta.url), 'utf8');
+const studio = (file) => studioFileAtRef(`src/lib/components/${file}`);
 const react = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
 /** The value names a Svelte file imports from its port module, type-only names left out, restricted to the port's calls. */

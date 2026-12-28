@@ -699,7 +699,7 @@
     "test:live:controls": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-controls.mjs",
     "test:live:rows": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.live-rows.mjs",
     "test:visual": "npm run compile-tests && npm run compile && vscode-test --config .vscode-test.visual.mjs",
-    "package": "npm --prefix ../.. run build --workspace @jawata/studio-screens && node ../../scripts/check-screens-fresh.mjs built && webpack --mode production --devtool hidden-source-map && node ../../scripts/check-screens-fresh.mjs bundle",
+    "package": "bash ../../scripts/build-studio-page.sh && webpack --mode production --devtool hidden-source-map",
     "vscode:prepublish": "npm run package"
   },
   "dependencies": {
@@ -710,7 +710,6 @@
     "@jawata/project-view": "*",
     "@jawata/screens": "*",
     "@jawata/screens-port": "*",
-    "@jawata/studio-screens": "*",
     "@jawata/studio-start": "*"
   },
   "devDependencies": {
@@ -728,8 +727,6 @@
     "markdown-it": "^14.3.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "svelte": "5.55.4",
-    "svelte-loader": "3.2.4",
     "ts-loader": "^9.5.0",
     "typescript": "^7.0.2",
     "typescript-eslint": "^8.0.0",

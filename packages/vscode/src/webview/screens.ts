@@ -1,14 +1,14 @@
-import { mount } from 'svelte';
-import { App, StartupProblem, setHost } from '@jawata/studio-screens';
 import { startScreens } from './screensStart';
 import { mountScreen } from '@jawata/screens';
 import { PORT_CALLS } from '@jawata/screens-port';
 import type { Json, ScreensPort } from '@jawata/screens-port';
 
 /**
- * The screens page in a VS Code webview: the Svelte App from `@jawata/studio-screens`, talking to the extension through the webview's message passing.
- * Built as its own bundle (dist/screens-webview.js). This is the only place that knows it is a VS Code webview.
- * Four tabs (memory, field as Reporting, seats, workflow) are drawn by the React copy from `@jawata/screens`; dashboard, settings and help stay Svelte.
+ * The screens page in a VS Code webview: the studio's own built page of its screens (dist/studio-page, from the jawata-studio commit
+ * studio.ref names; jawata-chat holds no Svelte), talking to the extension through the webview's message passing. Built as its own
+ * bundle (dist/screens-webview.js). This is the only place that knows it is a VS Code webview: it puts the host on the page as
+ * window.jawataScreensHost and then loads the studio's page script, whose address the root carries as data-page.
+ * Five tabs (memory, field as Reporting, seats, workflow, comments) are drawn by the React copy from `@jawata/screens`; the others are the studio's.
  *
  * Messages out (page to extension): { type: 'call', id, name, args }, { type: 'subscribe', id, event },
  * { type: 'unsubscribe', event }, { type: 'openFolders', id, options }.
@@ -22,6 +22,8 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 const api = acquireVsCodeApi();
 const root = document.getElementById('root');
 if (!root) { throw new Error('the page has no root element'); }
+// the nonce this script was allowed to run by; the studio's page script is added with the same one
+const nonce = (document.currentScript as HTMLScriptElement | null)?.nonce ?? '';
 
 type Settle = { resolve(value: unknown): void; reject(error: Error): void };
 const pending = new Map<number, Settle>();
@@ -82,7 +84,6 @@ window.addEventListener('message', event => {
   }
 });
 
-setHost(host as unknown as Parameters<typeof setHost>[0]);
 root.classList.add('vscode-screens');
 // one action per tab the React copy draws: it mounts that screen in the node the App gives, and unmounts it when the tab closes
 const screenAction = (name: string) => (node: HTMLElement) => {
@@ -96,13 +97,22 @@ const hostScreens = {
   workflow: screenAction('workflow'),
   comments: screenAction('comments'),
 };
+/** Puts the host on the page and adds the studio's page script, which mounts the App, or the startup problem when one is given. */
+function loadStudioPage(problem: string | null): void {
+  const page = root?.dataset.page;
+  if (!page) { throw new Error('the page root names no studio page script (data-page)'); }
+  (window as unknown as { jawataScreensHost: unknown }).jawataScreensHost = { host, hostScreens, title: 'jawata-ide', showStudioLine: false, problem };
+  const script = document.createElement('script');
+  script.nonce = nonce;
+  script.src = page;
+  document.body.appendChild(script);
+}
 // the page may be asked for the wizard screen alone (its root carries data-screen="wizard"); otherwise it asks the startup problem first:
-// the problem text mounts the StartupProblem screen, and no problem mounts the whole App as before
-const mountApp = () => mount(App, { target: root, props: { hostScreens, title: 'jawata-ide' } });
+// the problem text loads the studio's page with the problem, and no problem loads it to draw the whole App
 void startScreens({
   wizard: root.dataset.screen === 'wizard',
   askProblem: () => host.port.startupProblem(),
-  mountProblem: (problem) => { mount(StartupProblem, { target: root, props: { problem } }); },
+  mountProblem: (problem) => { loadStudioPage(problem); },
   mountWizard: () => { mountScreen(root, host.port, 'wizard'); },
-  mountApp,
+  mountApp: () => { loadStudioPage(null); },
 });

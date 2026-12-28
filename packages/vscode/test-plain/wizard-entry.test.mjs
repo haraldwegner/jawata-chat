@@ -77,12 +77,12 @@ test('menus.commandPalette holds jawataChat.openWizard, and every menu entry nam
 });
 
 test('screensPageHtml without a screen keeps the root exactly as before, and with screen wizard the root carries data-screen', () => {
-  const base = { scriptUri: 'x.js', cspSource: 'c', nonce: 'n', theme: 'dark' };
+  const base = { scriptUri: 'x.js', pageScriptUri: 'p.js', pageStyleUri: 'p.css', cspSource: 'c', nonce: 'n', theme: 'dark' };
   const plain = screensPageHtml(base);
-  assert.ok(plain.includes('<div id="root"></div>'), 'the plain page has the root <div id="root"></div>');
+  assert.ok(plain.includes('<div id="root" data-page="p.js"></div>'), 'the plain page has the root <div id="root" data-page="p.js"></div>');
   assert.ok(!plain.includes('data-screen'), 'the plain page has no data-screen attribute');
   const wizard = screensPageHtml({ ...base, screen: 'wizard' });
-  assert.ok(wizard.includes('<div id="root" data-screen="wizard"></div>'), 'the wizard page has the root <div id="root" data-screen="wizard"></div>');
+  assert.ok(wizard.includes('<div id="root" data-page="p.js" data-screen="wizard"></div>'), 'the wizard page has the root <div id="root" data-page="p.js" data-screen="wizard"></div>');
 });
 
 test('ScreensViewProvider passes its screen to screensPageHtml and its constructor takes the screen as an optional third parameter', () => {
@@ -90,11 +90,11 @@ test('ScreensViewProvider passes its screen to screensPageHtml and its construct
   assert.match(providerTs, /screensPageHtml\(\{[^}]*\bscreen\b/, 'resolveWebviewView passes screen to screensPageHtml');
 });
 
-test('the webview script gives the wizard flag of its root to the startup choice, which mounts the wizard before it asks for a problem or mounts the Svelte App', () => {
+test('the webview script gives the wizard flag of its root to the startup choice, which mounts the wizard before it asks for a problem or loads the studio page', () => {
   const at = webviewScreens.indexOf("dataset.screen === 'wizard'");
-  const app = webviewScreens.indexOf('mount(App');
+  const app = webviewScreens.indexOf('loadStudioPage(null)');
   assert.ok(at >= 0, "the script tests root.dataset.screen === 'wizard'");
-  assert.ok(app >= 0, 'the script still mounts App');
+  assert.ok(app >= 0, 'the script still loads the studio page for the App');
   // the order is no longer the order of the text: screens.ts defines mountApp first and gives the wizard flag to startScreens, which mounts the wizard before it asks the startup problem or mounts the App (screensStart.ts, tested by screens-startup.test.mjs)
   assert.match(webviewScreens, /startScreens\(\{\s*wizard: root\.dataset\.screen === 'wizard'/, 'the wizard flag of the root is the first thing the startup choice is given');
   assert.ok(webviewScreens.includes("mountScreen(root, host.port, 'wizard')"), "the wizard is mounted by mountScreen(root, host.port, 'wizard')");

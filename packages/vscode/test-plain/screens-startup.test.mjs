@@ -1,6 +1,6 @@
 // The startup choice of the screens page (src/webview/screensStart.ts) on its own: no webview, no vscode host. The file is compiled alone
 // with the package's TypeScript compiler into a fresh folder and imported with stand-in functions. The page file (screens.ts) is checked
-// as text: it imports StartupProblem, asks the startup problem before it mounts, and keeps one mount of App.
+// as text: it asks the startup problem before it mounts, and both the problem and the App are drawn by the studio's page, loaded once.
 import { before, after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -90,15 +90,16 @@ describe('startScreens', () => {
 describe('screens page wiring (screens.ts as text)', () => {
   const page = fs.readFileSync(path.join(pkgRoot, 'src', 'webview', 'screens.ts'), 'utf8');
 
-  it('(6) the page imports StartupProblem from @jawata/studio-screens, asks host.port.startupProblem(), and calls startScreens(', () => {
-    assert.match(page, /import\s*\{[^}]*\bStartupProblem\b[^}]*\}\s*from\s*'@jawata\/studio-screens'/);
+  it('(6) the page imports no Svelte screen, asks host.port.startupProblem(), and calls startScreens(', () => {
+    assert.equal(/@jawata\/studio-screens|\.svelte['"]/.test(page), false, 'screens.ts imports no Svelte screen');
     assert.ok(page.includes('startScreens('), 'startScreens( is called');
     assert.ok(page.includes('host.port.startupProblem()'), 'the problem is asked through host.port.startupProblem()');
   });
 
-  it('(6) the one mount of App is on the line of mountApp, not at the top level', () => {
-    const lines = page.split('\n').filter((line) => line.includes('mount(App,'));
-    assert.equal(lines.length, 1, `mount(App, appears ${lines.length} times`);
-    assert.ok(lines[0].includes('mountApp'), lines[0]);
+  it('(6) the problem and the App both load the studio page: mountProblem passes the problem text, mountApp passes null', () => {
+    assert.ok(/mountProblem:\s*\(problem\)\s*=>\s*\{\s*loadStudioPage\(problem\);?\s*\}/.test(page), 'mountProblem loads the studio page with the problem');
+    assert.ok(/mountApp:\s*\(\)\s*=>\s*\{\s*loadStudioPage\(null\);?\s*\}/.test(page), 'mountApp loads the studio page with no problem');
+    const calls = page.split('\n').filter((line) => line.includes('loadStudioPage(') && !line.includes('function loadStudioPage'));
+    assert.equal(calls.length, 2, `loadStudioPage( is called on ${calls.length} lines`);
   });
 });

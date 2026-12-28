@@ -4,6 +4,7 @@ import { PORT_CALLS, PORT_EVENTS } from '@jawata/screens-port';
 import { createScreensAdapter, type ScreensOwners } from '../host/screensAdapter';
 import { createScreensBridge, type PageToScreensBridge } from '../host/screensBridge';
 import { screensPageHtml } from './screensPage';
+import { missingStudioPage } from './studioPage';
 import { themeCss } from './theme';
 import { postToPage } from './ViewPort';
 
@@ -32,8 +33,15 @@ export class ScreensViewProvider implements vscode.WebviewViewProvider {
     const webview = webviewView.webview;
     const dist = vscode.Uri.joinPath(this.extensionUri, 'dist');
     webview.options = { enableScripts: true, localResourceRoots: [dist] };
+    const missing = missingStudioPage(dist.fsPath);
+    if (missing !== null) {
+      webview.html = `<!DOCTYPE html><html lang="en"><body><p>${missing}</p></body></html>`;
+      return;
+    }
     webview.html = screensPageHtml({
       scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'screens-webview.js')).toString(),
+      pageScriptUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'studio-page', 'screens-page.js')).toString(),
+      pageStyleUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'studio-page', 'screens-page.css')).toString(),
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64url'),
       theme: themeCss(),

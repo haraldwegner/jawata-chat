@@ -78,29 +78,28 @@ const projectPage = bundle({
 });
 
 /**
- * The screens page: the Svelte App from studio-screens, run in the webview and reached through the bridge. Built like the project page,
- * with ts-loader for the TypeScript and svelte-loader for the .svelte files of the package.
+ * The screens bridge, run in the webview: it gives the studio's built page (dist/studio-page) its host and draws the React tabs. Built
+ * like the project page, with ts-loader for the TypeScript.
  */
 const screensPage = bundle({
   entry: './src/webview/screens.ts',
   file: 'screens-webview.js',
   target: 'web',
   test: /\.tsx?$/,
-  extensions: ['.ts', '.js', '.svelte'],
+  extensions: ['.ts', '.js'],
   extra: {
     module: {
       rules: [
         { test: /\.ts$/, exclude: /node_modules/, loader: 'ts-loader', options: { configFile: resolve(__dirname, 'tsconfig.webview.json') } },
         { resourceQuery: /raw/, type: 'asset/source' },
         { test: /\.m?js$/, resolve: { fullySpecified: false } },
-        { test: /\.svelte$/, loader: 'svelte-loader', options: { compilerOptions: { css: 'injected' }, emitCss: false } },
       ],
     },
     resolve: {
-      extensions: ['.ts', '.js', '.svelte'],
-      extensionAlias: { '.js': ['.ts', '.js', '.svelte'] },
-      conditionNames: ['svelte', 'browser', 'import', 'module', 'default'],
-      mainFields: ['svelte', 'browser', 'module', 'main'],
+      extensions: ['.ts', '.js'],
+      extensionAlias: { '.js': ['.ts', '.js'] },
+      conditionNames: ['browser', 'import', 'module', 'default'],
+      mainFields: ['browser', 'module', 'main'],
     },
     optimization: { nodeEnv: 'production' },
   },

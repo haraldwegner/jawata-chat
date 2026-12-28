@@ -1,5 +1,6 @@
-// The Screens page: its heading says jawata-ide in the VS Code webview (the App keeps jawata-studio as its default), and its tab buttons take
-// the editor's colours in the page's own style, so they are right on the first paint, before the palette poll.
+// The Screens page: its heading says jawata-ide in the VS Code webview (the studio's App keeps jawata-studio as its default; the studio
+// tests that default in src/lib/hostData.test.mjs), and its tab buttons take the editor's colours in the page's own style, so they are
+// right on the first paint, before the palette poll.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +15,6 @@ const repoRoot = path.resolve(here, '..', '..', '..');
 const require = createRequire(import.meta.url);
 const tsc = require.resolve('typescript/bin/tsc', { paths: [repoRoot] });
 const SOURCES = [path.join(repoRoot, 'packages', 'vscode', 'src', 'ui', 'screensPage.ts')];
-const APP = path.join(repoRoot, 'packages', 'studio-screens', 'src', 'App.svelte');
 const SCREENS = path.join(repoRoot, 'packages', 'vscode', 'src', 'webview', 'screens.ts');
 
 let outDir;
@@ -36,7 +36,7 @@ after(() => {
   fs.rmSync(outDir, { recursive: true, force: true });
 });
 
-const PAGE = { scriptUri: 'https://x.test/screens.js', cspSource: 'https://csp.test', nonce: 'NONCE42', theme: 'body { color: red; }' };
+const PAGE = { scriptUri: 'https://x.test/screens.js', pageScriptUri: 'https://x.test/screens-page.js', pageStyleUri: 'https://x.test/screens-page.css', cspSource: 'https://csp.test', nonce: 'NONCE42', theme: 'body { color: red; }' };
 
 function styleOf(html) {
   return /<style[^>]*>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
@@ -53,19 +53,10 @@ function rulesOf(style) {
   return out;
 }
 
-test('(1) App.svelte takes its heading from a title prop with the default jawata-studio, used in the h1 and the title; the literal h1 is gone', () => {
-  const text = fs.readFileSync(APP, 'utf8');
-  assert.match(text, /export let title\s*=\s*'jawata-studio'/, 'App.svelte has a title prop with the default jawata-studio');
-  assert.ok(text.includes('<h1>{title}</h1>'), 'the h1 shows the title prop');
-  assert.ok(text.includes('<title>{title}</title>'), 'the document title is the title prop');
-  assert.equal(text.includes('<h1>jawata-studio</h1>'), false, 'the literal h1 is still there');
-});
-
-test("(2) screens.ts passes title: 'jawata-ide' in the props of its mount of App", () => {
+test("(2) screens.ts passes title: 'jawata-ide' in the host data it puts on the page for the studio's App", () => {
   const text = fs.readFileSync(SCREENS, 'utf8');
-  const mountAt = text.indexOf('mount(App');
-  assert.ok(mountAt >= 0, 'screens.ts mounts App');
-  assert.match(text.slice(mountAt), /props:\s*\{[^}]*title:\s*'jawata-ide'[^}]*\}/, "the props of the mount hold title: 'jawata-ide'");
+  const line = text.split('\n').find((l) => l.includes('jawataScreensHost =')) ?? '';
+  assert.match(line, /\{[^}]*title:\s*'jawata-ide'[^}]*\}/, "window.jawataScreensHost holds title: 'jawata-ide'");
 });
 
 test('(3) the page style has a button.tab rule with a --vscode- colour, after the editor theme text', () => {
@@ -80,11 +71,4 @@ test('(3) the page style has a button.tab rule with a --vscode- colour, after th
 test('(4) the page html still carries the editor theme css it was given', () => {
   const style = styleOf(page.screensPageHtml(PAGE));
   assert.ok(style.includes(PAGE.theme), 'the theme css is in the style');
-});
-
-test('(5) the built App component the webview types come from declares the title prop, so the compile of screens.ts knows title', () => {
-  const built = path.join(repoRoot, 'packages', 'studio-screens', 'dist', 'src', 'App.svelte');
-  assert.ok(fs.existsSync(built), 'the built App.svelte exists');
-  const text = fs.readFileSync(built, 'utf8');
-  assert.match(text, /export let title\s*=\s*'jawata-studio'/, 'the built App.svelte declares the title prop; if this fails, rebuild studio-screens with the row package-build-cores (npm run build --workspace packages/studio-screens)');
 });

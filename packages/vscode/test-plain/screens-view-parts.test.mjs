@@ -73,11 +73,13 @@ after(() => {
   fs.rmSync(outDir, { recursive: true, force: true });
 });
 
-const PAGE = { scriptUri: 'https://x.test/screens.js', cspSource: 'https://csp.test', nonce: 'NONCE42', theme: 'body { color: red; }' };
+const PAGE = { scriptUri: 'https://x.test/screens.js', pageScriptUri: 'https://x.test/screens-page.js', pageStyleUri: 'https://x.test/screens-page.css', cspSource: 'https://csp.test', nonce: 'NONCE42', theme: 'body { color: red; }' };
 
-test('(1) the page html has the root, one nonce script, the CSP, the title and the theme', () => {
+test('(1) the page html has the root naming the studio page, one nonce script, the studio style sheet, the CSP, the title and the theme', () => {
   const html = page.screensPageHtml(PAGE);
-  assert.ok(html.includes('<div id="root">'), 'the page holds the root div');
+  assert.ok(html.includes('<div id="root" data-page="https://x.test/screens-page.js">'), 'the page holds the root div naming the studio page script');
+  assert.ok(html.includes('<link rel="stylesheet" href="https://x.test/screens-page.css">'), 'the page links the studio page style sheet');
+  assert.ok(html.indexOf('<link rel="stylesheet"') < html.indexOf('<style>'), 'the studio style sheet comes before the editor theme, so the theme wins');
   assert.equal(html.split('<script').length - 1, 1, 'the page holds exactly one script tag');
   assert.ok(html.includes('<script nonce="NONCE42" src="https://x.test/screens.js">'), 'the one script carries the nonce and the script uri');
   const scriptSrc = /script-src ([^;"]*)/.exec(html);

@@ -225,6 +225,22 @@ test('a change the engine refuses shows the engine\'s words', async () => {
   await until(() => root.textContent.includes('architect: no seat named'), 'the refusal');
 });
 
+test('a brain that answered its test but the engine refuses is not shown as chosen: the saved one is back, with the engine\'s sentence (studio 9c89854)', async () => {
+  const root = document.createElement('div');
+  document.body.appendChild(root);
+  const host = fakeHost({ refuse: 'codex is not allowed for the cataloguer' });
+  mountScreen(root, host, 'seats');
+  await until(() => rowOf(root, 'cataloguer')?.querySelector('select'), 'the brain list');
+  const select = rowOf(root, 'cataloguer').querySelector('select');
+  assert.equal(select.value, 'claude-code|', 'the saved choice before');
+  select.value = 'codex|';
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await until(() => root.textContent.includes('cataloguer: codex is not allowed for the cataloguer'), 'the engine\'s sentence');
+  assert.ok(host.asked.some(one => one.startsWith('change:cataloguer')), 'the choice was sent after its test answered');
+  await until(() => rowOf(root, 'cataloguer').querySelector('select').value === 'claude-code|', 'the saved choice shown again');
+  root.remove();
+});
+
 const place = (name, parent, extra = {}) => ({ name, command: null, parent, role: 'worker', escalatesTo: null, placed: false, helper: null, ...extra });
 const tree = [place('main', null, { role: 'lead' }), place('pm', 'main', { role: 'lead' }), place('developer', 'pm'), place('architect', 'main', { command: 'refactor' }),
   place('report', null, { command: 'report', helper: 'Starts when you type /report.' })];

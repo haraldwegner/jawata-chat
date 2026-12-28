@@ -80,6 +80,10 @@ export interface ScreensPort {
   stopAllRuntimes(): Promise<Json>;
   /** Stops and starts again every service. */
   reloadAllRuntimes(): Promise<Json>;
+  /** Starts the named workspaces, or joins the one start already running for them. */
+  startWorkspaces(workspaceNames: string[]): Promise<Json>;
+  /** Whether a fleet start runs now, for the page's busy state and its Start buttons. */
+  fleetStartRunning(): Promise<Json>;
   /** Deletes every project. */
   deleteAllProjects(): Promise<Json>;
   /** Lists the projects a workspace file names. */
@@ -196,6 +200,8 @@ export const PORT_CALLS: { readonly [K in keyof Required<ScreensPort>]: { readon
   startAllRuntimes: { kind: 'promise', owner: 'manager' },
   stopAllRuntimes: { kind: 'promise', owner: 'manager' },
   reloadAllRuntimes: { kind: 'promise', owner: 'manager' },
+  startWorkspaces: { kind: 'promise', owner: 'manager' },
+  fleetStartRunning: { kind: 'promise', owner: 'manager' },
   deleteAllProjects: { kind: 'promise', owner: 'manager' },
   discoverWorkspaceProjects: { kind: 'promise', owner: 'manager' },
   scanFolderForProjects: { kind: 'promise', owner: 'manager' },

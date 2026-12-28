@@ -76,7 +76,7 @@ const ownedCalls = Object.keys(PORT_CALLS).filter((name) => PORT_CALLS[name].own
 
 describe('(1) drift: SCREENS_ARG_KEYS holds the engine and manager calls with the parameter names of the port', () => {
   it('has exactly the calls of PORT_CALLS owned by engine or manager, each with the parameter names its method line writes', () => {
-    assert.equal(ownedCalls.length, 57);
+    assert.equal(ownedCalls.length, 59);
     assert.deepEqual(Object.keys(keys.SCREENS_ARG_KEYS).sort(), [...ownedCalls].sort());
     const source = fs.readFileSync(portSource, 'utf8');
     const lines = source.split('\n');

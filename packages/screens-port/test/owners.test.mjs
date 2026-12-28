@@ -8,7 +8,7 @@ const rows = Object.entries(port.PORT_CALLS);
 
 // The owner of every row of PORT_CALLS: the 57 calls of tauri.ts plus conversationBrains, openDialog, saveDialog, version and theme.
 const OWNER_TABLE = {
-  // manager (44)
+  // manager (46)
   getDashboard: 'manager', addProject: 'manager', setProjectWorkspace: 'manager', renameWorkspace: 'manager',
   setWorkspaceMaxHeap: 'manager', setWorkspacePlansFolder: 'manager', setWorkspaceDebuggable: 'manager',
   deleteWorkspace: 'manager', renameProject: 'manager', deleteProject: 'manager', startAllRuntimes: 'manager',
@@ -22,6 +22,7 @@ const OWNER_TABLE = {
   workflowView: 'manager', editorUpdatePrompts: 'manager', answerEditorUpdate: 'manager',
   resolutionStatus: 'manager', engineVersions: 'manager',
   javaStatus: 'manager', licenseStatus: 'manager', languageVerticals: 'manager', clangdCheck: 'manager',
+  startWorkspaces: 'manager', fleetStartRunning: 'manager',
   // engine (13)
   knowledgeStatus: 'engine', experienceVerb: 'engine', fieldStatus: 'engine',
   fieldSetSilence: 'engine', brainProbe: 'engine', conversationModels: 'engine', seatsView: 'engine',
@@ -74,13 +75,13 @@ test('theme is the only PORT_CALLS row of kind at-once', () => {
   assert.deepEqual(atOnce, ['theme']);
 });
 
-test('PORT_CALLS has exactly 71 rows', () => {
-  assert.equal(rows.length, 71);
+test('PORT_CALLS has exactly 73 rows', () => {
+  assert.equal(rows.length, 73);
 });
 
-test('the rows per owner are manager 44, engine 13, host 14', () => {
+test('the rows per owner are manager 46, engine 13, host 14', () => {
   const count = (owner) => rows.filter(([, row]) => row.owner === owner).length;
-  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 44, engine: 13, host: 14 });
+  assert.deepEqual({ manager: count('manager'), engine: count('engine'), host: count('host') }, { manager: 46, engine: 13, host: 14 });
 });
 
 test('the whole map of name to owner equals the table', () => {

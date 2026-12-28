@@ -38,6 +38,8 @@ export const SCREENS_ARG_KEYS: Readonly<Record<string, readonly string[]>> = {
   startAllRuntimes: [],
   stopAllRuntimes: [],
   reloadAllRuntimes: [],
+  startWorkspaces: ['workspaceNames'],
+  fleetStartRunning: [],
   deleteAllProjects: [],
   discoverWorkspaceProjects: ['workspaceFile'],
   scanFolderForProjects: ['folder'],

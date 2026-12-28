@@ -64,7 +64,16 @@ export function ProfileView({ source }: { source: ProfileSource }) {
                   <td>
                     {row.location
                       ? <button type="button" className="profile-open" title="Open this method's source" onClick={() => source.open(row.location!)}>{row.symbol}</button>
-                      : <span className="profile-nosource" title="This method has no source in the workspace">{row.symbol}</span>}
+                      : row.ambiguous === true && row.locations && row.locations.length > 0
+                        ? <>
+                          {row.symbol}
+                          {row.locations.map((where, i) => (
+                            <button key={i} type="button" className="profile-open" title={row.note ?? "Open this overload's source"} onClick={() => source.open(where)}>
+                              {`${where.uri.split('/').pop() ?? where.uri}:${where.range.start.line + 1}`}
+                            </button>
+                          ))}
+                        </>
+                        : <span className="profile-nosource" title="This method has no source in the workspace">{row.symbol}</span>}
                   </td>
                   <td>{measureOf(row)}</td>
                   <td><span className="profile-bar" style={{ width: `${Math.round(row.sharePercent ?? 0)}%` }} />{row.sharePercent !== undefined ? `${Math.round(row.sharePercent)}%` : ''}</td>

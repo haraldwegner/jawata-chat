@@ -120,3 +120,53 @@ test('elapsed time is shown in milliseconds, and an empty recording says so inst
     assert.equal(none.$$('table').length, 0);
   } finally { none.dispose(); }
 });
+
+const whereSecond = { uri: 'file:///w/Target', range: { start: { line: 88, character: 4 }, end: { line: 88, character: 12 } } };
+const overloaded = {
+  dimension: 'cpu', totalSamples: 40, totalMethods: 1,
+  rows: [
+    { symbol: 'com.example.debug.DebugTarget#process', samples: 40, sharePercent: 100, ambiguous: true, locations: [where, whereSecond], note: 'ambiguous: 2 overloads of process, and the row names no parameter types' },
+  ],
+};
+
+test('a row with ambiguous and two locations and no location shows both locations', async () => {
+  const v = await shown({ sample: async () => overloaded, open() {} });
+  try {
+    await v.click(v.$('.profile-record'));
+    const buttons = v.$$('.profile-open');
+    assert.equal(buttons.length, 2);
+    assert.equal(v.$$('.profile-nosource').length, 0);
+    assert.match(buttons[0].textContent, /Target/);
+    assert.match(buttons[0].textContent, /64/);
+    assert.match(buttons[1].textContent, /Target/);
+    assert.match(buttons[1].textContent, /89/);
+  } finally { v.dispose(); }
+});
+
+test('choosing one of the overloads sends the open for that location', async () => {
+  const opened = [];
+  const v = await shown({ sample: async () => overloaded, open: l => opened.push(l) });
+  try {
+    await v.click(v.$('.profile-record'));
+    await v.click(v.$$('.profile-open')[1]);
+    assert.deepEqual(opened, [whereSecond]);
+    await v.click(v.$$('.profile-open')[0]);
+    assert.deepEqual(opened, [whereSecond, where]);
+  } finally { v.dispose(); }
+});
+
+test('a row with one location behaves as before: one open button, and a click hands the host its own location', async () => {
+  const single = {
+    dimension: 'cpu', totalSamples: 30, totalMethods: 1,
+    rows: [{ symbol: 'com.example.debug.DebugTarget#computeSignal', samples: 30, sharePercent: 100, location: where }],
+  };
+  const opened = [];
+  const v = await shown({ sample: async () => single, open: l => opened.push(l) });
+  try {
+    await v.click(v.$('.profile-record'));
+    assert.equal(v.$$('.profile-open').length, 1);
+    assert.equal(v.$$('.profile-nosource').length, 0);
+    await v.click(v.$('.profile-open'));
+    assert.deepEqual(opened, [where]);
+  } finally { v.dispose(); }
+});

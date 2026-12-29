@@ -64,6 +64,13 @@ function ports(pace = 15, overrides = {}) {
   const made = {
     said: [], status: [], slept: 0,
     probe: real.probe, start: real.start, readFile: real.readFile,
+    // 2026-12-29: the studio's ports have a refused member (studio.ts:74, called at :487); this stand-in had none, so the
+    // call threw and the handoff reported start-failed. No commit that added it is named: git log -S on studio.ts found none.
+    // Answers false: the service refused no key, the same as a service of the window's own workspace, with no network.
+    // 2026-12-29: the studio's ports have a refused member (studio.ts:74, called at :487); this stand-in had none, so the
+    // call threw and the handoff reported start-failed. No commit that added it is named: git log -S on studio.ts found none.
+    // Answers false: the service refused no key, the same as a service of the window's own workspace, with no network.
+    refused: async () => false,
     now: () => t,
     sleep: async (ms) => { t += ms; made.slept++; await later(pace); },
     whileWaiting: (text, job) => { made.status.push(text); return job(); },

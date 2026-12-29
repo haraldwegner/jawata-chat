@@ -46,6 +46,10 @@ function ports(overrides = {}) {
     started: [], status: [], slept: 0,
     probe: real.probe,
     start: async (command, args) => { made.started.push([command, args]); },
+    // 2026-12-29: the studio's ports have a refused member (studio.ts:74, called at :487); this stand-in had none, so the
+    // call threw and the studio reported start-failed. No commit that added it is named: git log -S on studio.ts found none.
+    // Answers false: the service refused no key, the same as a service of the window's own workspace, with no network.
+    refused: async () => false,
     now: () => t,
     sleep: async (ms) => { t += ms; made.slept++; await new Promise(resolve => setImmediate(resolve)); },
     whileWaiting: (text, job) => { made.status.push(text); return job(); },

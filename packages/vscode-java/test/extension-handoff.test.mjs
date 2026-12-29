@@ -19,8 +19,11 @@ const SECRET = 'KEY-ext-77be1-do-not-log';
 const cleanups = [];
 afterEach(async () => { windowRegister().clear(); for (const c of cleanups.splice(0)) { await c(); } });
 
+// 2026-12-29: the real ports' `refused` probe (studio-start/src/studio.ts: member at line 74, implementation at line 594; git log -S finds no
+// earlier commit that added it, at HEAD b3281ae it sits in the moved launcher) reads 401 or 403 as another workspace's engine. This stand-in is the
+// window's own engine and answered 401 to everything, so the window was told it belonged to another workspace. It now accepts the window's key (200).
 async function engineService() {
-  const server = http.createServer((_q, r) => { r.statusCode = 401; r.end('x'); });
+  const server = http.createServer((_q, r) => { r.statusCode = 200; r.end('x'); });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   cleanups.push(() => new Promise(resolve => { server.closeAllConnections(); server.close(resolve); }));
   return `http://127.0.0.1:${server.address().port}`;
@@ -58,6 +61,9 @@ function editor({ settings, folders, installed = [], warningAnswer, failStart = 
       registerTextDocumentContentProvider: () => ({ dispose() {} }),
       onDidChangeWorkspaceFolders: (listener) => { folderListeners.push(listener); return { dispose() {} }; },
       createFileSystemWatcher: () => ({ onDidCreate() {}, onDidChange() {}, onDidDelete() {}, dispose() {} }),
+      // 2026-12-29: jawata-java's engineSettingsHost.ts (line 49) calls workspace.onDidChangeConfiguration; this stand-in had
+      // none, so the call threw. No commit that added the call is named here; the stand-in only needs the member to exist.
+      onDidChangeConfiguration: () => ({ dispose() {} }),
     },
     extensions: { all: installed },
     env: { sessionId: 'window-session-1' },
@@ -179,13 +185,14 @@ test('restarting the server stops both clients and starts two new ones, Java fir
   await e.extension.deactivate();
 });
 
-test('a refused server setting starts neither client, and the one warning about the setting is shown as before', async () => {
+test('a refused server setting starts neither client, and the one warning, the install line, is shown', async () => {
   const mine = await engineService();
   const s = setup([{ afterMs: 0, state: 'ready', url: mine, key: SECRET, workspace: 'proj' }]);
   const e = editor({ settings: { 'jawataJava.server': { args: ['--lsp'] }, 'jawataJava.studio': s.studio }, folders: [s.dir] });
   await e.extension.activate(e.context);
+  // 2026-12-29: a missing or empty server command now shows the wizard line with the Install button, not a sentence naming the setting; pinned by no-engine-notice.test.mjs lines 11 to 17.
   assert.equal(e.clients.length, 0);
-  assert.equal(e.warnings.filter(w => /jawataJava\.server\.command/.test(w)).length, 1);
+  assert.equal(e.warnings.filter(w => /jawata is not installed or not running/.test(w)).length, 1);
 });
 
 test('jawata Java hands the window\'s folders to the studio and starts the language server with the engine the studio names; the key is in no log line or message', async () => {

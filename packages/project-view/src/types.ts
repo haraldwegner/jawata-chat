@@ -13,6 +13,8 @@ export interface ProjectSnapshot {
   waitingForYou: WaitingRow[];
   closed: ClosedEntry[];
   notInTheRecordYet: { count: number; plans: PlanRow[]; sprints?: FoundSprint[] };
+  /** The engine's list of the plans that name no stage, so no bar counts them. */
+  notAttachedPlans?: NotAttachedPlan[];
   /** The orders, oldest first. */
   orders: OrderRow[];
   run: { chat: string | null; paused: boolean; mode: string };
@@ -202,6 +204,9 @@ export interface AuditRow {
   /** Written by the engine: true for exactly the imported audits that await the person's signature; the page asks its sign-off question for those rows. */
   awaitsSignature: boolean;
 }
+
+/** A plan that names no stage: its id, and its name (empty when it has none). */
+export interface NotAttachedPlan { planId: string; name: string }
 
 /** A sprint the plans folder holds but the record does not yet (notInTheRecordYet.sprints, Part 5). */
 export interface FoundSprint {

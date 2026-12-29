@@ -337,6 +337,17 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
           })}
         </ul>
       )}
+      {(() => {
+        // the plans that name no stage: the count is the length of the engine's list, and the mouseover names each plan once
+        const plans = snapshot.notAttachedPlans ?? [];
+        if (plans.length < 1) { return null; }
+        const names = [...new Set(plans.map(p => (p.name !== '' ? p.name : p.planId)))];
+        return (
+          <span data-role="not-attached" title={`Plans that name no stage, so no bar counts them: ${names.join(', ')}`}>
+            {`${plans.length} ${plans.length === 1 ? 'plan' : 'plans'} not attached`}
+          </span>
+        );
+      })()}
       {byName(snapshot.sprints).some(s => (s.standing ?? 'open') !== 'closed') && <h3 data-role="sprints-heading">Sprints</h3>}
       {byName(snapshot.sprints).filter(s => (s.standing ?? 'open') !== 'closed').map(sprint => {
         const standing = sprint.standing ?? 'open';

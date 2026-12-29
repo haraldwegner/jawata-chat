@@ -12,6 +12,7 @@
 // or null). An AuditState needs its state word of the seven, text for text and against, file and hireId null or text, round null or a number,
 // and overridable as a boolean. An audit row's awaitsSignature, a boolean, is required. The engine's orderWords, when present, is a record of the words of each order kind (IMPORT, STARTUP_DOCUMENT,
 // RELEASE as text, PHASES as rows of sprint and words); an absent orderWords is accepted.
+// notAttachedPlans, when present, is an array whose every row has text planId and text name; an absent one is accepted.
 import type { ProjectSnapshot } from './types.js';
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -183,6 +184,11 @@ function isNotInTheRecord(v: unknown): boolean {
   return true;
 }
 
+/** notAttachedPlans: absent is accepted; present, an array whose every row has text planId and text name. */
+function isNotAttachedPlans(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.every(row => isRecord(row) && isText(row.planId) && isText(row.name)));
+}
+
 /** Whether a wire value is a format 2 project snapshot: the number 2, and every key of the format with its type. */
 export function isProjectSnapshot(value: unknown): value is ProjectSnapshot {
   if (formatOf(value) !== 2 || !isRecord(value)) { return false; }
@@ -192,7 +198,7 @@ export function isProjectSnapshot(value: unknown): value is ProjectSnapshot {
     && isNotInTheRecord(value.notInTheRecordYet) && Array.isArray(value.orders) && value.orders.every(isOrder)
     && isRecord(value.run) && Array.isArray(value.history) && isReleaseWordBinding(value.releaseWordBindsTo)
     && Array.isArray(value.marks) && value.marks.every(isPathMark) && isOrderWords(value.orderWords)
-    && isRefreshState(value.refresh);
+    && isRefreshState(value.refresh) && isNotAttachedPlans(value.notAttachedPlans);
 }
 
 /** The engine's refresh: absent or null, or a record whose order is text and whose state is exactly waiting or running. */

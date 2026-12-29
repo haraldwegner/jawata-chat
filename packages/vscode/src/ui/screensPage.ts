@@ -12,7 +12,7 @@
  * @returns the address the webview loads the picture from
  */
 export function helpPictureUri(src: string, helpBase: string): string {
-  if (!src.startsWith('/help/')) return src;
+  if (!src.startsWith('/help/')) {return src;}
   return `${helpBase.replace(/\/+$/, '')}/${src.slice('/help/'.length)}`;
 }
 
@@ -25,12 +25,12 @@ export function helpPictureUri(src: string, helpBase: string): string {
  * @returns the number of images changed
  */
 export function rewriteHelpPictures(container: { querySelectorAll(selector: string): ArrayLike<{ getAttribute(name: string): string | null; setAttribute(name: string, value: string): void }> }, helpBase: string): number {
-  if (helpBase === '') return 0;
+  if (helpBase === '') {return 0;}
   const images = container.querySelectorAll('img');
   let changed = 0;
   for (let i = 0; i < images.length; i++) {
     const src = images[i].getAttribute('src');
-    if (src === null || !src.startsWith('/help/')) continue;
+    if (src === null || !src.startsWith('/help/')) {continue;}
     images[i].setAttribute('src', helpPictureUri(src, helpBase));
     changed++;
   }

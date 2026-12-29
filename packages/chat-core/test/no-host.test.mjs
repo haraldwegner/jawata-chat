@@ -61,8 +61,9 @@ test('the sources import only the SDK and their own files', () => {
   const bare = new Set();
   for (const f of files) {
     const text = readFileSync(new URL(String(f), dir), 'utf8');
-    for (const m of text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
-      const spec = m[1];
+    // 2026-12-29: match only import and export statements (and dynamic import()), not the word 'from' inside a string or array literal (view.ts:278 is ['requestId', 'from', 'to']).
+    for (const m of text.matchAll(/^\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]/gm)) {
+      const spec = m[1] ?? m[2] ?? m[3];
       if (spec.startsWith('.')) {
         assert.ok(files.includes(spec.replace(/^\.\//, '').replace(/\.js$/, '.ts')), `${f}: ${spec} is not one of the package's files`);
       } else {

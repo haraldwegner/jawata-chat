@@ -78,7 +78,8 @@ test('(1) typing a word letter by letter sends no word request; the blank after 
     assert.equal(completes(v).length, 0, `letters sent ${completes(v).length} word request(s)`);
     await typeAt(v, 'fix ', 4);
     assert.equal(completes(v).length, 1, `the blank sent ${completes(v).length} word request(s), not one`);
-    assert.deepEqual(completes(v)[0].message.params, { before: 'fix ' }, 'the word request params are not {before: "fix "} with no prefix');
+    // 2026-12-29: every words request carries useList and useModel since commit 378af16a (28i W8, the ABC button); both on is the start state.
+    assert.deepEqual(completes(v)[0].message.params, { before: 'fix ', useList: true, useModel: true }, 'the word request params are not {before: "fix ", useList, useModel} with no prefix');
   } finally { v.dispose(); }
 });
 
@@ -131,7 +132,7 @@ test('(4) Down and Up move the marked row; Tab takes the marked row, leaves the 
     assert.equal(field(v).selectionStart, 9, 'the caret is not after the blank');
     assert.equal(prompts(v).length, 0, 'Tab sent a prompt');
     assert.equal(completes(v).length, 2, `Tab sent ${completes(v).length - 1} word request(s), not one`);
-    assert.deepEqual(completes(v)[1].message.params, { before: 'fix text ' }, 'the next-word request params are not {before: "fix text "}');
+    assert.deepEqual(completes(v)[1].message.params, { before: 'fix text ', useList: true, useModel: true }, 'the next-word request params are not {before: "fix text ", useList, useModel}');
   } finally { v.dispose(); }
 });
 
@@ -160,7 +161,7 @@ test('(6) Ctrl+Space with a prefix sends one request with {before, prefix} and o
     assert.equal(completes(v).length, 1, 'typing "fix te" sent a request before Ctrl+Space');
     await v.key(' ', { ctrlKey: true });
     assert.equal(completes(v).length, 2, `Ctrl+Space sent ${completes(v).length - 1} request(s), not one`);
-    assert.deepEqual(completes(v)[1].message.params, { before: 'fix ', prefix: 'te' }, 'the Ctrl+Space request params are not {before: "fix ", prefix: "te"}');
+    assert.deepEqual(completes(v)[1].message.params, { before: 'fix ', prefix: 'te', useList: true, useModel: true }, 'the Ctrl+Space request params are not {before: "fix ", prefix: "te", useList, useModel}');
     await answer(v, 'fix ', WORDS);
     assert.ok(popupOpen(v), 'the popup did not open once the answer came');
   } finally { v.dispose(); }
@@ -174,7 +175,7 @@ test('(6b) Ctrl+Space with nothing typed after the blank sends {before} without 
     assert.equal(completes(v).length, 1, 'the blank did not send its one request');
     await v.key(' ', { ctrlKey: true });
     assert.equal(completes(v).length, 2, `Ctrl+Space sent ${completes(v).length - 1} request(s), not one`);
-    assert.deepEqual(completes(v)[1].message.params, { before: 'fix ' }, 'the Ctrl+Space request params carry a prefix or are wrong');
+    assert.deepEqual(completes(v)[1].message.params, { before: 'fix ', useList: true, useModel: true }, 'the Ctrl+Space request params carry a prefix or are wrong');
   } finally { v.dispose(); }
 });
 

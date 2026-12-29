@@ -66,7 +66,8 @@ test('(a) completeWords with before and prefix: the page is told one completion,
     assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
     assert.equal(done[0].before, 'fix the ');
     assert.equal(done[0].prefix, 'te');
-    assert.deepEqual(done[0].candidates, ['seen:fix the |te|before,prefix']);
+    // 2026-12-29: every words request carries useList and useModel since commit 378af16a (28i W8, the ABC button); both on is the start state.
+    assert.deepEqual(done[0].candidates, ['seen:fix the |te|before,prefix,useList,useModel']);
   } finally { c.dispose(); children.forEach(ch => ch.kill()); }
 });
 
@@ -77,7 +78,8 @@ test('(b) completeWords without a prefix: the engine receives no prefix key, and
     await c.port.deliver({ type: 'completeWords', before: 'fix the ' });
     const done = completions(c);
     assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
-    assert.deepEqual(done[0].candidates, ['seen:fix the ||before']);
+    // 2026-12-29: every words request carries useList and useModel since commit 378af16a (28i W8, the ABC button); both on is the start state.
+    assert.deepEqual(done[0].candidates, ['seen:fix the ||before,useList,useModel']);
     assert.equal('prefix' in done[0], false, 'no prefix field on the message');
   } finally { c.dispose(); children.forEach(ch => ch.kill()); }
 });

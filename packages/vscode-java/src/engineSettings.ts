@@ -12,13 +12,6 @@ export const ENGINE_SETTING_KEYS: readonly string[] = [
   'jawataJava.runtimes',
 ];
 
-/** One Java runtime as the editor declares it in jawataJava.runtimes. */
-export interface EngineRuntime {
-  name: string;
-  path: string;
-  default?: boolean;
-}
-
 /** Answers what the editor's configuration holds for a full dotted key, or undefined. */
 export type SettingReader = (key: string) => unknown;
 

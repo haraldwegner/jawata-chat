@@ -311,7 +311,7 @@ export interface ReleaseRow {
 type WaitingRow = ReleaseRow | SignOffRow | ApprovePlanRow | ShowstopperRow | DecisionsRow | SeeLiveRow;
 
 /** A waiting row that asks the person to see a finding live: drawn as See live, with no button. */
-export interface SeeLiveRow {
+interface SeeLiveRow {
   kind: 'seeLive';
   sprint: string;
   stage: string;

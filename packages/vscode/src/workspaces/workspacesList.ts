@@ -2,8 +2,8 @@
 // rows of its open and known workspaces, with the windows that hold each and the agent count an engine reported, or null); this module
 // reads that text and draws the list rows. The host file (host/workspacesView.ts) reads the file and shows these rows.
 
-export type WorkspaceState = 'thisWindow' | 'otherWindow' | 'notOpen';
-export type WorkspaceAction = 'none' | 'bringToFront' | 'openNew';
+type WorkspaceState = 'thisWindow' | 'otherWindow' | 'notOpen';
+type WorkspaceAction = 'none' | 'bringToFront' | 'openNew';
 
 /** One row of the studio's file, as the studio writes it. */
 export interface WorkspaceFileRow {
@@ -61,7 +61,7 @@ export function parseWorkspacesFile(text: string): WorkspaceFileRow[] | undefine
 }
 
 /** The state of a row for the window with this id: this window holds it, another window holds it, or none does. */
-export function stateFor(row: WorkspaceFileRow, ownWindow: string): WorkspaceState {
+function stateFor(row: WorkspaceFileRow, ownWindow: string): WorkspaceState {
   if (row.windows.includes(ownWindow)) { return 'thisWindow'; }
   if (row.windows.length > 0) { return 'otherWindow'; }
   return 'notOpen';

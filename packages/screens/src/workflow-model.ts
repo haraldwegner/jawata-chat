@@ -63,7 +63,7 @@ export const SEAT_BACK_HINT = 'Returns this seat to where the default tree puts 
  * What a row says about being a helper: null for a seat of the tree, otherwise the helper's text (empty when it names none). A `helper`
  * key decides when the row has one; a row without it is a helper when its `noPlaceReason` is a non-empty string, with that reason.
  */
-export function helperTextOf(row: WorkflowRow): string | null {
+function helperTextOf(row: WorkflowRow): string | null {
   if (row.helper !== undefined) { return row.helper; }
   return row.noPlaceReason ? row.noPlaceReason : null;
 }

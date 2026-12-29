@@ -11,12 +11,12 @@
     "packages/vscode": {
       "entry": ["src/extension.ts!", "src/webview/main.ts!"],
       "project": ["src/**/*.ts!", "!src/test/**", "!src/test-live/**", "!src/test-visual/**"],
-      "ignoreIssues": { "src/host/screensRecorder.ts": ["exports"], "src/host/screensStudioInstall.ts": ["exports"] }
+      "ignoreIssues": { "src/host/screensRecorder.ts": ["exports"], "src/host/screensStudioInstall.ts": ["exports"], "src/host/commentCompletion.ts": ["exports"], "src/markdown/criticActions.ts": ["exports"], "src/markdown/criticMarkup.ts": ["exports"], "src/ui/screensPage.ts": ["exports"] }
     },
     "packages/vscode-java": {
       "entry": ["src/extension.ts!", "src/webview/profile.ts!"],
       "project": ["src/**/*.ts!", "!src/test-live/**"],
-      "ignoreIssues": { "src/createProject.ts": ["exports"] }
+      "ignoreIssues": { "src/createProject.ts": ["exports"], "src/engineSettings.ts": ["exports"], "src/runtimes.ts": ["exports"] }
     },
     "packages/profile-view": {
       "project": ["src/**/*.{ts,tsx}!"]
@@ -26,7 +26,8 @@
       "ignoreIssues": { "src/test-support.ts": ["exports", "types"] }
     },
     "packages/chat-view": {
-      "project": ["src/**/*.{ts,tsx}!"]
+      "project": ["src/**/*.{ts,tsx}!"],
+      "ignoreIssues": { "src/word-mode.ts": ["exports"] }
     },
     "packages/screens": {
       "entry": ["src/index.ts!"],

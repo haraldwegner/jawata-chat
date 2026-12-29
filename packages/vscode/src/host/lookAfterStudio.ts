@@ -314,7 +314,7 @@ export function windowFolders(): string[] {
 }
 
 /** The file of the window's workspace (its real path) when the window has one, else nothing: the studio keeps it for the click that brings this window to the front. */
-export function windowWorkspaceFile(): string | undefined {
+function windowWorkspaceFile(): string | undefined {
   const file = vscode.workspace.workspaceFile;
   return file !== undefined && file.scheme === 'file' ? file.fsPath : undefined;
 }

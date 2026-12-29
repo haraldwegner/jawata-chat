@@ -5,7 +5,7 @@
 import { calloutHtml, type Mark, type MarkKind } from './criticMarkup.js';
 
 // The minimal markdown-it object this plugin uses (there is no @types/markdown-it in the package).
-export interface InlineState {
+interface InlineState {
   src: string;
   pos: number;
   push(type: string, tag: string, nesting: number): { content: string };
@@ -57,7 +57,7 @@ function criticRule(state: InlineState, silent: boolean): boolean {
 }
 
 /** The plugin itself: the rule goes in before markdown-it's own text rule. */
-export function criticMarkdownItPlugin(md: MarkdownItLike): void {
+function criticMarkdownItPlugin(md: MarkdownItLike): void {
   md.inline.ruler.before('text', 'jawata_critic_marks', criticRule);
 }
 

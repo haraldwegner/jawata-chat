@@ -5,7 +5,7 @@ import { ModeSwitch, PrincipalBrainPicker, principalBrainOf } from './Pickers.js
 import { Picture } from './Picture.js';
 import { useEscape } from './escape.js';
 import { replaceToken, wordAtCaret } from './slash-word.js';
-import { candidatesFor, correctedText, endsWordAt, greyOf, phraseKeyAction, shouldAskPhrase, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
+import { candidatesFor, correctedText, endsWordAt, greyFor, phraseKeyAction, shouldAskPhrase, takeCandidate, takeNextWord, takePhrase, typedBeforeCaret } from './word-mode.js';
 
 /** How long the person stops typing before the core is told what the draft is. */
 const DRAFT_PAUSE_MS = 250;
@@ -205,7 +205,7 @@ export function InputArea({ state, send }: { state: ViewState; send: (intent: Vi
   const wordRows = disabled || wordClosed || slashOpen || slashWord.token.startsWith('/') ? [] : candidatesFor(state.completion, text, caret);
   useEscape(wordRows.length > 0, () => setWordClosed(true));
   // the grey rest of the live phrase, drawn after the caret at the end of the text (28i 3.7r words C)
-  const phrase = disabled || greyClosed ? '' : greyOf(state.phrase, text, caret);
+  const phrase = disabled || greyClosed ? '' : greyFor(state.completionSwitches, state.phrase, text, caret, false);
 
   const openSide = (question?: string) => {
     send({ type: 'openSide', ...(question ? { text: question } : {}) });

@@ -96,6 +96,21 @@ export function greyOf(phrase: Phrase | null, text: string, caret: number): stri
 }
 
 /**
+ * The grey text with the completion switches: the grey text of greyOf while the model is on and the grey is not closed.
+ *
+ * @param switches the completion switches; the model switch gates the grey text
+ * @param phrase the live phrase the core sent, or null
+ * @param text the field text
+ * @param caret the caret position
+ * @param closed true when the grey text was closed with Esc
+ * @returns the grey text, or '' when none shows
+ */
+export function greyFor(switches: { list: boolean; model: boolean }, phrase: Phrase | null, text: string, caret: number, closed: boolean): string {
+  if (!switches.model || closed) return '';
+  return greyOf(phrase, text, caret);
+}
+
+/**
  * Whether the field text should be sent to the core for a phrase: after the first letters with no phrase yet, when the text
  * is no longer the phrase's start, or after a diverging word is ended by a blank. Nothing is asked for a blank field, a slash
  * command, a caret away from the end, or inside a word the phrase still follows.

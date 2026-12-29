@@ -76,14 +76,37 @@ describe('abcSwitchesKeptVerdict', () => {
 });
 
 describe('abcNoGreyNoRequestVerdict', () => {
-  const marker = 'completePhrase';
-  it('passes for empty grey text and a log that gained no completion line', () => {
-    assert.equal(mod.abcNoGreyNoRequestVerdict('', ['engine started'], marker).pass, true);
+  it('passes for empty grey text and no completion request', () => {
+    assert.equal(mod.abcNoGreyNoRequestVerdict('', 0).pass, true);
   });
   it('fails for a non-empty grey text', () => {
-    assert.equal(mod.abcNoGreyNoRequestVerdict(' would like', [], marker).pass, false);
+    assert.equal(mod.abcNoGreyNoRequestVerdict(' would like', 0).pass, false);
   });
-  it('fails when the log gained a completion line', () => {
-    assert.equal(mod.abcNoGreyNoRequestVerdict('', ['tool completePhrase called'], marker).pass, false);
+  it('fails when a completion request was logged', () => {
+    assert.equal(mod.abcNoGreyNoRequestVerdict('', 1).pass, false);
+  });
+});
+
+describe('completionRequestsAdded', () => {
+  const line = (text) => `2026-12-29 INFO ${text}`;
+  const timing = 'complete-timing request=7 kind=phrase arrived=1';
+  it('gives 0 for no added lines', () => {
+    const before = [line('engine started'), line(timing)];
+    assert.equal(mod.completionRequestsAdded(before, before), 0);
+  });
+  it('gives 0 for added lines that name no completion request', () => {
+    const before = [line('engine started')];
+    const after = [...before, line('chat opened'), line('window ready')];
+    assert.equal(mod.completionRequestsAdded(before, after), 0);
+  });
+  it('gives 2 for two added complete-timing lines among other added lines', () => {
+    const before = [line('engine started')];
+    const after = [...before, line('chat opened'), line(timing), line('phrase sent'), line(timing)];
+    assert.equal(mod.completionRequestsAdded(before, after), 2);
+  });
+  it('does not count a complete-timing line that was already in the lines before', () => {
+    const before = [line(timing), line('engine started')];
+    const after = [...before, line('chat opened')];
+    assert.equal(mod.completionRequestsAdded(before, after), 0);
   });
 });

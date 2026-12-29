@@ -14,7 +14,7 @@ import {
   afterCorrectionDelay, checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, hisWordMessages,
   projectLoaded, projectNameKept, riseChangesAt, riseVerdict, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
   wireInstallScript, wireSummary,
-  abcMenuVerdict, abcNoGreyNoRequestVerdict, abcOrderIdleVerdict, abcOrderWorkingVerdict, abcSwitchesKeptVerdict,
+  abcMenuVerdict, abcNoGreyNoRequestVerdict, completionRequestsAdded, abcOrderIdleVerdict, abcOrderWorkingVerdict, abcSwitchesKeptVerdict,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -275,14 +275,18 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       }
 
       // A4: a positive control with both switches on (grey text and a request line), then both off: no grey text, no request line.
+      // the engine log lines, or none when the log cannot be read (A4 then counts the requests on the wire)
+      const logLines = (): string[] => { try { return resident?.logTail(10000000) ?? []; } catch { return []; } };
+      // the text both typings use: the positive control with the switches on and the A4 typing with both off
+      const A4_TEXT = 'We need to';
       await clearField();
-      const beforeOn = resident.logTail(10000000);
-      await typeText('We need to');
+      const beforeOn = logLines();
+      await typeText(A4_TEXT);
       const positiveGrey = await waitForGrey('abc-positive');
       if (!positiveGrey) {
         record('abc-model-off-no-grey-both-off-no-request', false, 'positive control: no grey text with both switches on');
       } else {
-        const positive = resident.logTail(10000000).slice(beforeOn.length);
+        const positive = logLines().slice(beforeOn.length);
         await openMenu(onChat);
         await pause(300);
         const onStates = await menuSwitches(onChat);
@@ -296,23 +300,23 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
           record('abc-model-off-no-grey-both-off-no-request', false, 'switches did not turn off');
         } else {
           await clearField();
-          const beforeOff = resident.logTail(10000000);
+          const beforeOff = logLines();
           const typingFrom = Date.now();
-          await typeText('We need to');
+          await typeText(A4_TEXT);
           await pause(8000);
           const greyText = await readGrey();
-          const negative = resident.logTail(10000000).slice(beforeOff.length);
-          let marker = markerFrom(positive, negative, beforeOn);
-          let newLines = negative;
+          const afterOff = logLines();
+          let requests: number;
           let note = '';
-          if (marker === undefined) {
-            marker = 'wire phraseStart';
-            newLines = (await readWire()).filter((e) => e.at >= typingFrom).map((e) => `wire ${e.type} ${e.requestId}`);
-            note = '; marker from the wire, no engine log line differs';
+          if (afterOff.length === 0) {
+            requests = (await readWire()).filter((e) => e.at >= typingFrom && e.type === 'phraseStart').length;
+            note = '; counted on the wire, the engine log could not be read';
+          } else {
+            requests = completionRequestsAdded(beforeOff, afterOff);
           }
-          const none = abcNoGreyNoRequestVerdict(greyText, newLines, marker);
-          record('abc-model-off-no-grey-both-off-no-request', none.pass, `${none.value}; marker "${marker}"${note}`);
-          fs.appendFileSync(checksFile!, `LOG marker ${marker}\n`);
+          const none = abcNoGreyNoRequestVerdict(greyText, requests);
+          record('abc-model-off-no-grey-both-off-no-request', none.pass, `${none.value}${note}`);
+          fs.appendFileSync(checksFile!, `LOG requests ${requests}\n`);
           fs.appendFileSync(checksFile!, `LOG positive-lines ${positive.length}\n`);
         }
       }
@@ -450,22 +454,6 @@ async function setSwitchesTo(ev: Evaluator, desired: boolean[]): Promise<boolean
 async function pageButtons(ev: Evaluator): Promise<{ text: string; title: string; ariaLabel: string }[]> {
   return JSON.parse(String(await ev(
     `JSON.stringify(Array.from(document.querySelectorAll('button')).map(b => ({ text: (b.textContent || '').trim(), title: b.getAttribute('title') || '', ariaLabel: b.getAttribute('aria-label') || '' })))`)));
-}
-
-/**
- * The marker of a completion request in the engine log: the longest digit-free run (trimmed, at least 12 characters) of the
- * positive control's lines that occurs in no line of the negative lines and in no line of the lines before. Undefined when none.
- */
-function markerFrom(positive: string[], negative: string[], before: string[]): string | undefined {
-  const runs: string[] = [];
-  for (const line of positive) {
-    for (const run of line.split(/\d+/)) {
-      const trimmed = run.trim();
-      if (trimmed.length >= 12) { runs.push(trimmed); }
-    }
-  }
-  runs.sort((a, b) => b.length - a.length);
-  return runs.find((run) => !negative.some((l) => l.includes(run)) && !before.some((l) => l.includes(run)));
 }
 
 /** A free TCP port on the loopback address: listen on port 0, read the number the system gave, and close again. */

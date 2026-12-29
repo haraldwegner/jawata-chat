@@ -347,14 +347,21 @@ export function abcSwitchesKeptVerdict(set: boolean[], read: boolean[]): { pass:
 }
 
 /**
- * The verdict of the switches both off: the grey text is empty and no log line added during the typing names a completion
- * request (a line that contains the marker).
- * @param grey the grey text read while typing
- * @param newLogLines the engine log lines added during the typing
- * @param marker the text a completion request writes into the log
+ * The number of completion requests the engine logged during a typing: the lines of `after` beyond the first `before.length`
+ * that contain `complete-timing`, one such line per request.
+ * @param before the engine log lines before the typing
+ * @param after the engine log lines after the typing
  */
-export function abcNoGreyNoRequestVerdict(grey: string, newLogLines: string[], marker: string): { pass: boolean; value: string } {
+export function completionRequestsAdded(before: string[], after: string[]): number {
+  return after.slice(before.length).filter((line) => line.includes('complete-timing')).length;
+}
+
+/**
+ * The verdict of the switches both off: the grey text is empty and no completion request was logged during the typing.
+ * @param grey the grey text read while typing
+ * @param requests the completion requests logged during the typing (completionRequestsAdded)
+ */
+export function abcNoGreyNoRequestVerdict(grey: string, requests: number): { pass: boolean; value: string } {
   const words = greyWordCount(grey);
-  const requests = newLogLines.filter((line) => line.includes(marker)).length;
   return { pass: words === 0 && requests === 0, value: `grey words ${words}, completion lines ${requests}` };
 }

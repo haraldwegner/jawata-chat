@@ -33,17 +33,17 @@ conn = new AgentSideConnection(() => ({
     const typed = params.typed;
     if (typed === 'boom') { throw new RequestError(-32601, 'Method not found'); }
     if (typed === 'words') {
-      await conn.extNotification('_jawata/complete/word', { requestId: rid, index: 0, word: 'e', last: false });
+      setTimeout(() => { conn.extNotification('_jawata/complete/word', { requestId: rid, index: 0, word: 'e', last: false }); }, 50);
     }
     if (typed === 'bare') {
-      await conn.extNotification('jawata/complete/word', { requestId: rid, index: 0, word: 'e', last: false });
+      setTimeout(() => { conn.extNotification('jawata/complete/word', { requestId: rid, index: 0, word: 'e', last: false }); }, 50);
     }
     if (typed === 'stale') {
       await conn.extNotification('_jawata/complete/word', { requestId: rid - 1, index: 0, word: 'x', last: false });
       await conn.extNotification('_jawata/complete/word', { requestId: rid, index: 0, word: 'y', last: false });
     }
     if (typed === 'correct') {
-      await conn.extNotification('_jawata/complete/correction', { requestId: rid, from: 'teh', to: 'the' });
+      setTimeout(() => { conn.extNotification('_jawata/complete/correction', { requestId: rid, from: 'teh', to: 'the' }); }, 50);
     }
     if (typed === 'staleCorrect') {
       await conn.extNotification('_jawata/complete/correction', { requestId: rid - 1, from: 'teh', to: 'the' });
@@ -137,11 +137,13 @@ test('(c) a word notification of the newest request reaches the page as one phra
   const c = await connectedChat(children);
   try {
     await c.port.deliver({ type: 'completePhrase', typed: 'words' });
+    await waitFor(c, () => phrases(c).some(m => m.type === 'phraseWord'));
     const words = phrases(c).filter(m => m.type === 'phraseWord');
     assert.equal(words.length, 1, `one phraseWord expected, got ${JSON.stringify(phrases(c))}`);
     assert.deepEqual(words[0], { type: 'phraseWord', requestId: 1, index: 0, word: 'e', last: false });
     c.port.toView.length = 0;
     await c.port.deliver({ type: 'completePhrase', typed: 'bare' });
+    await waitFor(c, () => phrases(c).some(m => m.type === 'phraseWord'));
     const bare = phrases(c).filter(m => m.type === 'phraseWord');
     assert.deepEqual(bare, [{ type: 'phraseWord', requestId: 2, index: 0, word: 'e', last: false }]);
   } finally { c.dispose(); children.forEach(ch => ch.kill()); }
@@ -166,6 +168,7 @@ test('(e) a correction of the newest request is passed on as one phraseCorrectio
   const c = await connectedChat(children);
   try {
     await c.port.deliver({ type: 'completePhrase', typed: 'correct' });
+    await waitFor(c, () => phrases(c).some(m => m.type === 'phraseCorrection'));
     const corrections = phrases(c).filter(m => m.type === 'phraseCorrection');
     assert.deepEqual(corrections, [{ type: 'phraseCorrection', requestId: 1, from: 'teh', to: 'the' }]);
     c.port.toView.length = 0;

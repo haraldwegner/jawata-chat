@@ -206,7 +206,7 @@ export interface AuditRow {
 }
 
 /** A plan that names no stage: its id, and its name (empty when it has none). */
-export interface NotAttachedPlan { planId: string; name: string }
+interface NotAttachedPlan { planId: string; name: string }
 
 /** A sprint the plans folder holds but the record does not yet (notInTheRecordYet.sprints, Part 5). */
 export interface FoundSprint {
@@ -244,7 +244,7 @@ interface AuditState {
   skipped?: { words: string; at: string; how: 'VIEW' | 'TYPED_WORD' | 'CHAT' | 'IMPORT' } | null;
 }
 
-export interface SignOffEntry {
+interface SignOffEntry {
   /** The ISO-8601 instant the sign-off was written. */
   at: string;
   /** His words, verbatim; empty for his click in the dashboard. */

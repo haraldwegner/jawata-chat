@@ -44,7 +44,7 @@ test('/consult asks main to write the prompt, runs it in a consult session of it
   try {
     await c.port.deliver({ type: 'openSide', thread: 'consult', text: 'the stream in Foo' });
     const state = c.chat.snapshot();
-    assert.deepEqual(a.log.filter(e => e[0] === 'ext'), [['ext', '_jawata/consult/brief', { sessionId: 's1', topic: 'the stream in Foo' }]]);
+    assert.deepEqual(a.log.filter(e => e[0] === 'ext'), [['ext', '_jawata/complete/flags', { useList: true, useModel: true }], ['ext', '_jawata/consult/brief', { sessionId: 's1', topic: 'the stream in Foo' }]], 'the flags are sent once, when the connection opened, before the brief');
     assert.deepEqual(a.log.filter(e => e[0] === 'new').map(e => e[1]), [null, { 'jawata/side': true, 'jawata/consult': true }]);
     assert.deepEqual(a.log.filter(e => e[0] === 'prompt'), [['prompt', 's2', 'Look at Foo.java: is the stream closed?']]);
     assert.ok(texts(state.consult.entries).includes('It is not closed.'), JSON.stringify(state.consult.entries));
@@ -60,7 +60,7 @@ test('a further question goes to the same consult session, with no new prompt fr
     await c.port.deliver({ type: 'openSide', thread: 'consult', text: 'the stream in Foo' });
     await c.port.deliver({ type: 'askSide', thread: 'consult', text: 'and in Bar?' });
     assert.deepEqual(a.log.filter(e => e[0] === 'prompt').map(e => [e[1], e[2]]).at(-1), ['s2', 'and in Bar?']);
-    assert.equal(a.log.filter(e => e[0] === 'ext').length, 1);
+    assert.deepEqual(a.log.filter(e => e[0] === 'ext').map(e => e[1]), ['_jawata/complete/flags', '_jawata/consult/brief'], 'the flags once, and the one brief');
     assert.equal(a.log.filter(e => e[0] === 'new').length, 2);
   } finally { c.dispose(); }
 });
@@ -88,6 +88,6 @@ test('closing the consult leaves btw as it is, and the next consult begins afres
     assert.equal(c.chat.snapshot().consult, null);
     assert.notEqual(c.chat.snapshot().side, null, 'closing the consult closed btw');
     await c.port.deliver({ type: 'openSide', thread: 'consult', text: 'two' });
-    assert.equal(a.log.filter(e => e[0] === 'ext').length, 2);
+    assert.deepEqual(a.log.filter(e => e[0] === 'ext').map(e => e[1]), ['_jawata/complete/flags', '_jawata/consult/brief', '_jawata/consult/brief'], 'the flags once, then one brief for each consult');
   } finally { c.dispose(); }
 });

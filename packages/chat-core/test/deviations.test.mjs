@@ -81,8 +81,7 @@ test('deviation (3), addressed: a transcript the agent cannot give is told on th
     assert.equal(told[0].turns[0].role, 'missing');
     assert.ok(told[0].turns[0].text.length > 0, 'and it says why');
     assert.deepEqual(c.port.toView.filter(m => m.type === 'error'), [], 'no error is posted into the chat');
-    assert.equal(a.calls.length, 1, 'the one transcript request was sent');
-    assert.match(a.calls[0], /hire\/transcript$/);
+    assert.deepEqual(a.calls, ['_jawata/complete/flags', '_jawata/hire/transcript'], 'the flags once when the connection opened, then the one transcript request');
   } finally { c.dispose(); }
 });
 

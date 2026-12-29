@@ -43,8 +43,9 @@ suite('Extension shape', () => {
 	});
 
 	test('the chat is the only view (once for each place); there is no Agents tree and no command that served one', async () => {
+		// 2026-12-29: the Workspaces view jawataChat.workspaces (container jawata-workspaces, src/host/workspacesView.ts) is a view of its own, pinned by test-plain/workspaces-list.test.mjs; it comes after the three explorer views.
 		const views = Object.values(pkg().contributes.views as Record<string, { id: string }[]>).flat().map(v => v.id);
-		assert.deepStrictEqual(views, ['jawataChat.project', 'jawataChat.screens', 'jawataChat.wizard', 'jawata-chat-view', 'jawata-chat-view-right', 'jawata-chat-view-bottom', 'jawata-agents-view', 'jawata-btw-view', 'jawata-consult-view'], 'one chat view for each place that is a view; the editor area is a panel');
+		assert.deepStrictEqual(views, ['jawataChat.project', 'jawataChat.screens', 'jawataChat.wizard', 'jawataChat.workspaces', 'jawata-chat-view', 'jawata-chat-view-right', 'jawata-chat-view-bottom', 'jawata-agents-view', 'jawata-btw-view', 'jawata-consult-view'], 'one chat view for each place that is a view; the editor area is a panel');
 		const screensView = Object.values(pkg().contributes.views as Record<string, { id: string; when?: string }[]>).flat().find(v => v.id === 'jawataChat.screens');
 		assert.strictEqual(screensView?.when, 'config.jawataChat.screens', 'the screens view shows only when the setting jawataChat.screens is on');
 		await vscode.extensions.getExtension(ID)!.activate();
@@ -104,10 +105,11 @@ suite('Extension shape', () => {
 		}
 	});
 	test('production keeps no test instrumentation: the list of ready places and the api are built for the editor tests only', () => {
+		// 2026-12-29: since b3281ae production also hands out extendMarkdownIt, so the return is `{ ...apiFor(testMode, { ... }), extendMarkdownIt }`: the test API only through apiFor (undefined outside test mode, replayExport.ts), and extendMarkdownIt as the one other member.
 		const source = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'extension.ts'), 'utf8');
 		assert.strictEqual((source.match(/readyPlaces\.push/g) ?? []).length, 1, 'readyPlaces is written in one place');
 		assert.match(source, /testMode \? place => \{ readyPlaces\.push\(place\); \} : undefined/, 'and only in test mode');
-		assert.match(source, /return apiFor\(testMode, \{ chat/, 'the api is handed out in test mode and never otherwise');
+		assert.match(source, /return \{ \.\.\.apiFor\(testMode, \{ chat[^}]*\}\), extendMarkdownIt \};/, 'the api is handed out in test mode and never otherwise; production returns only extendMarkdownIt');
 	});
 
 	test('the right-click entries of the plans folder are contributed', () => {

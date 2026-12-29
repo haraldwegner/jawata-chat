@@ -76,6 +76,12 @@ export const BRAIN_LIST_METHOD = '_jawata/brains';
 export const COMPLETE_METHOD = '_jawata/complete';
 
 /**
+ * The chat tells the engine which completions are on, on the conversation's own link: asked with `useList` (boolean) and
+ * `useModel` (boolean), answered with an empty result.
+ */
+export const COMPLETE_FLAGS_METHOD = '_jawata/complete/flags';
+
+/**
  * Sent by the engine to the chat, one per grey word of the person's phrase, while a completion is open: `requestId`
  * (number), `index` (number), `word` (text) and `last` (boolean).
  */
@@ -181,6 +187,7 @@ function replyViolations(method: string, result: any): string[] {
     }
     return hireViolations(result).map(v => `brain reply: ${v}`);
   }
+  if (method === COMPLETE_FLAGS_METHOD) { return []; }
   if (method === COMPLETE_METHOD) {
     const candidates = result?.candidates;
     if (!Array.isArray(candidates)) { return ['complete reply: candidates is not an array']; }
@@ -302,6 +309,12 @@ export function checkLevel1(lines: RecordedLine[]): string[] {
         const fields = msg.method === COMPLETE_WORD_NOTIFICATION ? WORD_NOTIFICATION_FIELDS : CORRECTION_NOTIFICATION_FIELDS;
         for (const [field, type] of fields) {
           if (typeof msg.params?.[field] !== type) { out.push(`${at}: ${msg.method} needs ${field} as ${type === 'string' ? 'text' : type}`); }
+        }
+      } else if (msg.method === COMPLETE_FLAGS_METHOD) {
+        if (dir === 'send') {
+          if (typeof msg.params?.useList !== 'boolean') { out.push(`${at}: ${msg.method} needs useList as boolean`); }
+          if (typeof msg.params?.useModel !== 'boolean') { out.push(`${at}: ${msg.method} needs useModel as boolean`); }
+          asked.set(msg.id, msg.method);
         }
       } else if (msg.method === HIRE_TEAM_METHOD) {
         if (dir === 'send') {

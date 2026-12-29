@@ -50,6 +50,36 @@ test('COMPLETE_METHOD is the text _jawata/complete', () => {
   assert.equal(contract.COMPLETE_METHOD, '_jawata/complete');
 });
 
+// ---- Completion flags request (the switches of the list and of the model) ----
+
+const flagsAsk = (params, id = 1) => ({ dir: 'send', msg: { jsonrpc: '2.0', id, method: '_jawata/complete/flags', params } });
+
+test('COMPLETE_FLAGS_METHOD is the text _jawata/complete/flags', () => {
+  assert.equal(contract.COMPLETE_FLAGS_METHOD, '_jawata/complete/flags');
+});
+
+test('a flags request with useList true and useModel false has no violation', () => {
+  assert.deepEqual(checkLevel1([flagsAsk({ useList: true, useModel: false })]), []);
+});
+
+test('a flags request whose useList is text gives one violation naming the method and useList', () => {
+  const v = checkLevel1([flagsAsk({ useList: 'yes', useModel: false })]);
+  assert.equal(v.length, 1);
+  assert.match(v[0], /_jawata\/complete\/flags/);
+  assert.match(v[0], /useList/);
+});
+
+test('a flags request without useModel gives one violation naming the method and useModel', () => {
+  const v = checkLevel1([flagsAsk({ useList: true })]);
+  assert.equal(v.length, 1);
+  assert.match(v[0], /_jawata\/complete\/flags/);
+  assert.match(v[0], /useModel/);
+});
+
+test('an empty reply to the flags request has no violation', () => {
+  assert.deepEqual(checkLevel1([flagsAsk({ useList: true, useModel: true }, 5), answer({}, 5)]), []);
+});
+
 test('control: an unknown _jawata method is still refused as not a jawata extension method', () => {
   const v = checkLevel1([{ dir: 'send', msg: { jsonrpc: '2.0', id: 9, method: '_jawata/nothing', params: {} } }]);
   assert.equal(v.length, 1);

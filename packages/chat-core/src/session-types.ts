@@ -125,6 +125,8 @@ export interface ChatSessions {
   listBrains(sessionId: string): Promise<{ brain: string; model: string }[]>;
   /** The engine's word candidates for the text before the caret (`_jawata/complete`); only texts are kept, and the phrase only when it is a non-empty text. */
   completeWords(sessionId: string, before: string, prefix?: string, context?: { user?: string; agent?: string }, flags?: { useList?: boolean; useModel?: boolean }): Promise<{ candidates: string[]; phrase?: string }>;
+  /** Tells the engine which completions are on for this session: sends the two switch values on its link, with no other param. */
+  sendCompleteFlags(sessionId: string, flags: { useList: boolean; useModel: boolean }): Promise<void>;
   /** The grey text of what the person is typing (`_jawata/complete` with `typed`, `requestId` and an optional `context`); only the right types are kept of the answer. */
   completePhrase(sessionId: string, request: { typed: string; requestId: number; context?: { user?: string; agent?: string }; stream?: boolean }, flags?: { useList?: boolean; useModel?: boolean }): Promise<{ requestId?: number; done?: boolean; phrase?: string }>;
   /** Replace one hire's brain and model (`_jawata/hire/brain`); the answer is the hire as the agent now describes it. */

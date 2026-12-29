@@ -343,3 +343,36 @@ describe('riseChangesAt', () => {
     assert.equal(mod.riseVerdict(all, [550]).pass, false);
   });
 });
+
+describe('greyHasWords', () => {
+  it('is false for an empty grey text with minimum 3', () => {
+    assert.equal(mod.greyHasWords('', 3), false);
+  });
+  it('is false for two grey words with minimum 3', () => {
+    assert.equal(mod.greyHasWords(' would like', 3), false);
+  });
+  it('is true for three grey words with minimum 3', () => {
+    assert.equal(mod.greyHasWords(' would like to', 3), true);
+  });
+});
+
+describe('modelLoadsAdded', () => {
+  const load = 'completion model loaded: 352824384 bytes of weights in 1500 ms';
+  it('answers 1 for an after that holds one model load line beyond before', () => {
+    assert.equal(mod.modelLoadsAdded(['engine started'], ['engine started', load]), 1);
+  });
+  it('answers 0 when the model load line sits inside the length of before', () => {
+    assert.equal(mod.modelLoadsAdded([load, 'engine started'], [load, 'engine started']), 0);
+  });
+});
+
+describe('abcModelOffNoLoadVerdict', () => {
+  it('passes for 0 model load lines', () => {
+    assert.equal(mod.abcModelOffNoLoadVerdict(0).pass, true);
+  });
+  it('fails for 1 model load line, with the value model load lines 1', () => {
+    const verdict = mod.abcModelOffNoLoadVerdict(1);
+    assert.equal(verdict.pass, false);
+    assert.equal(verdict.value, 'model load lines 1');
+  });
+});

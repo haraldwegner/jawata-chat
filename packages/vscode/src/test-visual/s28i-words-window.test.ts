@@ -15,6 +15,7 @@ import {
   projectLoaded, projectNameKept, riseChangesAt, riseVerdict, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
   wireInstallScript, wireSummary,
   abcMenuVerdict, abcNoGreyNoRequestVerdict, completionRequestsAdded, abcOrderIdleVerdict, abcOrderWorkingVerdict, abcSwitchesKeptVerdict,
+  greyHasWords, modelLoadsAdded, abcModelOffNoLoadVerdict,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -216,9 +217,18 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       await sendKey({ key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
       await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
       await typeText('We need to');
-      const grey3 = await waitForGrey('shift-tab');
-      if (!grey3) {
-        record('shift-tab-whole', false, noGreyValue());
+      // three grey words at least, so Shift+Tab and Tab cannot be told apart by one word
+      const waitForThreeWords = async (): Promise<boolean> => {
+        const stepStart = Date.now();
+        while (Date.now() - stepStart < GREY_WAIT_MS) {
+          if (greyHasWords(await readGrey(), 3)) { return true; }
+          await pause(100);
+        }
+        return false;
+      };
+      const threeWords = await waitForThreeWords();
+      if (!threeWords) {
+        record('shift-tab-whole', false, `fewer than three grey words after the wait: ${greyWordCount(await readGrey())}`);
       } else {
         const grey = await readGrey();
         const before3 = await readField();
@@ -324,6 +334,7 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       // A5: the choice is kept: Words on, Sentences off; the editor closes, the chat opens again, the switches read back the same.
       await openMenu(onChat);
       await pause(300);
+      const logBeforeModelOff = logLines();
       const set = await setSwitchesTo(onChat, [true, false]);
       await openMenu(onChat);
       await pause(300);
@@ -343,6 +354,14 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       await openMenu(onReopened);
       const kept = abcSwitchesKeptVerdict(set, read);
       record('abc-switches-kept-on-reopen', kept.pass, kept.value);
+      await pause(5000);
+      const logAfterModelOff = logLines();
+      if (logAfterModelOff.length === 0) {
+        record('abc-model-off-no-model-load', false, 'the engine log could not be read');
+      } else {
+        const noLoad = abcModelOffNoLoadVerdict(modelLoadsAdded(logBeforeModelOff, logAfterModelOff));
+        record('abc-model-off-no-model-load', noLoad.pass, noLoad.value);
+      }
 
       const failed = fs.readFileSync(checksFile!, 'utf8').split('\n')
         .filter(line => line.startsWith('CHECK ') && line.split(' ')[2] === 'fail');

@@ -65,14 +65,14 @@ test('the switch of the words off: no words ask is sent, and the grey-text ask c
   } finally { c.dispose(); }
 });
 
-test('the switch of the model off: no grey-text ask is sent, and the words ask carries useModel false and useList true', async () => {
+test('the switch of the model off with the list on: the grey-text ask IS sent with useModel false and useList true, and the words ask carries useModel false and useList true', async () => {
   const c = await connectedChat();
   try {
     await c.port.deliver(switchTo('model', false));
     c.port.deliver({ type: 'completeWords', before: 'x ' });
     c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
     await tick();
-    assert.deepEqual(phraseAsks(c), []);
+    assert.deepEqual(phraseAsks(c).map(p => [p.useList, p.useModel]), [[true, false]]);
     assert.deepEqual(wordAsks(c).map(p => [p.useList, p.useModel]), [[true, false]]);
   } finally { c.dispose(); }
 });

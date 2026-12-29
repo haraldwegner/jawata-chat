@@ -365,3 +365,31 @@ export function abcNoGreyNoRequestVerdict(grey: string, requests: number): { pas
   const words = greyWordCount(grey);
   return { pass: words === 0 && requests === 0, value: `grey words ${words}, completion lines ${requests}` };
 }
+
+/**
+ * True when the grey text holds at least `minimum` words: the words are counted as greyWordCount counts them.
+ * @param grey the grey text read from the page
+ * @param minimum the least number of words that counts as enough
+ */
+export function greyHasWords(grey: string, minimum: number): boolean {
+  return greyWordCount(grey) >= minimum;
+}
+
+/**
+ * The number of model load lines the engine logged after the first `before.length` lines: each line that contains the text
+ * `completion model loaded: `, the line the engine writes when it loads the completion model.
+ * @param before the engine log lines before the step
+ * @param after the engine log lines after the step
+ */
+export function modelLoadsAdded(before: string[], after: string[]): number {
+  return after.slice(before.length).filter((line) => line.includes('completion model loaded: ')).length;
+}
+
+/**
+ * The verdict of the model switch off: no model load line was logged while the model switch was off. It passes exactly when
+ * `loads` is 0.
+ * @param loads the model load lines counted by modelLoadsAdded
+ */
+export function abcModelOffNoLoadVerdict(loads: number): { pass: boolean; value: string } {
+  return { pass: loads === 0, value: `model load lines ${loads}` };
+}

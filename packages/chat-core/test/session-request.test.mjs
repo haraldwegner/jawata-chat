@@ -82,6 +82,23 @@ test('5: onSessionUpdate hands a listener a session_info_update with its _meta["
   } finally { chat.dispose(); }
 });
 
+test('7: sendCompleteFlags on a connected session puts one _jawata/complete/flags request on its link, with useList and useModel as given and no other param', async () => {
+  const c = await connected();
+  try {
+    const link = fakeLink({});
+    c.sessions.supply.linkOf = () => link;
+    await c.sessions.sendCompleteFlags(c.sessions.getActiveSessionId(), { useList: true, useModel: false });
+    assert.deepEqual(link.sent, [{ method: '_jawata/complete/flags', params: { useList: true, useModel: false } }]);
+  } finally { c.dispose(); }
+});
+
+test('8: sendCompleteFlags with an unknown session id rejects with No connection for session', async () => {
+  const c = chatOn('R1');
+  try {
+    await assert.rejects(c.sessions.sendCompleteFlags('no-such-session', { useList: true, useModel: true }), /No connection for session/);
+  } finally { c.dispose(); }
+});
+
 test('6: the public news session-info-changed still fires with { title, updatedAt } unchanged', async () => {
   const c = await connected();
   try {

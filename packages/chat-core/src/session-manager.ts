@@ -22,6 +22,9 @@ export type { SessionEvents, SessionInfo } from './session-types.js';
 
 type Needs = Pick<HostPorts, 'agents' | 'settings' | 'chooser' | 'log'>;
 
+/** The engine's request that carries the two completion switches (the literal of acp-contract's COMPLETE_FLAGS_METHOD; no import). */
+const COMPLETE_FLAGS_METHOD = '_jawata/complete/flags';
+
 /** The shape of a `session/new`, `session/load` or `session/resume` answer, as far as the chat reads it. */
 interface SessionAnswer {
   _meta?: Record<string, unknown> | null;
@@ -511,6 +514,16 @@ export class SessionManager extends Emitter<SessionEvents> implements ChatSessio
     const candidates = (answer?.candidates ?? []).filter((c): c is string => typeof c === 'string');
     const phrase = typeof answer?.phrase === 'string' && answer.phrase !== '' ? answer.phrase : undefined;
     return phrase === undefined ? { candidates } : { candidates, phrase };
+  }
+
+  /**
+   * Tells the engine which completions are on for this session: the two switch values go on the session's link as
+   * `useList` and `useModel`, with no other param. The engine answers with an empty result, which is not read.
+   */
+  async sendCompleteFlags(sessionId: string, flags: { useList: boolean; useModel: boolean }): Promise<void> {
+    const link = this.linkOf(sessionId);
+    if (!link) { throw new Error(`No connection for session: ${sessionId}`); }
+    await link.request(COMPLETE_FLAGS_METHOD, { useList: flags.useList, useModel: flags.useModel });
   }
 
   /**

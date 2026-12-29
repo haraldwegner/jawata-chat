@@ -134,6 +134,8 @@ export class ChatController {
     this.listen('active-session-changed', (sessionId) => {
       if (sessionId !== this.pendingIn) { this.pending = []; this.pendingIn = sessionId; this.withdrawProposals(); this.dropSides(); }
       this.sendCurrentState();
+      // a conversation being loaded is told the switches at its load end, so it is not told twice
+      if (sessionId !== null && !this.loadingSession) { this.sendFlags(sessionId); }
     });
     this.listen('clear-chat', () => this.clearChat());
     this.listen('config-options-changed', (sessionId) => this.flow.optionsChanged(sessionId));
@@ -149,9 +151,11 @@ export class ChatController {
     // a newer opening leaves behind what an older load had replayed so far; its own load, if it is one, starts the buffer again
     this.listen('agent-opening', () => { this.replay = null; this.post({ type: 'loadSessionStart' }); });
     this.listen('agent-opened', (_agentName, ok) => this.post({ type: 'loadSessionEnd', ok }));
-    this.listen('session-load-start', () => { this.forgetOlder(); this.pending = []; this.dropSides(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
+    this.listen('session-load-start', () => { this.loadingSession = true; this.forgetOlder(); this.pending = []; this.dropSides(); this.post({ type: 'loadSessionStart' }); this.replay = []; });
     this.listen('session-load-end', (sessionId, _agentName, ok) => {
+      this.loadingSession = false;
       this.endReplay(this.picturesToNote(sessionId));
+      if (ok) { this.sendFlags(sessionId); }
       this.post({ type: 'loadSessionEnd', ok });
       // the answer to a load carries modes, models and options of the restored session: tell the page
       // again, because the `active-session-changed` before it came while those were still unknown
@@ -162,6 +166,18 @@ export class ChatController {
       if (sessionId !== this.sessions.getActiveSessionId()) { return; }
       this.post({ type: 'sessionInfoUpdate', title: update.title ?? null });
     });
+  }
+
+  /** Whether a conversation is being loaded (between its session-load-start and session-load-end), so it is not told the switches yet. */
+  private loadingSession = false;
+
+  /**
+   * Tells the engine the two switch values of the window as they are now. A rejection is logged and changes nothing the person sees.
+   */
+  private sendFlags(sessionId: string): void {
+    const s = this.view.completionSwitches;
+    this.sessions.sendCompleteFlags(sessionId, { useList: s.list, useModel: s.model })
+      .catch((e: unknown) => this.host.log.logError('Failed to send the completion flags', e));
   }
 
   /** Listen to one of the sessions' events; {@link dispose} lets go of it. */
@@ -365,6 +381,10 @@ export class ChatController {
         this.view = { ...this.view, completionSwitches: next };
         this.host.completionSwitches?.save(next);
         this.post({ type: 'snapshot', state: this.snapshot() });
+        // the engine is told the new pair when the switch changed and a conversation is active; the same value sends nothing
+        const changed = intent.which === 'list' ? current.list !== intent.on : current.model !== intent.on;
+        const active = this.sessions.getActiveSessionId();
+        if (changed && active) { this.sendFlags(active); }
         return;
       }
       case 'completeWords': {
@@ -393,9 +413,10 @@ export class ChatController {
       case 'completePhrase': {
         const id = this.sessions.getActiveSessionId();
         if (!id) { return; }
-        // with the model off no grey text is asked, so nothing is started for it
+        // the grey text is asked whenever either switch is on: the list alone still gets the typo correction (useModel false),
+        // and with both off nothing is asked, so nothing is started for it
         const switches = this.view.completionSwitches;
-        if (!switches.model) { return; }
+        if (!switches.list && !switches.model) { return; }
         const requestId = ++this.phraseRequest;
         this.post({ type: 'phraseStart', requestId, typed: intent.typed });
         const context = this.conversationContext();

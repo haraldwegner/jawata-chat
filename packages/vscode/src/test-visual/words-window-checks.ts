@@ -296,3 +296,65 @@ export function riseChangesAt(all: { at: number; count: number }[], lastKeyAt: n
   const after = all.filter((c) => c.at >= lastKeyAt);
   return [{ at: lastKeyAt, count: baseline }, ...after];
 }
+
+/**
+ * The verdict of the idle button order: ABC stands before Send in the row. Both labels must be present.
+ * @param labels the texts of the buttons of the send row, in page order
+ */
+export function abcOrderIdleVerdict(labels: string[]): { pass: boolean; value: string } {
+  const abc = labels.indexOf('ABC');
+  const send = labels.indexOf('Send');
+  return { pass: abc >= 0 && send >= 0 && abc < send, value: `order ${labels.join(', ')}` };
+}
+
+/**
+ * The verdict of the working button order: ABC stands before Stop, and Stop before Queue. All three labels must be present.
+ * @param labels the texts of the buttons of the send row, in page order
+ */
+export function abcOrderWorkingVerdict(labels: string[]): { pass: boolean; value: string } {
+  const abc = labels.indexOf('ABC');
+  const stop = labels.indexOf('■ Stop');
+  const queue = labels.indexOf('Queue');
+  return { pass: abc >= 0 && stop > abc && queue > stop, value: `order ${labels.join(', ')}` };
+}
+
+/**
+ * The verdict of the ABC menu: it holds exactly the two switches in order, and no button of the page names a microphone
+ * (the words mic, microphone, dictate or voice, in its text, title or aria-label, in any case).
+ * @param switchTexts the texts of the menu's switch buttons, in order
+ * @param buttons every button of the page, with its text, title and aria-label
+ */
+export function abcMenuVerdict(
+  switchTexts: string[],
+  buttons: { text?: string; title?: string; ariaLabel?: string }[],
+): { pass: boolean; value: string } {
+  const exact =
+    switchTexts.length === 2 &&
+    switchTexts[0] === 'Words from my list' &&
+    switchTexts[1] === 'Sentences from the model';
+  const microphone = buttons.some((b) => /mic|dictat|voice/i.test(`${b.text ?? ''} ${b.title ?? ''} ${b.ariaLabel ?? ''}`));
+  return { pass: exact && !microphone, value: `menu ${switchTexts.join(' | ')}, microphone button ${microphone ? 'yes' : 'no'}` };
+}
+
+/**
+ * The verdict of the switches kept: the two switches read back equal to the values that were set, in order.
+ * @param set the values that were set, in order
+ * @param read the values read back after closing and reopening, in order
+ */
+export function abcSwitchesKeptVerdict(set: boolean[], read: boolean[]): { pass: boolean; value: string } {
+  const equal = set.length > 0 && set.length === read.length && set.every((v, i) => v === read[i]);
+  return { pass: equal, value: `set ${set.join(',')}, read ${read.join(',')}` };
+}
+
+/**
+ * The verdict of the switches both off: the grey text is empty and no log line added during the typing names a completion
+ * request (a line that contains the marker).
+ * @param grey the grey text read while typing
+ * @param newLogLines the engine log lines added during the typing
+ * @param marker the text a completion request writes into the log
+ */
+export function abcNoGreyNoRequestVerdict(grey: string, newLogLines: string[], marker: string): { pass: boolean; value: string } {
+  const words = greyWordCount(grey);
+  const requests = newLogLines.filter((line) => line.includes(marker)).length;
+  return { pass: words === 0 && requests === 0, value: `grey words ${words}, completion lines ${requests}` };
+}

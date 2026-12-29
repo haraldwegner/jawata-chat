@@ -65,10 +65,10 @@
       "explorer": [
         {
           "id": "jawataChat.project",
-          "name": "Jawata Sprint Manager",
+          "name": "Jawata Sprint Dashboard",
           "type": "webview",
           "icon": "resources/project-icon.svg",
-          "contextualTitle": "Jawata Sprint Manager"
+          "contextualTitle": "Jawata Sprint Dashboard"
         },
         {
           "id": "jawataChat.screens",

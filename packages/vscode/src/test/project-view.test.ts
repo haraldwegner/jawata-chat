@@ -9,7 +9,7 @@ import { themeCss } from '../ui/theme';
 const ID = 'jawata.jawata-chat';
 
 /**
- * The project page as one category of the Explorer, Jawata Sprint Manager (signed 28i D2: "A fold/unfold category in VS Code's left side
+ * The project page as one category of the Explorer, Jawata Sprint Dashboard (signed 28i D2: "A fold/unfold category in VS Code's left side
  * bar"; ledger row 28i-UX-1, after it had been built as a side bar of its own): the view is contributed there, its provider is registered
  * under the view's id (proved by a fake registrar, not by a focus command, which resolves for any id), and the page's bundle is built
  * beside the chat's.
@@ -24,7 +24,7 @@ suite('The project view as a category of the Explorer', function () {
       viewsContainers: Record<string, { id: string }[]>;
     };
     const views = contributes.views.explorer ?? [];
-    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'Jawata Sprint Manager' && v.type === 'webview'), JSON.stringify(views));
+    assert.ok(views.some(v => v.id === 'jawataChat.project' && v.name === 'Jawata Sprint Dashboard' && v.type === 'webview'), JSON.stringify(views));
     assert.strictEqual(contributes.views['jawata-project'], undefined, 'the view is still contributed to a container of its own');
     assert.deepStrictEqual(Object.values(contributes.viewsContainers).flat().filter(c => c.id === 'jawata-project'), [], 'a container jawata-project is still contributed');
   });

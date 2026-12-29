@@ -14,6 +14,7 @@ import {
   afterCorrectionDelay, checkLine, differentWordContinues, emptyFieldDrawsNothing, greyWordCount, hisWordMessages,
   projectLoaded, projectNameKept, riseChangesAt, riseVerdict, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
   wireInstallScript, wireSummary,
+  abcMenuVerdict, abcNoGreyNoRequestVerdict, abcOrderIdleVerdict, abcOrderWorkingVerdict, abcSwitchesKeptVerdict,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -227,6 +228,118 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
         record('shift-tab-whole', shiftTabTookWhole(before3, after3, grey), `${greyWordCount(grey)} grey words taken`);
       }
 
+      // The ABC button checks (28i D6 amendment (f)): the button in the send row, its menu of two switches, the choice kept per window.
+      const onChat: Evaluator = evaluate;
+      /** Select all and delete, as step 3 does. */
+      const clearField = async () => {
+        await sendKey({ key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2 });
+        await sendKey({ key: 'Backspace', code: 'Backspace', windowsVirtualKeyCode: 8 });
+      };
+
+      // A1: chat idle: ABC stands before Send in the send row.
+      await clearField();
+      const idle = abcOrderIdleVerdict(await abcLabels(onChat));
+      record('abc-left-of-send-idle', idle.pass, idle.value);
+
+      // A3: the menu holds exactly the two switches, and no button of the page is a microphone (menu open).
+      await openMenu(onChat);
+      await pause(300);
+      const menu = abcMenuVerdict(await menuSwitchTexts(onChat), await pageButtons(onChat));
+      record('abc-menu-two-switches-no-mic', menu.pass, menu.value);
+      await openMenu(onChat);
+      await pause(300);
+
+      // A2: a message is sent while the stand-in holds its prompt (the hold file exists): ABC stands before Stop and Queue.
+      fs.writeFileSync(resident.holdFile, '');
+      let workingLabels: string[] = [];
+      try {
+        await evaluate(`document.querySelector('.input-area textarea').focus()`);
+        await typeText('hello');
+        await sendKey({ key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+        const queueDeadline = Date.now() + 30000;
+        for (;;) {
+          workingLabels = await abcLabels(onChat);
+          if (workingLabels.includes('Queue') || Date.now() > queueDeadline) { break; }
+          await pause(500);
+        }
+        if (workingLabels.includes('Queue')) {
+          const working = abcOrderWorkingVerdict(workingLabels);
+          record('abc-left-of-stop-queue-working', working.pass, working.value);
+        } else {
+          record('abc-left-of-stop-queue-working', false, `no Queue button after 30 s, labels: ${workingLabels.join(', ')}`);
+        }
+      } finally {
+        fs.rmSync(resident.holdFile, { force: true });
+        const sendDeadline = Date.now() + 60000;
+        while (!(await abcLabels(onChat)).includes('Send') && Date.now() < sendDeadline) { await pause(500); }
+      }
+
+      // A4: a positive control with both switches on (grey text and a request line), then both off: no grey text, no request line.
+      await clearField();
+      const beforeOn = resident.logTail(10000000);
+      await typeText('We need to');
+      const positiveGrey = await waitForGrey('abc-positive');
+      if (!positiveGrey) {
+        record('abc-model-off-no-grey-both-off-no-request', false, 'positive control: no grey text with both switches on');
+      } else {
+        const positive = resident.logTail(10000000).slice(beforeOn.length);
+        await openMenu(onChat);
+        await pause(300);
+        const onStates = await menuSwitches(onChat);
+        for (let i = 0; i < onStates.length; i++) {
+          if (onStates[i]) { await clickSwitch(onChat, i); await pause(300); }
+        }
+        const offStates = await menuSwitches(onChat);
+        await openMenu(onChat);
+        await pause(300);
+        if (offStates.some((v) => v)) {
+          record('abc-model-off-no-grey-both-off-no-request', false, 'switches did not turn off');
+        } else {
+          await clearField();
+          const beforeOff = resident.logTail(10000000);
+          const typingFrom = Date.now();
+          await typeText('We need to');
+          await pause(8000);
+          const greyText = await readGrey();
+          const negative = resident.logTail(10000000).slice(beforeOff.length);
+          let marker = markerFrom(positive, negative, beforeOn);
+          let newLines = negative;
+          let note = '';
+          if (marker === undefined) {
+            marker = 'wire phraseStart';
+            newLines = (await readWire()).filter((e) => e.at >= typingFrom).map((e) => `wire ${e.type} ${e.requestId}`);
+            note = '; marker from the wire, no engine log line differs';
+          }
+          const none = abcNoGreyNoRequestVerdict(greyText, newLines, marker);
+          record('abc-model-off-no-grey-both-off-no-request', none.pass, `${none.value}; marker "${marker}"${note}`);
+          fs.appendFileSync(checksFile!, `LOG marker ${marker}\n`);
+          fs.appendFileSync(checksFile!, `LOG positive-lines ${positive.length}\n`);
+        }
+      }
+
+      // A5: the choice is kept: Words on, Sentences off; the editor closes, the chat opens again, the switches read back the same.
+      await openMenu(onChat);
+      await pause(300);
+      const set = await setSwitchesTo(onChat, [true, false]);
+      await openMenu(onChat);
+      await pause(300);
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await pause(2000);
+      await vscode.commands.executeCommand('jawataChat.openChat');
+      const reopened = await findChatPage(dt, Date.now() + 60000);
+      assert.ok(reopened, 'the chat did not open again: no webview holds the chat input');
+      const onReopened: Evaluator = (expression) => evaluateOn(dt, reopened!, expression);
+      const reopenedFieldDeadline = Date.now() + 60000;
+      while (Date.now() < reopenedFieldDeadline && !(await onReopened(`!!document.querySelector('.input-area textarea')`))) {
+        await pause(1000);
+      }
+      await openMenu(onReopened);
+      await pause(300);
+      const read = await menuSwitches(onReopened);
+      await openMenu(onReopened);
+      const kept = abcSwitchesKeptVerdict(set, read);
+      record('abc-switches-kept-on-reopen', kept.pass, kept.value);
+
       const failed = fs.readFileSync(checksFile!, 'utf8').split('\n')
         .filter(line => line.startsWith('CHECK ') && line.split(' ')[2] === 'fail');
       assert.deepStrictEqual(failed, [], `CHECK lines failed: ${failed.join(' | ')}`);
@@ -280,8 +393,79 @@ async function findChatPage(devtools: Devtools, deadline: number): Promise<{ ses
 /** A resident engine the test started for the chat's agent setting: the address and key the bridge needs, the process and its log. */
 interface ResidentEngine {
   env: Record<string, string>;
+  /** The file whose existence holds the stand-in's prompt (the hold mode of p1-hold-standin.py); created and deleted by the test. */
+  holdFile: string;
   logTail(count?: number): string[];
   stop(): Promise<void>;
+}
+
+/** Runs one expression in a page of the chat, the same way the test body's evaluate does (Runtime.evaluate, returned by value). */
+async function evaluateOn(dt: Devtools, page: { sessionId: string; contextId: number }, expression: string): Promise<any> {
+  const answer = await dt.call('Runtime.evaluate', { contextId: page.contextId, returnByValue: true, awaitPromise: true, expression }, page.sessionId);
+  if (answer.exceptionDetails) { throw new Error(JSON.stringify(answer.exceptionDetails)); }
+  return answer.result.value;
+}
+
+/** Runs one expression in the chat's page and answers its value. */
+type Evaluator = (expression: string) => Promise<any>;
+
+/** The texts of the buttons of the send row, in page order, menu closed. */
+async function abcLabels(ev: Evaluator): Promise<string[]> {
+  return JSON.parse(String(await ev(
+    `JSON.stringify(Array.from(document.querySelectorAll('.input-send-row button')).map(b => (b.textContent || '').trim()))`)));
+}
+
+/** Clicks the ABC button, which opens the menu when it is closed and closes it when it is open. */
+async function openMenu(ev: Evaluator): Promise<void> {
+  await ev(`document.querySelector('.completion-abc')?.click()`);
+}
+
+/** The texts of the menu's switch buttons, in order. */
+async function menuSwitchTexts(ev: Evaluator): Promise<string[]> {
+  return JSON.parse(String(await ev(
+    `JSON.stringify(Array.from(document.querySelectorAll('.completion-menu [role=switch]')).map(b => (b.textContent || '').trim()))`)));
+}
+
+/** The menu's switches as booleans (aria-checked), in order. */
+async function menuSwitches(ev: Evaluator): Promise<boolean[]> {
+  return JSON.parse(String(await ev(
+    `JSON.stringify(Array.from(document.querySelectorAll('.completion-menu [role=switch]')).map(b => b.getAttribute('aria-checked') === 'true'))`)));
+}
+
+/** Clicks the menu's switch with this index (the menu open). */
+async function clickSwitch(ev: Evaluator, index: number): Promise<void> {
+  await ev(`document.querySelectorAll('.completion-menu [role=switch]')[${index}]?.click()`);
+}
+
+/** Clicks each switch whose value differs from the desired one, then answers the switches read back (menu open). */
+async function setSwitchesTo(ev: Evaluator, desired: boolean[]): Promise<boolean[]> {
+  const now = await menuSwitches(ev);
+  for (let i = 0; i < desired.length; i++) {
+    if (now[i] !== desired[i]) { await clickSwitch(ev, i); await new Promise(r => setTimeout(r, 300)); }
+  }
+  return menuSwitches(ev);
+}
+
+/** Every button of the page with its text, title and aria-label. */
+async function pageButtons(ev: Evaluator): Promise<{ text: string; title: string; ariaLabel: string }[]> {
+  return JSON.parse(String(await ev(
+    `JSON.stringify(Array.from(document.querySelectorAll('button')).map(b => ({ text: (b.textContent || '').trim(), title: b.getAttribute('title') || '', ariaLabel: b.getAttribute('aria-label') || '' })))`)));
+}
+
+/**
+ * The marker of a completion request in the engine log: the longest digit-free run (trimmed, at least 12 characters) of the
+ * positive control's lines that occurs in no line of the negative lines and in no line of the lines before. Undefined when none.
+ */
+function markerFrom(positive: string[], negative: string[], before: string[]): string | undefined {
+  const runs: string[] = [];
+  for (const line of positive) {
+    for (const run of line.split(/\d+/)) {
+      const trimmed = run.trim();
+      if (trimmed.length >= 12) { runs.push(trimmed); }
+    }
+  }
+  runs.sort((a, b) => b.length - a.length);
+  return runs.find((run) => !negative.some((l) => l.includes(run)) && !before.some((l) => l.includes(run)));
 }
 
 /** A free TCP port on the loopback address: listen on port 0, read the number the system gave, and close again. */
@@ -317,17 +501,26 @@ async function startResidentEngine(engineJar: string, scratch: string, label: st
   const standInCopy = path.join(scratch, 'bin', 'p1-standin.py');
   fs.copyFileSync(standIn, standInCopy);
   fs.chmodSync(standInCopy, 0o755);
+  // The hold wrapper (packages/vscode/p2/p1-hold-standin.py) loads the plain copy beside it; it is the chat's brain.
+  const holdWrapper = path.resolve(__dirname, '..', '..', 'p2', 'p1-hold-standin.py');
+  const holdCopy = path.join(scratch, 'bin', 'p1-hold-standin.py');
+  fs.copyFileSync(holdWrapper, holdCopy);
+  fs.chmodSync(holdCopy, 0o755);
+  const holdFile = path.join(scratch, 'hold.flag');
 
   const port = await freePort();
   const token = crypto.randomBytes(16).toString('hex');
   const home = path.join(scratch, 'home');
-  const standInEnv = { P1_LOGDIR: path.join(scratch, 'logs'), P1_SEATDIR: path.join(scratch, 'seats'), P1_HIRE_LIMIT: '150' };
+  const standInEnv = {
+    P1_LOGDIR: path.join(scratch, 'logs'), P1_SEATDIR: path.join(scratch, 'seats'), P1_HIRE_LIMIT: '150',
+    P1_HOLD_FILE: holdFile, P1_HOLD_MAX: '90',
+  };
   const env: Record<string, string> = {
     HOME: home,
     PATH: `${javaFolder()}:/usr/bin:/bin`,
     LANG: 'C.UTF-8',
     JAVA_TOOL_OPTIONS: `-Duser.home=${home}`,
-    JAWATA_AGENT_BRAIN: JSON.stringify({ command: [standInCopy], env: standInEnv }),
+    JAWATA_AGENT_BRAIN: JSON.stringify({ command: [holdCopy], env: standInEnv }),
     JAWATA_AGENT_HIRE_BRAINS: JSON.stringify({ cursor: { command: ['python3', standInCopy], env: standInEnv, vendor: 'Standin', model: '' } }),
     JAWATA_AGENT_SEATS_DIR: path.join(scratch, 'seats'),
   };
@@ -366,6 +559,7 @@ async function startResidentEngine(engineJar: string, scratch: string, label: st
 
   return {
     env: { JAWATA_URL: `http://127.0.0.1:${port}`, JAWATA_KEY: token },
+    holdFile,
     logTail,
     stop: async () => {
       if (exited()) { return; }

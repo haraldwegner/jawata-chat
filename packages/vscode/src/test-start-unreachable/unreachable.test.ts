@@ -1,4 +1,5 @@
 import * as assert from 'assert';
+import * as fs from 'fs';
 import * as vscode from 'vscode';
 import type { JawataChatApi } from '../extension';
 import type { VscodeNotifier } from '../host/VscodeNotifier';
@@ -11,7 +12,15 @@ import type { VscodeNotifier } from '../host/VscodeNotifier';
 suite('The chat says why it is not connected at start', function () {
 	this.timeout(120000);
 
-	test('with the engine stopped, the person is told why in one sentence', async () => {
+	test('with the engine stopped, the person is told why in one sentence', async function () {
+		// 2026-12-29: the sentence 'does not answer' is the engine bridge's (the jar's --acp), so without the jar there is nothing to
+		// assert; the label's config prints the same wording.
+		const agent = vscode.workspace.getConfiguration('jawataChat').get<{ args?: string[] }>('agent');
+		const jar = agent?.args?.[1] ?? '';
+		if (!fs.existsSync(jar)) {
+			console.log(`not run: engine jar missing at ${jar}`);
+			this.skip();
+		}
 		const api = (await vscode.extensions.getExtension<JawataChatApi | undefined>('jawata.jawata-chat')!.activate())!;
 		await api.started;
 

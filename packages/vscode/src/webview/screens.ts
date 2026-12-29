@@ -2,6 +2,7 @@ import { startScreens } from './screensStart';
 import { mountScreen } from '@jawata/screens';
 import { PORT_CALLS } from '@jawata/screens-port';
 import type { Json, ScreensPort } from '@jawata/screens-port';
+import { rewriteHelpPictures } from '../ui/screensPage';
 
 /**
  * The screens page in a VS Code webview: the studio's own built page of its screens (dist/studio-page, from the jawata-studio commit
@@ -85,6 +86,12 @@ window.addEventListener('message', event => {
 });
 
 root.classList.add('vscode-screens');
+// the studio's Help screen draws its pictures as /help/NN-name.png at run time, and a webview cannot load a root-relative path: they are rewritten here, at start and for each image added later
+const helpBase = root.dataset.help ?? '';
+if (helpBase !== '') {
+  rewriteHelpPictures(document.body, helpBase);
+  new MutationObserver(() => { rewriteHelpPictures(document.body, helpBase); }).observe(document.body, { childList: true, subtree: true });
+}
 // one action per tab the React copy draws: it mounts that screen in the node the App gives, and unmounts it when the tab closes
 const screenAction = (name: string) => (node: HTMLElement) => {
   const handle = mountScreen(node, host.port, name);

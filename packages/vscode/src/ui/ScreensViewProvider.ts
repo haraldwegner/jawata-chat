@@ -42,6 +42,7 @@ export class ScreensViewProvider implements vscode.WebviewViewProvider {
       scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'screens-webview.js')).toString(),
       pageScriptUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'studio-page', 'screens-page.js')).toString(),
       pageStyleUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'studio-page', 'screens-page.css')).toString(),
+      helpUri: webview.asWebviewUri(vscode.Uri.joinPath(dist, 'studio-page', 'help')).toString(),
       cspSource: webview.cspSource,
       nonce: randomBytes(16).toString('base64url'),
       theme: themeCss(),

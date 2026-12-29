@@ -240,6 +240,23 @@ interface AuditState {
   round: number | null;
   /** Whether the row offers the Override command. */
   overridable: boolean;
+  /** The override record when the audit was skipped; absent or null reads as not skipped. */
+  skipped?: { words: string; at: string; how: 'VIEW' | 'TYPED_WORD' | 'CHAT' | 'IMPORT' } | null;
+}
+
+export interface SignOffEntry {
+  /** The ISO-8601 instant the sign-off was written. */
+  at: string;
+  /** His words, verbatim; empty for his click in the dashboard. */
+  words: string;
+  /** How it was given: VIEW (his click), CHAT (typed in the chat) or FILE (a line taken from a file). */
+  way: 'VIEW' | 'CHAT' | 'FILE';
+  /** The document that was signed. */
+  document: string;
+  /** The commit that held the document at signing. */
+  commit: string;
+  /** The sha256 of the document's bytes at signing. */
+  sha256: string;
 }
 
 export interface DocumentStepRow {
@@ -252,6 +269,8 @@ export interface DocumentStepRow {
   lock?: string | null;
   /** True when the step names a document path whose file is not on disk. */
   documentMissing: boolean;
+  /** The sign-offs of this step, oldest first; the last governs; absent reads as none. */
+  entries?: SignOffEntry[];
 }
 
 export interface Stage {
@@ -412,7 +431,7 @@ export type PersonCommand =
   | { name: 'start_sprint'; arguments: { document: string } }
   | { name: 'give_order'; arguments: { kind: OrderKind; subject: string } }
   | { name: 'withdraw_order'; arguments: { order: string } }
-  | { name: 'import_sprint' | 'close_sprint' | 'sign_import'; arguments: { sprint: string } }
+  | { name: 'import_sprint' | 'close_sprint'; arguments: { sprint: string } }
   | { name: 'add_audit_from_file'; arguments: { sprint: string; gate: AuditGate; checkpoint: string; file: string; round: number } }
   /** Override a refused step (D18); `stage` is the stage id, given for the checkpoint step only. */
   | { name: 'override'; arguments: { sprint: string; step: 'spec' | 'plan' | 'checkpoint'; stage?: string } }

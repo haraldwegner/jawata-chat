@@ -172,11 +172,12 @@ test('a sprint with standing missing is accepted', () => {
   assert.equal(isProjectSnapshot(value), true);
 });
 
-test('PersonCommand names the four new commands and the arguments of add_audit_from_file', () => {
+test('PersonCommand names the three commands that stay and the arguments of add_audit_from_file, and no longer sign_import (R1.3 D5)', () => {
   const source = typesSource();
-  for (const name of ['import_sprint', 'close_sprint', 'sign_import', 'add_audit_from_file']) {
+  for (const name of ['import_sprint', 'close_sprint', 'add_audit_from_file']) {
     assert.ok(source.includes(name), `types.ts names ${name}`);
   }
+  assert.ok(!source.includes('sign_import'), 'types.ts no longer names sign_import: the engine dropped it');
   for (const arg of ['sprint', 'gate', 'checkpoint', 'file', 'round']) {
     assert.ok(source.includes(arg), `types.ts names the argument ${arg}`);
   }

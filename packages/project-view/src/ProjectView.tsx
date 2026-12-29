@@ -481,6 +481,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                   : [];
                 const warning = p.audit ? WARNING_STATES.includes(p.audit.state) : false;
                 const openTitle = p.documentStep === 'BRAINSTORM' ? 'Opens the brainstorm document of this sprint in the editor.' : 'Opens the sprint document in the editor.';
+                // The last sign-off governs: his words (if any), the way it was given and the date.
+                const lastEntry = p.entries && p.entries.length > 0 ? p.entries[p.entries.length - 1] : null;
+                const signedWay = lastEntry?.way === 'CHAT' ? 'in the chat' : lastEntry?.way === 'FILE' ? 'written in the file' : 'in the dashboard';
+                const signedText = lastEntry ? `signed${lastEntry.words ? `: "${lastEntry.words}"` : ''} ${signedWay}, ${lastEntry.at.slice(0, 10)}` : '';
                 return (
                 <li key={p.documentStep} data-role="phase" data-phase={p.documentStep} data-state={p.state}
                   onContextMenu={e => { e.preventDefault(); setOpenMenu(menuKey); }}>
@@ -508,6 +512,12 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                       <span data-role="phase-audit" data-audit-state={p.audit.state} data-warning={warning ? 'true' : undefined} style={{ ...(warning ? WARNING_STYLE : {}), ...FIXED_CELL, marginLeft: '0.5em' }}>{p.audit.text}</span>
                     </>
                   )}
+                  {p.audit?.skipped && (
+                    <span data-role="audit-skipped" title={p.audit.skipped.words} style={{ ...FIXED_CELL, marginLeft: '0.5em' }}>{skippedText(p.audit.skipped)}</span>
+                  )}
+                  {lastEntry && (
+                    <span data-role="sign-off-entry" style={{ ...FIXED_CELL, marginLeft: '0.5em' }}>{signedText}</span>
+                  )}
                   {' '}
                   <RowMenu menuKey={menuKey} openMenu={openMenu} setOpenMenu={setOpenMenu} moreRole="document-more" moreTitle="The document's menu: signing it off and opening it." menuRole="document-menu">
                     {!closed && p.document !== '' && signOffWaits && (
@@ -521,6 +531,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
                         {w.phase === undefined ? 'Approve plan…' : `Approve plan of phase ${w.phase}…`}
                       </button>
                     ))}
+                    {!closed && p.audit?.overridable === true && (
+                      <button type="button" data-role="skip-audit-entry" title="Marks this audit skipped with your name and date, so your sign-off or approval goes through. You are asked first."
+                        onClick={() => { asks.ask(inPhase, skipAuditQuestion(sprint.name, p.documentStep)); setOpenMenu(null); }}>Skip audit</button>
+                    )}
                     {p.document !== '' && p.documentMissing !== true && (
                       <button type="button" data-role="doc-open-entry" title={openTitle} onClick={() => { onOpen(p.document); setOpenMenu(null); }}>Open the document</button>
                     )}
@@ -643,6 +657,10 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
         </>
       )}
       {snapshot.notInTheRecordYet.count >= 1 && (
+        <>
+        <button type="button" data-role="import-order" title="Hands the import to the chat, as his word import does. You are asked first."
+          onClick={() => asks.ask('import-order', { text: 'Import the sprints that are not in the record yet?', command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: '' } } })}>Import</button>
+        <Ask where="import-order" asks={asks} />
         <details data-role="not-in-record">
           <summary>{`Not in the record yet (${snapshot.notInTheRecordYet.count})`}</summary>
           {byName(snapshot.notInTheRecordYet.sprints ?? []).map(found => (
@@ -661,6 +679,7 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
             </div>
           ))}
         </details>
+        </>
       )}
     </div>
   );
@@ -758,6 +777,27 @@ function runMarkedQuestion(marked: number): Question {
   return { text: `Run the marked stages (${marked})?`, command: { name: 'run' } };
 }
 
+
+/** The question of Skip audit on a document step's audit line: Confirm sends override for that step, which lets his sign-off or approval through. */
+function skipAuditQuestion(sprint: string, documentStep: DocumentStepName): Question {
+  const step: 'spec' | 'plan' = documentStep === 'PLAN' ? 'plan' : 'spec';
+  const after = documentStep === 'PLAN' ? 'approval' : 'sign-off';
+  return { text: `Skip the ${step} audit of ${sprint}? Your ${after} then goes through.`, command: { name: 'override', arguments: { sprint, step } } };
+}
+
+/** The question of Skip audit on a checkpoint stage's audit: Confirm sends override for that stage's checkpoint. */
+function skipCheckpointQuestion(sprint: string, stage: string): Question {
+  return { text: `Skip the checkpoint audit of stage ${stage}? Your sign-off then goes through.`, command: { name: 'override', arguments: { sprint, step: 'checkpoint', stage } } };
+}
+
+/** The line that tells how an audit was skipped: his way and the date of the skip. */
+function skippedText(skipped: { at: string; how: 'VIEW' | 'TYPED_WORD' | 'CHAT' | 'IMPORT' }): string {
+  const date = skipped.at.slice(0, 10);
+  if (skipped.how === 'CHAT') return `skipped in the chat, ${date}`;
+  if (skipped.how === 'TYPED_WORD') return `skipped by his typed word, ${date}`;
+  if (skipped.how === 'IMPORT') return `skipped by his sign-off on import, ${date}`;
+  return `skipped in the dashboard, ${date}`;
+}
 
 /** The phase in words as a waiting row reads it: lower case, and SIGN_OFF reads sign-off. */
 function phaseWord(phase: string): string {
@@ -922,6 +962,10 @@ function StageRow({ stage, sprint, onCommand, planPath, onOpen, importedDone, si
             <button type="button" data-role="release-entry"
               title={`Your release word for R${stage.id}. It asks once more before it does anything; then the word is recorded with the time and the exact commits, and jawata releases.`}
               onClick={() => { asks.ask(menuKey, releaseQuestion(binds)); setOpenMenu(null); }}>Release…</button>
+          )}
+          {stage.checkpoint !== '' && stage.audit?.overridable === true && (
+            <button type="button" data-role="skip-audit-entry" title="Marks this checkpoint audit skipped with your name and date, so your sign-off goes through. You are asked first."
+              onClick={() => { asks.ask(menuKey, skipCheckpointQuestion(sprint, stage.id)); setOpenMenu(null); }}>Skip audit</button>
           )}
         </MenuGroup>
         <MenuGroup label="your mark, acts here">

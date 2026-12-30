@@ -37,8 +37,17 @@ suite('Replay sessions', function () {
 		const recording = vscode.window.activeTextEditor!.document.uri.fsPath;
 		// the agent's messages and the client's other requests keep their order exactly; the person's answers are an ordered
 		// list of their own: where an answer falls among the agent's messages is the person's timing, not the extension's
-		const apart = (shape: string[]) => ({ rest: shape.filter(l => !l.startsWith('send response')), answers: shape.filter(l => l.startsWith('send response')) });
-		assert.deepStrictEqual(apart(shapeOf(readSession(recording))), apart(shapeOf(readSession(sessionFile))));
+		// The chat tells the engine its two completion switches once when the conversation opens; the engine answers with an empty
+		// result. The recorded sessions predate that request, so their own flags list is empty and the two lines are expected here
+		// in that order; where the answer falls among the agent's messages is timing, as with the person's answers.
+		const flagLines = ['send _jawata/complete/flags params=useList,useModel', 'recv response result='];
+		const apart = (shape: string[]) => ({
+			rest: shape.filter(l => !l.startsWith('send response') && !flagLines.includes(l)),
+			answers: shape.filter(l => l.startsWith('send response')),
+			flags: shape.filter(l => flagLines.includes(l)),
+		});
+		const expected = (shape: string[]) => ({ ...apart(shape), flags: flagLines });
+		assert.deepStrictEqual(apart(shapeOf(readSession(recording))), expected(shapeOf(readSession(sessionFile))));
 	}
 
 	test('R1: prompt and streamed answer', () => play('R1', true));

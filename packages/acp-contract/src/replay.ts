@@ -1,5 +1,6 @@
 import { AgentSideConnection, ndJsonStream, type Agent } from '@agentclientprotocol/sdk';
 import type { RecordedLine } from './recording.js';
+import { COMPLETE_FLAGS_METHOD } from './level1.js';
 
 /**
  * The recorded answer to one client request: the request itself, what the agent sent before its
@@ -101,11 +102,15 @@ export function replayAgent(session: RecordedLine[], output: WritableStream<Uint
     const handler = HANDLERS[method];
     if (handler) {
       (agent as Record<string, unknown>)[handler] = () => answer(method);
-    } else if (method.startsWith('_')) {
-      // the SDK hands an extension method over without its leading underscore
-      agent.extMethod = async (m: string) => (await answer(m.startsWith('_') ? m : `_${m}`)) as Record<string, unknown>;
     }
   }
+  // the SDK hands an extension method over without its leading underscore; the completion flags are answered with an empty
+  // result when the recording holds no answer left for them (level1.ts: answered with an empty result)
+  agent.extMethod = async (m: string) => {
+    const name = m.startsWith('_') ? m : `_${m}`;
+    if (name === COMPLETE_FLAGS_METHOD && !queues.get(name)?.length) { return {}; }
+    return (await answer(name)) as Record<string, unknown>;
+  };
   agent.authenticate ??= async () => ({});
   conn = new AgentSideConnection(() => agent as Agent, ndJsonStream(output, input));
   return conn;

@@ -376,19 +376,19 @@ export function greyHasWords(grey: string, minimum: number): boolean {
 }
 
 /**
- * The number of model load lines the engine logged after the first `before.length` lines: each line that contains the text
- * `completion model loaded: `, the line the engine writes when it loads the completion model.
- * @param before the engine log lines before the step
- * @param after the engine log lines after the step
+ * The number of model load lines in the whole log of one engine, counted from its first line: each line that contains the text
+ * `completion model loaded: `, the line the engine writes when it loads the completion model. The whole log is counted, not the lines after
+ * a position, because a model load can come at the chat connection's open, before any position a test could read first.
+ * @param log the engine log lines, from the first line the engine wrote
  */
-export function modelLoadsAdded(before: string[], after: string[]): number {
-  return after.slice(before.length).filter((line) => line.includes('completion model loaded: ')).length;
+export function modelLoadsInLog(log: string[]): number {
+  return log.filter((line) => line.includes('completion model loaded: ')).length;
 }
 
 /**
- * The verdict of the model switch off: no model load line was logged while the model switch was off. It passes exactly when
- * `loads` is 0.
- * @param loads the model load lines counted by modelLoadsAdded
+ * The verdict of the model switch off: no model load line is in the whole log of an engine whose chat had the model switch off from the start.
+ * It passes exactly when `loads` is 0.
+ * @param loads the model load lines counted by modelLoadsInLog over that whole log
  */
 export function abcModelOffNoLoadVerdict(loads: number): { pass: boolean; value: string } {
   return { pass: loads === 0, value: `model load lines ${loads}` };

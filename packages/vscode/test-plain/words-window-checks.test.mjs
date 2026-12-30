@@ -356,13 +356,19 @@ describe('greyHasWords', () => {
   });
 });
 
-describe('modelLoadsAdded', () => {
+describe('modelLoadsInLog', () => {
   const load = 'completion model loaded: 352824384 bytes of weights in 1500 ms';
-  it('answers 1 for an after that holds one model load line beyond before', () => {
-    assert.equal(mod.modelLoadsAdded(['engine started'], ['engine started', load]), 1);
+  it('counts 1 for a log whose first line is a model load line', () => {
+    assert.equal(mod.modelLoadsInLog([load, 'engine started']), 1);
   });
-  it('answers 0 when the model load line sits inside the length of before', () => {
-    assert.equal(mod.modelLoadsAdded([load, 'engine started'], [load, 'engine started']), 0);
+  it('counts 0 for a log with no model load line', () => {
+    assert.equal(mod.modelLoadsInLog(['engine started', 'chat opened']), 0);
+  });
+  it('counts 2 for a log with two model load lines among other lines', () => {
+    assert.equal(mod.modelLoadsInLog(['engine started', load, 'chat opened', load]), 2);
+  });
+  it('counts 0 for an empty log', () => {
+    assert.equal(mod.modelLoadsInLog([]), 0);
   });
 });
 

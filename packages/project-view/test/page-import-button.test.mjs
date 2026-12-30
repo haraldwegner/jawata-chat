@@ -73,7 +73,7 @@ test('with found sprints not in the record yet, one Import button asks the chat 
     assert.equal(button !== null, true, 'the dashboard draws one Import button for found sprints');
     assert.equal(button.textContent, 'Import', 'the button reads Import');
     await v.click(button);
-    assert.equal(questionText(v), 'Import the sprints that are not in the record yet?');
+    assert.equal(questionText(v), fixture('import-found.json').orderWords.IMPORT, 'the question is the engine words the fixture carries for IMPORT');
     assert.deepEqual(state.commands, [], 'nothing is sent before Confirm');
     await v.click(v.$('[data-role="confirm-question"]'));
     assert.deepEqual(state.commands, [{ name: 'give_order', arguments: { kind: 'IMPORT', subject: '' } }]);

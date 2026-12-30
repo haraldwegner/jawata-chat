@@ -396,7 +396,7 @@ export class ChatController {
         const { before, prefix } = intent;
         let answer: { candidates: string[]; phrase?: string };
         try {
-          answer = await this.sessions.completeWords(id, before, prefix, this.conversationContext(), { useList: switches.list, useModel: switches.model });
+          answer = await this.sessions.completeWords(id, before, prefix, this.conversationContext());
         } catch (e) {
           this.host.log.logError('Failed to complete the words', e);
           answer = { candidates: [] };
@@ -422,7 +422,7 @@ export class ChatController {
         const context = this.conversationContext();
         let answer: { phrase?: string; done?: boolean };
         try {
-          answer = await this.sessions.completePhrase(id, { typed: intent.typed, requestId, ...(context === undefined ? {} : { context }) }, { useList: switches.list, useModel: switches.model });
+          answer = await this.sessions.completePhrase(id, { typed: intent.typed, requestId, ...(context === undefined ? {} : { context }) });
         } catch (e) {
           this.host.log.logError('Failed to complete the phrase', e);
           return;

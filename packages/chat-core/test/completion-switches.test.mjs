@@ -52,8 +52,12 @@ async function connectedChat() {
 const wordAsks = (c) => c.asked().filter(p => p.typed === undefined);
 const phraseAsks = (c) => c.asked().filter(p => p.typed !== undefined);
 const switchTo = (which, on) => ({ type: 'setCompletionSwitch', which, on });
+/** The flags requests the chat has sent (`_jawata/complete/flags`), read from the host's traffic. */
+const flagsSent = (c) => c.host.traffic.filter(t => t.direction === 'send' && t.message.method === '_jawata/complete/flags').map(t => t.message.params);
+/** The flag fields a request carries: the completion requests carry none; the flags request carries both. */
+const flagFields = (p) => ['useList', 'useModel'].filter(k => k in p);
 
-test('the switch of the words off: no words ask is sent, and the grey-text ask carries useList false and useModel true', async () => {
+test('the switch of the words off: no words ask is sent, and the grey-text ask is sent; the flags request carries useList false and useModel true', async () => {
   const c = await connectedChat();
   try {
     await c.port.deliver(switchTo('list', false));
@@ -61,19 +65,23 @@ test('the switch of the words off: no words ask is sent, and the grey-text ask c
     c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
     await tick();
     assert.deepEqual(wordAsks(c), []);
-    assert.deepEqual(phraseAsks(c).map(p => [p.useList, p.useModel]), [[false, true]]);
+    assert.equal(phraseAsks(c).length, 1);
+    for (const p of c.asked()) { assert.deepEqual(flagFields(p), [], 'an ask carries a flag field'); }
+    assert.deepEqual(flagsSent(c).at(-1), { useList: false, useModel: true });
   } finally { c.dispose(); }
 });
 
-test('the switch of the model off with the list on: the grey-text ask IS sent with useModel false and useList true, and the words ask carries useModel false and useList true', async () => {
+test('the switch of the model off with the list on: the grey-text ask and the words ask are both sent; the flags request carries useList true and useModel false', async () => {
   const c = await connectedChat();
   try {
     await c.port.deliver(switchTo('model', false));
     c.port.deliver({ type: 'completeWords', before: 'x ' });
     c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
     await tick();
-    assert.deepEqual(phraseAsks(c).map(p => [p.useList, p.useModel]), [[true, false]]);
-    assert.deepEqual(wordAsks(c).map(p => [p.useList, p.useModel]), [[true, false]]);
+    assert.equal(phraseAsks(c).length, 1);
+    assert.equal(wordAsks(c).length, 1);
+    for (const p of c.asked()) { assert.deepEqual(flagFields(p), [], 'an ask carries a flag field'); }
+    assert.deepEqual(flagsSent(c).at(-1), { useList: true, useModel: false });
   } finally { c.dispose(); }
 });
 
@@ -89,14 +97,36 @@ test('both switches off: the chat sends no completion request at all, for either
   } finally { c.dispose(); }
 });
 
-test('both switches on (the start state): the requests carry useList true and useModel true', async () => {
+test('both switches on (the start state): two asks are sent; the flags request carries useList true and useModel true', async () => {
   const c = await connectedChat();
   try {
     c.port.deliver({ type: 'completeWords', before: 'x ' });
     c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
     await tick();
-    assert.deepEqual(c.asked().map(p => [p.useList, p.useModel]), [[true, true], [true, true]]);
+    assert.equal(c.asked().length, 2);
+    for (const p of c.asked()) { assert.deepEqual(flagFields(p), [], 'an ask carries a flag field'); }
+    assert.deepEqual(flagsSent(c).at(-1), { useList: true, useModel: true });
   } finally { c.dispose(); }
+});
+
+test('no completion request carries useList or useModel: with both on, both off, or the list on and the model off, every ask sent has neither key', async () => {
+  const states = [
+    { name: 'both on', set: [] },
+    { name: 'both off', set: [switchTo('list', false), switchTo('model', false)] },
+    { name: 'list on, model off', set: [switchTo('model', false)] },
+  ];
+  for (const s of states) {
+    const c = await connectedChat();
+    try {
+      for (const m of s.set) { await c.port.deliver(m); }
+      c.port.deliver({ type: 'completeWords', before: 'x ' });
+      c.port.deliver({ type: 'completePhrase', typed: 'fix th' });
+      await tick();
+      for (const p of c.asked()) {
+        assert.deepEqual(flagFields(p), [], `${s.name}: an ask carries a flag field`);
+      }
+    } finally { c.dispose(); }
+  }
 });
 
 test('a call with no flags argument (the comment fields) puts no useList and no useModel in the params', async () => {

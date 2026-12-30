@@ -658,8 +658,9 @@ export function ProjectView({ snapshot, onCommand, onOpen, onChoosePlansFolder, 
       )}
       {snapshot.notInTheRecordYet.count >= 1 && (
         <>
+        {/* The question is the engine's own words for the IMPORT order (A2 of the architect watch); the page's sentence only when the engine sent none. */}
         <button type="button" data-role="import-order" title="Hands the import to the chat, as his word import does. You are asked first."
-          onClick={() => asks.ask('import-order', { text: 'Import the sprints that are not in the record yet?', command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: '' } } })}>Import</button>
+          onClick={() => asks.ask('import-order', { text: typeof snapshot.orderWords?.IMPORT === 'string' && snapshot.orderWords.IMPORT.length > 0 ? snapshot.orderWords.IMPORT : 'Import the sprints that are not in the record yet?', command: { name: 'give_order', arguments: { kind: 'IMPORT', subject: '' } } })}>Import</button>
         <Ask where="import-order" asks={asks} />
         <details data-role="not-in-record">
           <summary>{`Not in the record yet (${snapshot.notInTheRecordYet.count})`}</summary>

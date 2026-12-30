@@ -15,7 +15,7 @@ import {
   projectLoaded, projectNameKept, riseChangesAt, riseVerdict, shiftTabTookWhole, tabTookOneWord, tinyJavaProject, toolAnswer, transcriptAppended, transcriptArrived, typoCorrectedAndRestored,
   wireInstallScript, wireSummary,
   abcMenuVerdict, abcNoGreyNoRequestVerdict, completionRequestsAdded, abcOrderIdleVerdict, abcOrderWorkingVerdict, abcSwitchesKeptVerdict,
-  greyHasWords, modelLoadsAdded, abcModelOffNoLoadVerdict,
+  greyHasWords, modelLoadsInLog, abcModelOffNoLoadVerdict,
 } from './words-window-checks';
 
 /** Wait for a number of milliseconds. */
@@ -334,7 +334,6 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       // A5: the choice is kept: Words on, Sentences off; the editor closes, the chat opens again, the switches read back the same.
       await openMenu(onChat);
       await pause(300);
-      const logBeforeModelOff = logLines();
       const set = await setSwitchesTo(onChat, [true, false]);
       await openMenu(onChat);
       await pause(300);
@@ -355,11 +354,37 @@ suite('Visual: the grey words with the built-in model on (28i 3.7r window test)'
       const kept = abcSwitchesKeptVerdict(set, read);
       record('abc-switches-kept-on-reopen', kept.pass, kept.value);
       await pause(5000);
-      const logAfterModelOff = logLines();
-      if (logAfterModelOff.length === 0) {
+      // The first resident engine has the model switch on, so it loads the model legitimately and a count over its log can never be 0.
+      // The check therefore runs on a SECOND engine that starts with the model switch off and sends no request (audit R2-1): a model load
+      // at that engine's connection open is in its whole log, which is counted from the first line.
+      await resident?.stop();
+      resident = await startResidentEngine(engineJar!, path.join(os.tmpdir(), 'jawata-words-window-engine-off'), 'model-off');
+      await seedResidentEngine(resident);
+      await vscode.workspace.getConfiguration('jawataChat').update('agent', {
+        command: 'java', args: ['-jar', engineJar!, '--acp'], env: resident.env,
+      }, vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand('jawataChat.disconnectAgent');
+      await vscode.commands.executeCommand('jawataChat.openChat');
+      await vscode.commands.executeCommand('jawataChat.connectAgent', 'agent');
+      const offPage = await findChatPage(dt, Date.now() + 60000);
+      assert.ok(offPage, 'the chat did not open for the model-off engine: no webview holds the chat input');
+      const onOff: Evaluator = (expression) => evaluateOn(dt, offPage!, expression);
+      const offFieldDeadline = Date.now() + 60000;
+      while (Date.now() < offFieldDeadline && !(await onOff(`!!document.querySelector('.input-area textarea')`))) {
+        await pause(1000);
+      }
+      // The switches are set to [true, false] as A5 sets them; setSwitchesTo clicks only a switch that differs, so a chat that keeps them changes nothing.
+      await openMenu(onOff);
+      await pause(300);
+      await setSwitchesTo(onOff, [true, false]);
+      await openMenu(onOff);
+      // No text is typed into the field here, so no request wants the model.
+      await pause(5000);
+      const wholeLog = logLines();
+      if (wholeLog.length === 0) {
         record('abc-model-off-no-model-load', false, 'the engine log could not be read');
       } else {
-        const noLoad = abcModelOffNoLoadVerdict(modelLoadsAdded(logBeforeModelOff, logAfterModelOff));
+        const noLoad = abcModelOffNoLoadVerdict(modelLoadsInLog(wholeLog));
         record('abc-model-off-no-model-load', noLoad.pass, noLoad.value);
       }
 

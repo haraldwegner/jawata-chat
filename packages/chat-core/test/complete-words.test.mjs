@@ -66,8 +66,8 @@ test('(a) completeWords with before and prefix: the page is told one completion,
     assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
     assert.equal(done[0].before, 'fix the ');
     assert.equal(done[0].prefix, 'te');
-    // 2026-12-29: every words request carries useList and useModel since commit 378af16a (28i W8, the ABC button); both on is the start state.
-    assert.deepEqual(done[0].candidates, ['seen:fix the |te|before,prefix,useList,useModel']);
+    // The words request carries no flag field: the engine reads the two switches from the flags request, not from each ask.
+    assert.deepEqual(done[0].candidates, ['seen:fix the |te|before,prefix']);
   } finally { c.dispose(); children.forEach(ch => ch.kill()); }
 });
 
@@ -78,8 +78,8 @@ test('(b) completeWords without a prefix: the engine receives no prefix key, and
     await c.port.deliver({ type: 'completeWords', before: 'fix the ' });
     const done = completions(c);
     assert.equal(done.length, 1, `one completion expected, got ${c.port.toView.map(m => m.type).join(',')}`);
-    // 2026-12-29: every words request carries useList and useModel since commit 378af16a (28i W8, the ABC button); both on is the start state.
-    assert.deepEqual(done[0].candidates, ['seen:fix the ||before,useList,useModel']);
+    // The words request carries no flag field: the engine reads the two switches from the flags request, not from each ask.
+    assert.deepEqual(done[0].candidates, ['seen:fix the ||before']);
     assert.equal('prefix' in done[0], false, 'no prefix field on the message');
   } finally { c.dispose(); children.forEach(ch => ch.kill()); }
 });

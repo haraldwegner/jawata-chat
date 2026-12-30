@@ -14,8 +14,8 @@ export interface TitleBarDeps {
   command(c: TitleBarCommand): PromiseLike<unknown> | void;
   /** Asks the person a question with one button; resolves true when the button is chosen. */
   confirm(question: string, button: string): PromiseLike<boolean>;
-  /** Reads the engine's snapshot; the refresh state is used here. */
-  snapshot(): PromiseLike<{ refresh?: { state?: string } | null }>;
+  /** Reads the engine's snapshot; the refresh state and the engine's words for the import question are used here. */
+  snapshot(): PromiseLike<{ refresh?: { state?: string } | null; orderWords?: { IMPORT?: unknown } | null }>;
   /** Sets whether the refresh icon spins. */
   setRefreshRunning(running: boolean): void;
   /** Opens a file or folder path in the editor. */
@@ -50,11 +50,25 @@ export function refreshProjectNow(deps: TitleBarDeps): void {
   void deps.command({ name: 'give_order', arguments: { kind: 'REFRESH', subject: plansFolderNow } });
 }
 
-/** Import existing sprints… of the title bar's ⋯: it asks first; nothing is sent on Cancel. */
+/**
+ * Import existing sprints… of the title bar's ⋯: it asks first, with the question the engine's snapshot gives in
+ * orderWords.IMPORT when that is a text of at least one character; otherwise (or when the read fails) the old fixed sentence.
+ * Nothing is sent on Cancel.
+ */
 export async function importExistingSprintsNow(deps: TitleBarDeps): Promise<void> {
-  const confirmed = await deps.confirm('Import the existing sprints of this project?', 'Import');
+  const question = await importQuestion(deps);
+  const confirmed = await deps.confirm(question, 'Import');
   if (!confirmed) { return; }
   void deps.command({ name: 'give_order', arguments: { kind: 'IMPORT', subject: deps.plansFolder() ?? '' } });
+}
+
+/** The import question: the engine's words from the snapshot when they are a text, else the old fixed sentence; a failed read counts as no words. */
+async function importQuestion(deps: TitleBarDeps): Promise<string> {
+  try {
+    const words = (await deps.snapshot()).orderWords?.IMPORT;
+    if (typeof words === 'string' && words.length > 0) { return words; }
+  } catch { /* the person is asked the old sentence */ }
+  return 'Import the existing sprints of this project?';
 }
 
 /** The icon spins while the refresh order is waiting or running: the flag follows every snapshot read; a failed read sets nothing. */

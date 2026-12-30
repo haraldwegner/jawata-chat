@@ -175,6 +175,49 @@ describe('importExistingSprintsNow', () => {
     await titleBar.importExistingSprintsNow(d);
     assert.deepEqual(d.commands, [{ name: 'give_order', arguments: { kind: 'IMPORT', subject: '' } }]);
   });
+
+  const OLD = 'Import the existing sprints of this project?';
+  const withWords = (IMPORT) => () => Promise.resolve({ refresh: null, orderWords: { IMPORT } });
+
+  it('asks the engine sentence of orderWords.IMPORT with the Import button, and sends one give_order IMPORT when the answer is yes', async () => {
+    const d = deps({ plans: '/p/plans', confirmAnswer: true, snapshot: withWords('Bring in the sprints made before?') });
+    await titleBar.importExistingSprintsNow(d);
+    assert.deepEqual(d.confirms, [['Bring in the sprints made before?', 'Import']]);
+    assert.deepEqual(d.commands, [{ name: 'give_order', arguments: { kind: 'IMPORT', subject: '/p/plans' } }]);
+  });
+
+  it('asks a different engine sentence when the engine names one, the title bar holding no sentence of its own for it', async () => {
+    const d = deps({ confirmAnswer: false, snapshot: withWords('Take over the older sprints?') });
+    await titleBar.importExistingSprintsNow(d);
+    assert.deepEqual(d.confirms, [['Take over the older sprints?', 'Import']]);
+  });
+
+  it('asks the old sentence when orderWords.IMPORT is absent, when orderWords is absent, when it is the empty string, and when it is not text', async () => {
+    const snapshots = [
+      () => Promise.resolve({ refresh: null, orderWords: {} }),
+      () => Promise.resolve({ refresh: null }),
+      withWords(''),
+      withWords(42),
+    ];
+    for (const snapshot of snapshots) {
+      const d = deps({ confirmAnswer: false, snapshot });
+      await titleBar.importExistingSprintsNow(d);
+      assert.deepEqual(d.confirms, [[OLD, 'Import']]);
+    }
+  });
+
+  it('asks the old sentence and still asks Import when the snapshot read is rejected; a yes then sends the import', async () => {
+    const d = deps({ plans: '/p/plans', confirmAnswer: true, snapshot: () => Promise.reject(new Error('no engine')) });
+    await titleBar.importExistingSprintsNow(d);
+    assert.deepEqual(d.confirms, [[OLD, 'Import']]);
+    assert.deepEqual(d.commands, [{ name: 'give_order', arguments: { kind: 'IMPORT', subject: '/p/plans' } }]);
+  });
+
+  it('sends nothing on no when the engine words are asked', async () => {
+    const d = deps({ plans: '/p/plans', confirmAnswer: false, snapshot: withWords('Bring in the sprints made before?') });
+    await titleBar.importExistingSprintsNow(d);
+    assert.equal(d.commands.length, 0);
+  });
 });
 
 describe('the exports', () => {

@@ -13,6 +13,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(ROOT, 'build', 'with-test-path.sh');
 const WANTED_LINKS = ['node', 'npm', 'npx', 'java', 'python3', 'git'];
 const KNOWN_AGENTS = ['cursor-agent', 'claude', 'claude-agent-acp', 'agy', 'copilot', 'codex'];
+// The folder of the Node running these tests: an outer PATH set by a test carries it, so the launcher finds the Node of .nvmrc
+// also where it is not under ~/.nvm (a GitHub runner keeps it in /opt/hostedtoolcache). The launcher replaces the PATH before the
+// command runs, so this folder never reaches the command.
+const NODE_DIR = path.dirname(process.execPath);
 
 /** A fresh scratch folder for one test, holding the stand-in folder that the launcher builds. */
 function scratch(label) {
@@ -57,7 +61,7 @@ test('a fake cursor-agent in a local-bin folder first on the outer PATH is not f
     fs.writeFileSync(path.join(bin, 'cursor-agent'), '#!/bin/sh\nexit 0\n');
     fs.chmodSync(path.join(bin, 'cursor-agent'), 0o755);
     // bash, not sh: on this machine sh is dash, whose command -v answers 127 for a name it does not find; bash answers 1.
-    const run = launch(s.folder, ['bash', '-c', 'command -v cursor-agent'], `${bin}:/usr/bin:/bin`);
+    const run = launch(s.folder, ['bash', '-c', 'command -v cursor-agent'], `${bin}:${NODE_DIR}:/usr/bin:/bin`);
     assert.equal(run.status, 1, `expected not found, got ${run.status}: ${run.stdout}${run.stderr}`);
   } finally {
     fs.rmSync(s.dir, { recursive: true, force: true });
@@ -136,7 +140,7 @@ test('node through the launcher calling spawnSync("cursor-agent") fails with the
     const run = launch(
       s.folder,
       ['node', '-e', "require('child_process').spawnSync('cursor-agent', { encoding: 'utf8' });"],
-      `${bin}:/usr/bin:/bin`,
+      `${bin}:${NODE_DIR}:/usr/bin:/bin`,
     );
     assert.notEqual(run.status, 0, `the start should be refused: ${run.stdout}`);
     assert.ok(run.stderr.includes('A test run refuses to start the agent program'), run.stderr);

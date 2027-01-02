@@ -102,6 +102,19 @@ jobs:
           echo "JAWATA_ENGINE_JAR=$JAR" >> "$GITHUB_ENV"
           echo "engine: $JAR"
 
+      # Since 28l S7 the Screens view ships the studio's own built page, and the call-parity tests read the studio's screens, both at the
+      # jawata-studio commit studio.ref names, from a checkout beside this one (scripts/studio-checkout.mjs, scripts/build-studio-page.sh).
+      # A runner has none: release run 53306363296 (v0.3.1) failed four call-parity tests with "no jawata-studio checkout". The public
+      # repository is cloned beside this checkout and put at that commit, where both scripts look by default.
+      - name: Check out jawata-studio at studio.ref beside this checkout
+        run: |
+          set -euo pipefail
+          REF="$(tr -d '[:space:]' < studio.ref)"
+          [ -n "$REF" ] || { echo "::error::studio.ref is empty"; exit 1; }
+          git clone --quiet https://github.com/haraldwegner/jawata-studio.git ../jawata-studio
+          git -C ../jawata-studio checkout --quiet --detach "$REF"
+          echo "jawata-studio at $(git -C ../jawata-studio rev-parse HEAD)"
+
       # The repository's own test script: the commit hook test, knip, the root tests and every package's tests. The chat extension's tests
       # run inside a real VS Code (downloaded by @vscode/test-cli into the package's .vscode-test folder), which needs a display.
       - name: Test

@@ -15,10 +15,10 @@ const ARTIFACT_ID = /^[a-zA-Z][a-zA-Z0-9._-]*$/;
 const JAVA_VERSION = /^[0-9]{1,2}$/;
 
 export function problemWithSpec(spec: ProjectSpec): string | undefined {
-  if (!GROUP_ID.test(spec.groupId)) return 'The group id must be lower-case words separated by dots, for example com.example.';
-  if (!ARTIFACT_ID.test(spec.artifactId)) return 'The artifact id must start with a letter and hold only letters, digits, dots, dashes and underscores.';
-  if (spec.version === '' || /\s/.test(spec.version)) return 'The version must not be empty or hold spaces.';
-  if (!JAVA_VERSION.test(spec.javaVersion) || Number(spec.javaVersion) < 8) return 'The Java version must be a number from 8 up.';
+  if (!GROUP_ID.test(spec.groupId)) {return 'The group id must be lower-case words separated by dots, for example com.example.';}
+  if (!ARTIFACT_ID.test(spec.artifactId)) {return 'The artifact id must start with a letter and hold only letters, digits, dots, dashes and underscores.';}
+  if (spec.version === '' || /\s/.test(spec.version)) {return 'The version must not be empty or hold spaces.';}
+  if (!JAVA_VERSION.test(spec.javaVersion) || Number(spec.javaVersion) < 8) {return 'The Java version must be a number from 8 up.';}
   return undefined;
 }
 
@@ -58,9 +58,9 @@ export function projectFilesOf(spec: ProjectSpec): ProjectFile[] {
 
 export async function writeProject(folder: string, spec: ProjectSpec, port: FolderPort): Promise<string[]> {
   const problem = problemWithSpec(spec);
-  if (problem !== undefined) throw new Error(problem);
+  if (problem !== undefined) {throw new Error(problem);}
   const existing = await port.list(folder);
-  if (existing !== undefined && existing.length > 0) throw new Error(`createProject: the folder ${folder} is not empty`);
+  if (existing !== undefined && existing.length > 0) {throw new Error(`createProject: the folder ${folder} is not empty`);}
   await port.makeDir(folder);
   const written: string[] = [];
   for (const file of projectFilesOf(spec)) {
